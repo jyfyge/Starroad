@@ -137,7 +137,6 @@ internal fun DetailListPage(
     detailRepository: DetailRepository,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenCalendar: () -> Unit,
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onCreateDetail: () -> Unit,
@@ -283,7 +282,6 @@ internal fun DetailListPage(
                             contentDescription = tr("common.filter"),
                             tint = if (filterCriteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                         )
-                        TopBarIconButton(onClick = onOpenCalendar, icon = iconDate, contentDescription = tr("detail.calendar.title"))
                     },
                 )
             }

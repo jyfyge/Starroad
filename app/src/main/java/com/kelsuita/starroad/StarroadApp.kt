@@ -1368,7 +1368,6 @@ internal fun StarroadApp(
                             detailRepository = detailRepository,
                             onBack = { backStack.removeLastOrNull() },
                             onOpenSearch = { pushRoute(StarroadRoute.DetailSearch) },
-                            onOpenCalendar = { pushRoute(StarroadRoute.Calendar) },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateDetail = { pushRoute(StarroadRoute.DetailCreate()) },
