@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import java.io.File
 import java.io.FileOutputStream
@@ -52,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -85,6 +90,8 @@ internal fun AccountTypeSelectPage(
     var showActionSheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var deleteTargetGroup by remember { mutableStateOf<AccountGroupEntity?>(null) }
+    var showDeleteBlocked by remember { mutableStateOf(false) }
+    var deleteBlockedMessage by remember { mutableStateOf("") }
     val groupNameState = rememberTextFieldState()
     val groupRemarkState = rememberTextFieldState()
 
@@ -268,8 +275,16 @@ internal fun AccountTypeSelectPage(
                         val g = actionTargetGroup
                         showActionSheet = false
                         if (g != null) {
-                            deleteTargetGroup = g
-                            showDeleteConfirm = true
+                            scope.launch {
+                                val using = masterRepo.getAccountsUsingCustomGroup(g.id)
+                                if (using.isNotEmpty()) {
+                                    deleteBlockedMessage = MasterDataRules.formatBlockingAccounts(using.map { it.name })
+                                    showDeleteBlocked = true
+                                } else {
+                                    deleteTargetGroup = g
+                                    showDeleteConfirm = true
+                                }
+                            }
                         }
                     },
                 )
@@ -335,7 +350,8 @@ internal fun AccountTypeSelectPage(
                 scope.launch {
                     val blocking = masterRepo.deleteCustomAccountGroup(target.id)
                     if (blocking != null) {
-                        onShowNotice(tr("account.create.delete_custom_type_in_use", blocking))
+                        deleteBlockedMessage = blocking
+                        showDeleteBlocked = true
                     } else {
                         onShowNotice(tr("common.deleted"))
                     }
@@ -344,6 +360,30 @@ internal fun AccountTypeSelectPage(
         },
         onDismissRequest = { showDeleteConfirm = false },
     )
+
+    AppDialog(
+        show = showDeleteBlocked,
+        title = tr("account.create.delete_custom_type_blocked_title"),
+        onDismissRequest = { showDeleteBlocked = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = tr("account.create.delete_custom_type_in_use", deleteBlockedMessage),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 240.dp)
+                    .verticalScroll(rememberScrollState()),
+            )
+            DialogTextButton(
+                text = tr("common.ok"),
+                onClick = { showDeleteBlocked = false },
+                modifier = Modifier.fillMaxWidth(),
+                role = GlassDialogButtonRole.Primary,
+            )
+        }
+    }
 }
 
 private data class AccountPresetEntry(

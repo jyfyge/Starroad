@@ -218,7 +218,7 @@ interface AccountDao {
     @Query("SELECT * FROM account WHERE is_deleted = 1 AND delete_state != 2 ORDER BY sort_order ASC, id ASC")
     fun observeDeletedAccounts(): Flow<List<AccountEntity>>
 
-    @Query("UPDATE account SET is_deleted = 0 WHERE id = :id")
+    @Query("UPDATE account SET is_deleted = 0, delete_state = 0 WHERE id = :id")
     suspend fun restoreAccount(id: Long)
 
     @Query("DELETE FROM account WHERE id = :id")
@@ -236,7 +236,7 @@ interface AccountDao {
     @Update
     suspend fun updateAccount(item: AccountEntity)
 
-    @Query("UPDATE account SET is_deleted = 1 WHERE id = :id")
+    @Query("UPDATE account SET is_deleted = 1, delete_state = 1 WHERE id = :id")
     suspend fun softDeleteAccount(id: Long)
 
     @Query("UPDATE account SET sort_order = :order WHERE id = :id")
@@ -260,11 +260,11 @@ interface AccountDao {
     @Update
     suspend fun updateGroup(item: AccountGroupEntity)
 
-    @Query("UPDATE account_group SET is_deleted = 1 WHERE id = :id")
-    suspend fun softDeleteGroup(id: Long)
+    @Query("DELETE FROM account_group WHERE id = :id")
+    suspend fun hardDeleteGroup(id: Long)
 
-    @Query("SELECT * FROM account WHERE is_deleted = 0 AND type = :type ORDER BY sort_order ASC, id ASC")
-    suspend fun getActiveByType(type: Int): List<AccountEntity>
+    @Query("SELECT * FROM account WHERE type = :type AND (is_deleted = 0 OR (is_deleted = 1 AND delete_state != 2)) ORDER BY sort_order ASC, id ASC")
+    suspend fun getAccountsByTypeIncludingRecycled(type: Int): List<AccountEntity>
 
     @Query("UPDATE account_group SET sort_order = :order WHERE id = :id")
     suspend fun updateGroupSortOrder(id: Long, order: Long)

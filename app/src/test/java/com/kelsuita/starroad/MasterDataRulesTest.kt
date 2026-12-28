@@ -38,6 +38,8 @@ class MasterDataRulesTest {
         assertFalse(MasterDataRules.canDeleteOrRenameCategory(1))
         assertTrue(MasterDataRules.canDeleteOrRenameCategory(0))
 
+        assertEquals("1. 招商银行\n2. 旧账户", MasterDataRules.formatBlockingAccounts(listOf("招商银行", "旧账户")))
+
         assertEquals(5000L, MasterDataRules.balanceAdjustmentDelta(15000L, 10000L))
         assertEquals(-2500L, MasterDataRules.balanceAdjustmentDelta(7500L, 10000L))
     }

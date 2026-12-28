@@ -67,6 +67,9 @@ object MasterDataRules {
 
     fun canDeleteOrRenameCategory(isSystem: Int): Boolean = isSystem == 0
 
+    fun formatBlockingAccounts(names: List<String>): String =
+        names.mapIndexed { idx, name -> "${idx + 1}. $name" }.joinToString("\n")
+
     fun balanceAdjustmentDelta(targetCents: Long, currentCents: Long): Long = targetCents - currentCents
 
     fun bookCoverConfigKey(bookId: Long): String = "book_cover_$bookId"
@@ -452,7 +455,17 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     }
 
     suspend fun softDeleteAccount(accountId: Long) = withContext(Dispatchers.IO) {
-        database.accountDao().softDeleteAccount(accountId)
+        database.withTransaction {
+            database.accountDao().softDeleteAccount(accountId)
+            clearDefaultAccountIfMatches(accountId)
+        }
+    }
+
+    private suspend fun clearDefaultAccountIfMatches(accountId: Long) {
+        val currentDefault = database.appConfigDao().get(DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID)?.toLongOrNull()
+        if (currentDefault == accountId) {
+            database.appConfigDao().put(AppConfigEntity(DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID, "0"))
+        }
     }
 
     suspend fun reorderAccounts(orderedIds: List<Long>) = withContext(Dispatchers.IO) {
@@ -511,19 +524,25 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         }
     }
 
+    suspend fun getAccountsUsingCustomGroup(groupId: Long): List<AccountEntity> = withContext(Dispatchers.IO) {
+        if (groupId < 100L) return@withContext emptyList()
+        database.accountDao().getAccountsByTypeIncludingRecycled(groupId.toInt())
+    }
+
     /**
-     * Deletes a custom account type (`id >= 100`) if no active account still references it.
-     * Returns `null` on success, or the comma-separated blocking account names when refused
-     * (matching Xiaoxing `AccountTypeSelectViewModel.deleteTag`).
+     * Deletes a custom account type (`id >= 100`) if no account (active or recycled) still references it.
+     * Returns `null` on success (physically deleting the `account_group` row, matching Xiaoxing
+     * `AccountTypeSelectViewModel.deleteTag`), or a numbered newline-separated list of blocking
+     * account names when refused. Never modifies `detail` rows.
      */
     suspend fun deleteCustomAccountGroup(id: Long): String? = withContext(Dispatchers.IO) {
         if (id < 100L) return@withContext ""
         database.withTransaction {
-            val activeUsing = database.accountDao().getActiveByType(id.toInt())
-            if (activeUsing.isNotEmpty()) {
-                return@withTransaction activeUsing.joinToString("、") { it.name }
+            val using = database.accountDao().getAccountsByTypeIncludingRecycled(id.toInt())
+            if (using.isNotEmpty()) {
+                return@withTransaction MasterDataRules.formatBlockingAccounts(using.map { it.name })
             }
-            database.accountDao().softDeleteGroup(id)
+            database.accountDao().hardDeleteGroup(id)
             null
         }
     }
@@ -1239,7 +1258,10 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     }
 
     suspend fun hardDeleteAccount(id: Long) = withContext(Dispatchers.IO) {
-        database.accountDao().hardDeleteAccount(id)
+        database.withTransaction {
+            database.accountDao().hardDeleteAccount(id)
+            clearDefaultAccountIfMatches(id)
+        }
     }
 
     suspend fun restoreBook(id: Long) = withContext(Dispatchers.IO) {
