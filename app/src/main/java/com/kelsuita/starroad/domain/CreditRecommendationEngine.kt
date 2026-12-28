@@ -62,6 +62,33 @@ object CreditRecommendationEngine {
         return ChronoUnit.DAYS.between(today, dueDate).toInt()
     }
 
+    /** Next repayment due date on or after [today] for a credit account (used by repayment reminders). */
+    fun nextRepaymentDueDate(account: AccountEntity, today: LocalDate): LocalDate? {
+        if (account.type != 2 || account.isDeleted != 0) return null
+        if (account.repayDayType == 1) {
+            val billingDay = account.billingDate
+            if (billingDay !in 1..31) return null
+            val offsetDays = account.repayDate
+            if (offsetDays !in 1..120) return null
+            val todayMonth = YearMonth.from(today)
+            val billingThisMonth = dateInMonth(todayMonth, billingDay)
+            val billingDate = if (today.isAfter(billingThisMonth)) {
+                dateInMonth(todayMonth.plusMonths(1), billingDay)
+            } else {
+                billingThisMonth
+            }
+            return billingDate.plusDays(offsetDays.toLong())
+        }
+        val repayDay = account.repayDate
+        if (repayDay !in 1..31) return null
+        val thisMonth = dateInMonth(YearMonth.from(today), repayDay)
+        return if (thisMonth.isBefore(today)) {
+            dateInMonth(YearMonth.from(today).plusMonths(1), repayDay)
+        } else {
+            thisMonth
+        }
+    }
+
     private fun dateInMonth(month: YearMonth, day: Int): LocalDate =
         month.atDay(day.coerceIn(1, month.lengthOfMonth()))
 }

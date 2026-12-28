@@ -22,6 +22,7 @@ import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.notificationsAllowed
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
+import com.kelsuita.starroad.domain.CreditRecommendationEngine
 import com.kelsuita.starroad.domain.Money
 import java.time.LocalDate
 import java.time.LocalTime
@@ -32,7 +33,7 @@ import kotlin.math.abs
 /** Pure reminder eligibility logic (reused by unit tests). */
 object ReminderPlanner {
     fun shouldNotifyDaily(nowHour: Int, targetHour: Int, todayDetailCount: Int): Boolean =
-        nowHour == targetHour && todayDetailCount == 0
+        nowHour >= targetHour && todayDetailCount == 0
 
     fun creditDaysUntilRepay(todayDayOfMonth: Int, daysInMonth: Int, repayDay: Int): Int? {
         if (repayDay !in 1..31 || daysInMonth <= 0) return null
@@ -47,6 +48,13 @@ object ReminderPlanner {
 
     fun isBorrowDueToday(borrowDateMs: Long, dayStartMs: Long, dayEndMs: Long): Boolean =
         borrowDateMs in dayStartMs until dayEndMs
+
+    fun creditDaysUntilRepay(account: com.kelsuita.starroad.data.db.AccountEntity, today: LocalDate): Int? {
+        if (account.type != 2 || account.isDeleted != 0) return null
+        val due = CreditRecommendationEngine.nextRepaymentDueDate(account, today) ?: return null
+        val diff = java.time.temporal.ChronoUnit.DAYS.between(today, due).toInt()
+        return if (diff == 0 || diff == 3 || diff == 7) diff else null
+    }
 }
 
 object ReminderNotifications {
@@ -163,14 +171,10 @@ class ReminderWorker(
             val details = db.detailDao().getAllActive()
             val cyclePlans = db.cyclePlanDao().getActive()
             val currencies = db.currencyDao().getActive().associateBy { it.id.toInt() }
-            val balances = BalanceCalculator.computeBalances(accounts, details, cyclePlans)
+            val balances = BalanceCalculator.computeBalances(accounts, details, cyclePlans, currencies)
             for (acc in accounts) {
                 if (acc.type != 2 || acc.isDeleted != 0 || acc.repayDate !in 1..31) continue
-                val daysLeft = ReminderPlanner.creditDaysUntilRepay(
-                    today.dayOfMonth,
-                    today.lengthOfMonth(),
-                    acc.repayDate,
-                ) ?: continue
+                val daysLeft = ReminderPlanner.creditDaysUntilRepay(acc, today) ?: continue
                 val dedupeKey = "last_notified_day_credit_${acc.id}"
                 if (sp.getString(dedupeKey, null) == todayKey) continue
                 val owed = -(balances[acc.id] ?: 0L)
