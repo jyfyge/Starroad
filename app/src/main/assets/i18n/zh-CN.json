@@ -1424,6 +1424,8 @@
   "chart.period.end_date": "结束日期",
   "chart.period.month_cell": "%1$d月",
   "chart.period.year_cell": "%1$d年",
+  "detail.list.mode_custom": "自定义",
+  "detail.list.custom_title": "选择日期范围",
   "chart.summary.card_title": "收支摘要",
   "chart.scope_multi_entry": "多账本组合…",
   "chart.dim.small": "小类",

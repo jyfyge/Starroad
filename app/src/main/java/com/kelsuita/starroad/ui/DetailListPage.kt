@@ -73,6 +73,7 @@ import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.ChartPeriodMode
 import com.kelsuita.starroad.domain.DatePeriods
 import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
@@ -154,8 +155,10 @@ internal fun DetailListPage(
         derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
     }
 
-    var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year, 2 = custom range
     var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
+    var customRange by remember { mutableStateOf<PeriodRange?>(null) }
+    var showPeriodSheet by remember { mutableStateOf(false) }
     var filterCriteria by remember { mutableStateOf(initialCriteria ?: DetailFilterCriteria()) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
@@ -187,7 +190,7 @@ internal fun DetailListPage(
         selectedIds = emptySet()
     }
 
-    LaunchedEffect(viewMode, anchorDate) {
+    LaunchedEffect(viewMode, anchorDate, customRange) {
         if (selectionMode) {
             selectionMode = false
             selectedIds = emptySet()
@@ -195,10 +198,13 @@ internal fun DetailListPage(
     }
 
     val anchorMs = remember(anchorDate) { anchorDate.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val activeRange = remember(viewMode, anchorMs, monthStart, fixedRange) {
-        if (fixedRange != null) fixedRange
-        else if (viewMode == 0) DatePeriods.monthRange(anchorMs, monthStart, zone)
-        else DatePeriods.yearRange(anchorMs, monthStart, zone)
+    val activeRange = remember(viewMode, anchorMs, monthStart, fixedRange, customRange) {
+        when {
+            fixedRange != null -> fixedRange
+            viewMode == 2 -> customRange ?: DatePeriods.monthRange(anchorMs, monthStart, zone)
+            viewMode == 0 -> DatePeriods.monthRange(anchorMs, monthStart, zone)
+            else -> DatePeriods.yearRange(anchorMs, monthStart, zone)
+        }
     }
     val filtered = remember(details, filterCriteria, activeRange, dataDisplay.hideSystemDetails) {
         DetailFilterEngine.filter(details, filterCriteria.copy(range = activeRange))
@@ -223,13 +229,14 @@ internal fun DetailListPage(
         if (viewMode == 0) DetailFilterEngine.groupByDay(filtered, zone) else emptyList()
     }
     val periodGroups = remember(filtered, viewMode) {
-        if (viewMode == 1) DetailFilterEngine.groupByMonth(filtered, zone) else emptyList()
+        if (viewMode != 0) DetailFilterEngine.groupByMonth(filtered, zone) else emptyList()
     }
 
-    val periodLabel = drillTitle ?: if (viewMode == 0) {
-        tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
-    } else {
-        tr("detail.list.year_title", anchorDate.year)
+    val todayDate = remember { LocalDate.now(zone) }
+    val periodLabel = drillTitle ?: when (viewMode) {
+        0 -> tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
+        1 -> tr("detail.list.year_title", anchorDate.year)
+        else -> detailCustomRangeLabel(customRange, todayDate, zone)
     }
 
     Scaffold(
@@ -439,17 +446,30 @@ internal fun DetailListPage(
                                     onClick = {
                                         anchorDate = if (viewMode == 0) anchorDate.minusMonths(1) else anchorDate.minusYears(1)
                                     },
+                                    enabled = viewMode != 2,
                                 ) {
-                                    Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                                    Icon(
+                                        iconBack,
+                                        tr("common.back"),
+                                        tint = if (viewMode == 2) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f) else MiuixTheme.colorScheme.onSurface,
+                                    )
                                 }
                                 Box(Modifier.weight(1f)) {
                                     SegmentedTypeRow(
                                         tabs = listOf(
                                             tr("detail.list.mode_month"),
                                             tr("detail.list.mode_year"),
+                                            tr("detail.list.mode_custom"),
                                         ),
-                                        selectedIndex = viewMode.coerceIn(0, 1),
-                                        onSelect = { viewMode = it },
+                                        selectedIndex = viewMode.coerceIn(0, 2),
+                                        onSelect = { idx ->
+                                            if (idx == 2) {
+                                                showPeriodSheet = true
+                                            } else {
+                                                customRange = null
+                                                viewMode = idx
+                                            }
+                                        },
                                         insideCard = true,
                                     )
                                 }
@@ -457,8 +477,13 @@ internal fun DetailListPage(
                                     onClick = {
                                         anchorDate = if (viewMode == 0) anchorDate.plusMonths(1) else anchorDate.plusYears(1)
                                     },
+                                    enabled = viewMode != 2,
                                 ) {
-                                    Icon(iconChevronForward, tr("common.confirm"), tint = MiuixTheme.colorScheme.onSurface)
+                                    Icon(
+                                        iconChevronForward,
+                                        tr("common.confirm"),
+                                        tint = if (viewMode == 2) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.3f) else MiuixTheme.colorScheme.onSurface,
+                                    )
                                 }
                             }
                         }
@@ -883,6 +908,56 @@ internal fun DetailListPage(
         }
     }
 
+    val sheetWeekStartMs = remember(todayDate, zone) { todayDate.atStartOfDay(zone).toInstant().toEpochMilli() }
+    val sheetPeriodMode = when {
+        !drillTitle.isNullOrEmpty() || fixedRange != null -> ChartPeriodMode.MONTH
+        viewMode == 0 && customRange == null -> ChartPeriodMode.MONTH
+        viewMode == 1 && customRange == null -> ChartPeriodMode.YEAR
+        customRange != null && customRange == DatePeriods.weekRange(sheetWeekStartMs, 1, zone) -> ChartPeriodMode.WEEK
+        else -> ChartPeriodMode.ALL
+    }
+    ChartPeriodPickerSheet(
+        show = showPeriodSheet,
+        periodMode = sheetPeriodMode,
+        anchorDate = anchorDate,
+        customRange = customRange,
+        today = todayDate,
+        zone = zone,
+        title = tr("detail.list.custom_title"),
+        hidePeriodTabs = true,
+        onSelectMonth = { year, month ->
+            customRange = null
+            anchorDate = if (year == todayDate.year && month == todayDate.monthValue) {
+                todayDate
+            } else {
+                LocalDate.of(year, month, DatePeriods.clampMonthStart(monthStart))
+            }
+            viewMode = 0
+        },
+        onSelectYear = { year ->
+            customRange = null
+            anchorDate = if (year == todayDate.year) {
+                todayDate
+            } else {
+                LocalDate.of(year, 1, DatePeriods.clampMonthStart(monthStart))
+            }
+            viewMode = 1
+        },
+        onSelectWeek = {
+            customRange = DatePeriods.weekRange(sheetWeekStartMs, 1, zone)
+            viewMode = 2
+        },
+        onSelectAll = {
+            customRange = PeriodRange(0L, Long.MAX_VALUE)
+            viewMode = 2
+        },
+        onSelectCustomRange = { range ->
+            customRange = range
+            viewMode = 2
+        },
+        onDismiss = { showPeriodSheet = false },
+    )
+
     AppConfirmDialog(
         show = pendingSingleDelete != null,
         title = tr("detail.list.delete_title"),
@@ -1048,6 +1123,33 @@ private fun BatchEditSheet(
             }
         }
     }
+}
+
+private fun detailCustomRangeLabel(range: PeriodRange?, today: LocalDate, zone: ZoneId): String {
+    if (range == null) return tr("detail.list.mode_custom")
+    if (range.startMs == 0L && range.endMs == Long.MAX_VALUE) return tr("chart.period.all")
+    fun dayRangeOf(start: LocalDate, endExclusive: LocalDate): PeriodRange = PeriodRange(
+        start.atStartOfDay(zone).toInstant().toEpochMilli(),
+        endExclusive.atStartOfDay(zone).toInstant().toEpochMilli(),
+    )
+    val todayMs = today.atStartOfDay(zone).toInstant().toEpochMilli()
+    if (range == dayRangeOf(today, today.plusDays(1))) return tr("chart.period.today")
+    if (range == DatePeriods.weekRange(todayMs, 1, zone)) return tr("chart.period.this_week")
+    for (days in longArrayOf(7L, 30L, 90L, 180L, 365L)) {
+        if (range == dayRangeOf(today.minusDays(days - 1L), today.plusDays(1))) {
+            return when (days) {
+                7L -> tr("chart.period.last_7")
+                30L -> tr("chart.period.last_30")
+                90L -> tr("chart.period.last_90")
+                180L -> tr("chart.period.last_180")
+                else -> tr("chart.period.last_365")
+            }
+        }
+    }
+    val startDate = Instant.ofEpochMilli(range.startMs).atZone(zone).toLocalDate()
+    val endDate = Instant.ofEpochMilli(range.endMs - 1L).atZone(zone).toLocalDate()
+    val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
+    return if (startDate == endDate) startDate.format(fmt) else "${startDate.format(fmt)} ~ ${endDate.format(fmt)}"
 }
 
 @Composable

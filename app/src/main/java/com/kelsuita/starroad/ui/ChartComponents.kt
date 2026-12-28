@@ -410,6 +410,9 @@ internal fun ChartPeriodPickerSheet(
     customRange: PeriodRange?,
     today: LocalDate,
     zone: ZoneId,
+    title: String = tr("chart.period.title"),
+    /** When true only the custom-range section is shown (no month/year tabs). */
+    hidePeriodTabs: Boolean = false,
     onSelectMonth: (year: Int, month: Int) -> Unit,
     onSelectYear: (year: Int) -> Unit,
     onSelectWeek: () -> Unit,
@@ -418,6 +421,7 @@ internal fun ChartPeriodPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val initialTab = when {
+        hidePeriodTabs -> 2
         customRange != null || periodMode == ChartPeriodMode.ALL || periodMode == ChartPeriodMode.WEEK -> 2
         periodMode == ChartPeriodMode.YEAR -> 1
         else -> 0
@@ -440,7 +444,7 @@ internal fun ChartPeriodPickerSheet(
     var pickingStartDate by remember { mutableStateOf(false) }
     var pickingEndDate by remember { mutableStateOf(false) }
 
-    LaunchedEffect(show) {
+    LaunchedEffect(show, hidePeriodTabs) {
         if (show) {
             selectedTab = initialTab
             browsingYear = anchorDate.year
@@ -470,7 +474,7 @@ internal fun ChartPeriodPickerSheet(
 
     AppBottomSheet(
         show = show,
-        title = tr("chart.period.title"),
+        title = title,
         onDismissRequest = onDismiss,
     ) { sheetPadding ->
         Column(
@@ -484,18 +488,20 @@ internal fun ChartPeriodPickerSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SegmentedTypeRow(
-                tabs = listOf(
-                    tr("chart.period.tab_month"),
-                    tr("chart.period.tab_year"),
-                    tr("chart.period.tab_custom"),
-                ),
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-                insideCard = false,
-            )
+            if (!hidePeriodTabs) {
+                SegmentedTypeRow(
+                    tabs = listOf(
+                        tr("chart.period.tab_month"),
+                        tr("chart.period.tab_year"),
+                        tr("chart.period.tab_custom"),
+                    ),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    insideCard = false,
+                )
+            }
 
-            when (selectedTab) {
+            when (if (hidePeriodTabs) 2 else selectedTab) {
                 0 -> {
                     SheetCard(
                         modifier = Modifier.fillMaxWidth(),
