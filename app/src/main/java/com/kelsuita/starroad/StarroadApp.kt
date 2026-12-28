@@ -406,8 +406,8 @@ internal fun StarroadApp(
         if (expandedRail) railState.expand() else railState.collapse()
         glassRailState.expanded = expandedRail
     }
-    val railInset = if (useGlassRail) {
-        (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * glassRailState.progress
+    val railInset = if (useGlassRail && glassRailState.expanded) {
+        GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
     } else 0.dp
     val contentPaneWidth = (windowWidthDp - railInset).coerceAtLeast(0.dp)
     val layoutDirection = LocalLayoutDirection.current
@@ -604,6 +604,7 @@ internal fun StarroadApp(
     val tabOrder = remember(displaySettings.dataDisplay.navOrderPreset) {
         navTabOrderForPreset(displaySettings.dataDisplay.navOrderPreset)
     }
+    val homeTabIndex = tabOrder.indexOf(0).coerceAtLeast(0)
     val navItems = remember(tabOrder, com.kelsuita.starroad.data.Languages.current) {
         val navMeta = listOf(
             tr("nav.home") to iconHome,
@@ -772,7 +773,8 @@ internal fun StarroadApp(
             backDialogsOpen = backDialogsOpen,
             visibleTab = selectedTab,
             pagerState = pagerState,
-            onReturnHome = { selectTab(0) },
+            homePageIndex = homeTabIndex,
+            onReturnHome = { selectTab(homeTabIndex) },
             onPopRoute = { backStack.removeLastOrNull() },
         )
         Scaffold(
@@ -1702,7 +1704,6 @@ internal fun StarroadApp(
                                 outerPadding = PaddingValues(0.dp),
                                 useGlassRail = useGlassRail,
                                 glassRailExpanded = glassRailState.expanded,
-                                glassRailProgress = glassRailState.progress,
                                 glassRailCollapsedWidth = glassRailState.collapsedWidth,
                                 glassRailCollapsedStart = glassRailState.collapsedStart,
                             )
@@ -1828,7 +1829,7 @@ internal fun StarroadApp(
         if (android.os.Build.VERSION.SDK_INT >= 34 && appearance.predictiveBackEnabled && appearance.predictiveBackFix && activity != null) {
             com.kelsuita.starroad.ui.StarroadBackPreview(
                 activity = activity,
-                enabled = backStack.size > 1 || selectedTab != 0 || backDialogsOpen || backInterceptor.isActive,
+                enabled = backStack.size > 1 || selectedTab != homeTabIndex || backDialogsOpen || backInterceptor.isActive,
             )
         }
     }

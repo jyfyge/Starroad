@@ -51,6 +51,7 @@ internal fun StarroadNavigationBar(
     defaultWindowInsetsPadding: Boolean = true,
 ) {
     val barColor = if (backdrop != null) Color.Transparent else background
+    val itemColors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = selectedColor)
     val badges = remember(items.size) { List<(@Composable () -> Unit)?>(items.size) { null } }
     val glassItems = remember(items) {
         items.map { (label, icon) -> GlassNavigationItem(icon, label, label) }
@@ -85,9 +86,7 @@ internal fun StarroadNavigationBar(
                         onClick = { onSelect(index) },
                         icon = item.second,
                         label = item.first,
-                        colors = NavigationBarDefaults.navigationBarItemColors(
-                            selectedContentColor = selectedColor,
-                        ),
+                        colors = itemColors,
                     )
                 }
             }
@@ -104,9 +103,7 @@ internal fun StarroadNavigationBar(
                         onClick = { onSelect(index) },
                         icon = item.second,
                         label = item.first,
-                        colors = NavigationBarDefaults.navigationBarItemColors(
-                            selectedContentColor = selectedColor,
-                        ),
+                        colors = itemColors,
                     )
                 }
             }

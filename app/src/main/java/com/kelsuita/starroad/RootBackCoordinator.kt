@@ -24,6 +24,7 @@ internal fun RootBackCoordinator(
     backDialogsOpen: Boolean,
     visibleTab: Int,
     pagerState: PagerState,
+    homePageIndex: Int = 0,
     onReturnHome: () -> Unit,
     onPopRoute: () -> Unit,
 ) {
@@ -33,7 +34,7 @@ internal fun RootBackCoordinator(
     val interceptActive = interceptor?.isActive == true
 
     fun handleRootBack() {
-        if (pagerState.settledPage != 0 || pagerState.targetPage != 0) {
+        if (pagerState.settledPage != homePageIndex || pagerState.targetPage != homePageIndex) {
             onReturnHome()
         } else if (excludeFromRecents && activity is MainActivity) {
             activity.exitToBackgroundByBack()
@@ -46,7 +47,7 @@ internal fun RootBackCoordinator(
     if (systemPredictiveBack || appearance.predictiveBackEnabled) {
         NavigationBackHandler(
             state = pagerBackState,
-            isBackEnabled = interceptActive || (rootBackEnabled && (visibleTab != 0 || excludeFromRecents)),
+            isBackEnabled = interceptActive || (rootBackEnabled && (visibleTab != homePageIndex || excludeFromRecents)),
             onBackCompleted = {
                 if (interceptor?.intercept() != true) handleRootBack()
             },
