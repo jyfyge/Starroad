@@ -418,6 +418,7 @@ internal fun SettingsDetailContent(
                 deletedAccounts = deps.deletedAccounts,
                 deletedBooks = deps.deletedBooks,
                 accounts = allAccounts,
+                books = deps.books,
                 members = deps.members,
                 currencies = deps.currencies,
                 dataDisplay = deps.displaySettings.dataDisplay,

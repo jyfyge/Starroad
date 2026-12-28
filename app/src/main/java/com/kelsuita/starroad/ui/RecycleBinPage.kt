@@ -1,5 +1,7 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,7 +24,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.InterceptBack
 import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
@@ -32,30 +36,29 @@ import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
-import com.kelsuita.starroad.domain.Money
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RecycleBinPage(
     deletedDetails: List<DetailEntity>,
     deletedAccounts: List<AccountEntity>,
     deletedBooks: List<BookEntity>,
     accounts: List<AccountEntity> = emptyList(),
+    books: List<BookEntity> = emptyList(),
     members: List<MemberEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
@@ -69,28 +72,193 @@ internal fun RecycleBinPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
     var tab by remember { mutableIntStateOf(0) } // 0 details, 1 accounts, 2 books
-    var pendingDelete by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+    var showHardDeleteConfirm by remember { mutableStateOf(false) }
+
     val localAccountNames = LocalAccountNames.current
     val accountNames = remember(accounts, deletedAccounts, localAccountNames) {
         localAccountNames + (accounts + deletedAccounts).associate { it.id to it.name }
     }
+    val bookNames = remember(books, deletedBooks) {
+        (books + deletedBooks).associate { it.id to it.name }
+    }
     val memberNames = remember(members) { members.associate { it.id to it.name } }
+
+    val currentIds = remember(tab, deletedDetails, deletedAccounts, deletedBooks) {
+        when (tab) {
+            0 -> deletedDetails.map { it.id }.toSet()
+            1 -> deletedAccounts.map { it.id }.toSet()
+            else -> deletedBooks.map { it.id }.toSet()
+        }
+    }
+    val allSelected = currentIds.isNotEmpty() && selectedIds.size == currentIds.size
+
+    fun exitSelection() {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+
+    fun enterSelection(id: Long) {
+        selectionMode = true
+        selectedIds = setOf(id)
+    }
+
+    fun toggleSelection(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
+    fun handleRowTap(id: Long) {
+        if (selectionMode) toggleSelection(id) else enterSelection(id)
+    }
+
+    fun handleRowLongPress(id: Long) {
+        if (selectionMode) toggleSelection(id) else enterSelection(id)
+    }
+
+    AppBackHandler(enabled = selectionMode) { exitSelection() }
+    InterceptBack(enabled = selectionMode) { exitSelection() }
+
+    fun executeRestore(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        val targetTab = tab
+        scope.launch {
+            when (targetTab) {
+                0 -> masterRepo.restoreDetails(ids)
+                1 -> masterRepo.restoreAccounts(ids)
+                else -> masterRepo.restoreBooks(ids)
+            }
+            exitSelection()
+            onShowNotice(tr("recycle.restored_count", ids.size))
+        }
+    }
+
+    fun executeHardDelete(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        val targetTab = tab
+        scope.launch {
+            when (targetTab) {
+                0 -> masterRepo.hardDeleteDetails(ids)
+                1 -> masterRepo.hardDeleteAccounts(ids)
+                else -> masterRepo.hardDeleteBooks(ids)
+            }
+            exitSelection()
+            onShowNotice(tr("common.deleted_count", ids.size))
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
-            StarroadTopAppBar(
-                title = tr("more.recycle"),
-                glass = blurActive,
-                pageBackground = pageBackground,
-                backdrop = pageBackdrop,
-                isContentScrolled = scrollController.isScrolled,
-                scrollBehavior = scrollController.scrollBehavior,
-                navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
-                },
-            )
+            if (selectionMode) {
+                StarroadTopAppBar(
+                    title = tr("recycle.selected_count", selectedIds.size),
+                    expandable = false,
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = pageBackdrop,
+                    isContentScrolled = scrollController.isScrolled,
+                    scrollBehavior = scrollController.scrollBehavior,
+                    navigationIcon = {
+                        TopBarIconButton(
+                            onClick = { exitSelection() },
+                            icon = iconClose,
+                            contentDescription = tr("common.cancel"),
+                        )
+                    },
+                    actions = {
+                        TopBarIconButton(
+                            onClick = {
+                                selectedIds = if (allSelected) emptySet() else currentIds
+                            },
+                            icon = iconSelectAll,
+                            contentDescription = tr(if (allSelected) "common.deselect_all" else "common.select_all"),
+                        )
+                    },
+                )
+            } else {
+                StarroadTopAppBar(
+                    title = tr("more.recycle"),
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = pageBackdrop,
+                    isContentScrolled = scrollController.isScrolled,
+                    scrollBehavior = scrollController.scrollBehavior,
+                    navigationIcon = {
+                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    },
+                    actions = {
+                        if (currentIds.isNotEmpty()) {
+                            TopBarIconButton(
+                                onClick = {
+                                    selectionMode = true
+                                    selectedIds = emptySet()
+                                },
+                                icon = iconSelectAll,
+                                contentDescription = tr("recycle.multi_select"),
+                            )
+                        }
+                    },
+                )
+            }
+        },
+        bottomBar = {
+            if (selectionMode) {
+                val hasSelection = selectedIds.isNotEmpty()
+                Surface(
+                    color = MiuixTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = { showRestoreConfirm = true },
+                            enabled = hasSelection,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Icon(
+                                imageVector = iconRefresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = tr("recycle.restore"),
+                                maxLines = 1,
+                            )
+                        }
+                        Button(
+                            onClick = { showHardDeleteConfirm = true },
+                            enabled = hasSelection,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                color = MiuixTheme.colorScheme.error,
+                                contentColor = MiuixTheme.colorScheme.onError,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = iconDelete,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = tr("recycle.hard_delete"),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         },
     ) { innerPadding ->
         Box(
@@ -123,7 +291,12 @@ internal fun RecycleBinPage(
                                 tr("recycle.tab_books"),
                             ),
                             selectedIndex = tab,
-                            onSelect = { tab = it },
+                            onSelect = { next ->
+                                if (next != tab) {
+                                    tab = next
+                                    exitSelection()
+                                }
+                            },
                         )
                     }
 
@@ -161,77 +334,50 @@ internal fun RecycleBinPage(
                             0 -> items(deletedDetails.size, key = { "detail_${deletedDetails[it].id}" }) { idx ->
                                 val d = deletedDetails[idx]
                                 val code = currencies[d.currencyId]?.code ?: "CNY"
+                                val selected = d.id in selectedIds
                                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                                     DetailListRow(
                                         detail = d,
                                         accountName = accountNames[d.accountId],
                                         account2Name = accountNames[d.account2Id],
+                                        bookPrefix = bookNames[d.bookId],
                                         memberNames = memberNames,
                                         currencyCode = code,
                                         amountsHidden = false,
                                         dataDisplay = dataDisplay,
                                         showDateInRow = true,
-                                        onClick = {
-                                            scope.launch {
-                                                masterRepo.restoreDetail(d.id)
-                                                onShowNotice(tr("recycle.restored"))
-                                            }
-                                        },
+                                        selectionMode = selectionMode,
+                                        selected = selected,
+                                        onClick = { handleRowTap(d.id) },
+                                        onLongClick = { handleRowLongPress(d.id) },
                                     )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 16.dp, end = 12.dp, bottom = 10.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                                    ) {
-                                        TextButton(
-                                            text = tr("recycle.restore"),
-                                            onClick = {
-                                                scope.launch {
-                                                    masterRepo.restoreDetail(d.id)
-                                                    onShowNotice(tr("recycle.restored"))
-                                                }
-                                            },
-                                        )
-                                        TextButton(
-                                            text = tr("common.delete"),
-                                            onClick = { pendingDelete = 0 to d.id },
-                                            colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(
-                                                textColor = MiuixTheme.colorScheme.error,
-                                            ),
-                                        )
-                                    }
                                 }
                             }
                             1 -> items(deletedAccounts.size, key = { "account_${deletedAccounts[it].id}" }) { idx ->
                                 val a = deletedAccounts[idx]
+                                val selected = a.id in selectedIds
                                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                    RecycleRow(
+                                    RecycleSelectableRow(
                                         title = a.name,
                                         summary = currencies[a.currencyId]?.code ?: "CNY",
-                                        onRestore = {
-                                            scope.launch {
-                                                masterRepo.restoreAccount(a.id)
-                                                onShowNotice(tr("recycle.restored"))
-                                            }
-                                        },
-                                        onDelete = { pendingDelete = 1 to a.id },
+                                        selectionMode = selectionMode,
+                                        selected = selected,
+                                        onClick = { handleRowTap(a.id) },
+                                        onLongClick = { handleRowLongPress(a.id) },
                                     )
                                 }
                             }
                             else -> items(deletedBooks.size, key = { "book_${deletedBooks[it].id}" }) { idx ->
                                 val b = deletedBooks[idx]
+                                val selected = b.id in selectedIds
                                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                    RecycleRow(
+                                    RecycleSelectableRow(
                                         title = b.name,
                                         summary = currencies[b.currencyId]?.code ?: "CNY",
-                                        onRestore = {
-                                            scope.launch {
-                                                masterRepo.restoreBook(b.id)
-                                                onShowNotice(tr("recycle.restored"))
-                                            }
-                                        },
-                                        onDelete = { pendingDelete = 2 to b.id },
+                                        selectionMode = selectionMode,
+                                        selected = selected,
+                                        onClick = { handleRowTap(b.id) },
+                                        onLongClick = { handleRowLongPress(b.id) },
                                     )
                                 }
                             }
@@ -243,52 +389,64 @@ internal fun RecycleBinPage(
     }
 
     AppConfirmDialog(
-        show = pendingDelete != null,
+        show = showRestoreConfirm,
+        title = tr("recycle.restore_confirm_title"),
+        summary = tr("recycle.restore_confirm_summary", selectedIds.size),
+        confirmText = tr("recycle.restore"),
+        destructive = false,
+        onConfirm = {
+            showRestoreConfirm = false
+            executeRestore(selectedIds.toList())
+        },
+        onDismissRequest = { showRestoreConfirm = false },
+    )
+
+    AppConfirmDialog(
+        show = showHardDeleteConfirm,
         title = tr("recycle.hard_delete_title"),
-        summary = tr("recycle.hard_delete_summary"),
-        confirmText = tr("common.delete"),
+        summary = tr("recycle.hard_delete_batch_summary", selectedIds.size),
+        confirmText = tr("recycle.hard_delete"),
         destructive = true,
         onConfirm = {
-            val target = pendingDelete
-            pendingDelete = null
-            if (target != null) {
-                scope.launch {
-                    when (target.first) {
-                        0 -> masterRepo.hardDeleteDetail(target.second)
-                        1 -> masterRepo.hardDeleteAccount(target.second)
-                        else -> masterRepo.hardDeleteBook(target.second)
-                    }
-                    onShowNotice(tr("common.deleted"))
-                }
-            }
+            showHardDeleteConfirm = false
+            executeHardDelete(selectedIds.toList())
         },
-        onDismissRequest = { pendingDelete = null },
+        onDismissRequest = { showHardDeleteConfirm = false },
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecycleRow(
+private fun RecycleSelectableRow(
     title: String,
     summary: String,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
-    BasicComponent(
-        title = title,
-        summary = summary,
-        endActions = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(text = tr("recycle.restore"), onClick = onRestore)
-                Spacer(Modifier.width(4.dp))
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = iconDelete,
-                        contentDescription = tr("common.delete"),
-                        modifier = Modifier.size(18.dp),
-                        tint = MiuixTheme.colorScheme.error,
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        BasicComponent(
+            title = title,
+            summary = summary,
+            startAction = if (selectionMode) {
+                {
+                    Checkbox(
+                        state = ToggleableState(selected),
+                        onClick = onClick,
                     )
                 }
-            }
-        },
-    )
+            } else {
+                null
+            },
+            onClick = null,
+        )
+    }
 }
