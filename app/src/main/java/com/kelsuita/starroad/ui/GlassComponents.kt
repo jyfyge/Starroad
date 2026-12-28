@@ -178,14 +178,17 @@ internal fun Modifier.sheetMaxHeight(
     val imeInsets = WindowInsets.ime
     val navigationBarsInsets = WindowInsets.navigationBars
     val minHeightPx = with(density) { minHeight.roundToPx() }
+    val shortScreenThresholdPx = with(density) { 480.dp.roundToPx() }
+    val edgeMarginPx = with(density) { 16.dp.roundToPx() }
     return this.then(
         Modifier.layout { measurable, constraints ->
             val statusTopPx = statusBarsInsets.getTop(this)
             val imeBottomPx = imeInsets.getBottom(this)
             val navBottomPx = navigationBarsInsets.getBottom(this)
-            val availablePx = (containerHeightPx - statusTopPx - maxOf(imeBottomPx, navBottomPx))
+            val availablePx = (containerHeightPx - statusTopPx - maxOf(imeBottomPx, navBottomPx) - edgeMarginPx)
                 .coerceAtLeast(minHeightPx)
-            val maxCapPx = (availablePx * fraction).toInt().coerceAtLeast(minHeightPx)
+            val effectiveFraction = if (availablePx < shortScreenThresholdPx) 1f else fraction
+            val maxCapPx = (availablePx * effectiveFraction).toInt().coerceAtLeast(minHeightPx)
             val placeable = measurable.measure(
                 constraints.copy(maxHeight = minOf(constraints.maxHeight, maxCapPx)),
             )
