@@ -1260,79 +1260,125 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     }
 
     // ---------------------------------------------------------------- Recycle Bin
-    suspend fun restoreDetail(id: Long, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        database.withTransaction {
-            database.detailDao().restoreById(id, nowMs)
-            database.detailDao().restoreRefundChildrenForParent(id, nowMs)
-            database.detailDao().restoreRefundDiffChildrenForParent(id, nowMs)
-        }
+    private suspend fun restoreDetailInTx(id: Long, nowMs: Long) {
+        database.detailDao().restoreById(id, nowMs)
+        database.detailDao().restoreRefundChildrenForParent(id, nowMs)
+        database.detailDao().restoreRefundDiffChildrenForParent(id, nowMs)
     }
 
-    suspend fun hardDeleteDetail(id: Long) = withContext(Dispatchers.IO) {
-        database.withTransaction {
-            val detail = database.detailDao().getById(id)
-            database.detailDao().deleteAllRefundChildren(id)
-            database.detailDao().deleteRefundDiffChildren(id)
-            database.categoryVectorDao().deleteByDetailId(id)
-            database.detailDao().hardDeleteById(id)
-            if (detail != null) {
-                if (detail.locationId > 0L) {
-                    database.detailDao().deleteLocationIfUnused(detail.locationId)
-                }
-                if (detail.linkId > 0L) {
-                    database.detailDao().deleteLinkIfUnused(detail.linkId)
-                }
+    suspend fun restoreDetails(ids: Collection<Long>, nowMs: Long = System.currentTimeMillis()) =
+        withContext(Dispatchers.IO) {
+            if (ids.isEmpty()) return@withContext
+            val unique = ids.distinct()
+            database.withTransaction {
+                unique.forEach { restoreDetailInTx(it, nowMs) }
+            }
+        }
+
+    suspend fun restoreDetail(id: Long, nowMs: Long = System.currentTimeMillis()) =
+        restoreDetails(listOf(id), nowMs)
+
+    private suspend fun hardDeleteDetailInTx(id: Long) {
+        val detail = database.detailDao().getById(id)
+        database.detailDao().deleteAllRefundChildren(id)
+        database.detailDao().deleteRefundDiffChildren(id)
+        database.categoryVectorDao().deleteByDetailId(id)
+        database.detailDao().hardDeleteById(id)
+        if (detail != null) {
+            if (detail.locationId > 0L) {
+                database.detailDao().deleteLocationIfUnused(detail.locationId)
+            }
+            if (detail.linkId > 0L) {
+                database.detailDao().deleteLinkIfUnused(detail.linkId)
             }
         }
     }
 
-    suspend fun restoreAccount(id: Long) = withContext(Dispatchers.IO) {
-        database.accountDao().restoreAccount(id)
-    }
-
-    suspend fun hardDeleteAccount(id: Long) = withContext(Dispatchers.IO) {
+    suspend fun hardDeleteDetails(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        val unique = ids.distinct()
         database.withTransaction {
-            database.accountDao().hardDeleteAccount(id)
-            clearDefaultAccountIfMatches(id)
+            unique.forEach { hardDeleteDetailInTx(it) }
         }
     }
 
-    suspend fun restoreBook(id: Long, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+    suspend fun hardDeleteDetail(id: Long) = hardDeleteDetails(listOf(id))
+
+    suspend fun restoreAccounts(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        val unique = ids.distinct()
         database.withTransaction {
-            database.bookDao().restoreBook(id)
-            database.detailDao().restoreAllByBook(id, nowMs)
+            unique.forEach { database.accountDao().restoreAccount(it) }
         }
     }
 
-    suspend fun hardDeleteBook(id: Long) = withContext(Dispatchers.IO) {
+    suspend fun restoreAccount(id: Long) = restoreAccounts(listOf(id))
+
+    suspend fun hardDeleteAccounts(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        val unique = ids.distinct()
         database.withTransaction {
-            // Delete vectors before details so the detail subquery still resolves this book's rows.
-            database.categoryVectorDao().deleteByBook(id)
-            database.detailDao().hardDeleteByBook(id)
-            database.detailDao().deleteOrphanLinks()
-            database.detailDao().deleteOrphanLocations()
-            database.budgetDao().deleteFiltersByBook(id)
-            database.budgetDao().deleteItemsByBook(id)
-            database.budgetDao().deleteGroupsByBook(id)
-            database.categoryDao().deleteSmallByBook(id)
-            database.categoryDao().deleteBigByBook(id)
-            database.tagDao().deleteByBook(id)
-            database.tagDao().deleteGroupsByBook(id)
-            database.shopDao().deleteByBook(id)
-            database.shopDao().deleteGroupsByBook(id)
-            database.memberDao().deleteByBook(id)
-            database.cyclePlanDao().deleteByBook(id)
-            database.templateDao().deleteByBook(id)
-            val chartSummaryPrefix = "chart_summary:$id:"
-            val coverKey = MasterDataRules.bookCoverConfigKey(id)
-            for (cfg in database.appConfigDao().getAll()) {
-                if (cfg.key == coverKey || cfg.key.startsWith(chartSummaryPrefix)) {
-                    database.appConfigDao().delete(cfg.key)
+            unique.forEach {
+                database.accountDao().hardDeleteAccount(it)
+                clearDefaultAccountIfMatches(it)
+            }
+        }
+    }
+
+    suspend fun hardDeleteAccount(id: Long) = hardDeleteAccounts(listOf(id))
+
+    suspend fun restoreBooks(ids: Collection<Long>, nowMs: Long = System.currentTimeMillis()) =
+        withContext(Dispatchers.IO) {
+            if (ids.isEmpty()) return@withContext
+            val unique = ids.distinct()
+            database.withTransaction {
+                unique.forEach {
+                    database.bookDao().restoreBook(it)
+                    database.detailDao().restoreAllByBook(it, nowMs)
                 }
             }
-            database.bookDao().hardDeleteBook(id)
+        }
+
+    suspend fun restoreBook(id: Long, nowMs: Long = System.currentTimeMillis()) =
+        restoreBooks(listOf(id), nowMs)
+
+    private suspend fun hardDeleteBookInTx(id: Long) {
+        // Delete vectors before details so the detail subquery still resolves this book's rows.
+        database.categoryVectorDao().deleteByBook(id)
+        database.detailDao().hardDeleteByBook(id)
+        database.detailDao().deleteOrphanLinks()
+        database.detailDao().deleteOrphanLocations()
+        database.budgetDao().deleteFiltersByBook(id)
+        database.budgetDao().deleteItemsByBook(id)
+        database.budgetDao().deleteGroupsByBook(id)
+        database.categoryDao().deleteSmallByBook(id)
+        database.categoryDao().deleteBigByBook(id)
+        database.tagDao().deleteByBook(id)
+        database.tagDao().deleteGroupsByBook(id)
+        database.shopDao().deleteByBook(id)
+        database.shopDao().deleteGroupsByBook(id)
+        database.memberDao().deleteByBook(id)
+        database.cyclePlanDao().deleteByBook(id)
+        database.templateDao().deleteByBook(id)
+        val chartSummaryPrefix = "chart_summary:$id:"
+        val coverKey = MasterDataRules.bookCoverConfigKey(id)
+        for (cfg in database.appConfigDao().getAll()) {
+            if (cfg.key == coverKey || cfg.key.startsWith(chartSummaryPrefix)) {
+                database.appConfigDao().delete(cfg.key)
+            }
+        }
+        database.bookDao().hardDeleteBook(id)
+    }
+
+    suspend fun hardDeleteBooks(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        val unique = ids.distinct()
+        database.withTransaction {
+            unique.forEach { hardDeleteBookInTx(it) }
         }
     }
+
+    suspend fun hardDeleteBook(id: Long) = hardDeleteBooks(listOf(id))
 
     // ---------------------------------------------------------------- Category Defaults
     suspend fun saveCategoryDefaultAccount(
