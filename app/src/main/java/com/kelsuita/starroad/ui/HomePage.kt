@@ -1074,82 +1074,123 @@ private fun HomeCoverCard(
             }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .matchParentSize()
                     .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
                     .clickable(onClick = onCoverClick)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = primaryLabel,
-                            style = MiuixTheme.textStyles.body2,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = fgSub,
                         )
-                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                imageVector = if (amountsHidden) iconHide else iconShow,
-                                contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                                tint = fg.copy(alpha = 0.9f),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = primaryAmount,
+                            style = MiuixTheme.textStyles.title1.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = primaryAmount,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = fg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(16.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 40.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = fgLabel)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = secondAmount,
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                                color = fg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = fgLabel)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = thirdAmount,
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                                color = fg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        HomeCoverInlineMetric(
+                            label = secondLabel,
+                            value = secondAmount,
+                            fg = fg,
+                            fgSub = fgLabel,
+                        )
+                        HomeCoverInlineMetric(
+                            label = thirdLabel,
+                            value = thirdAmount,
+                            fg = fg,
+                            fgSub = fgLabel,
+                        )
                     }
+                }
+                IconButton(
+                    onClick = onToggleHidden,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (amountsHidden) iconHide else iconShow,
+                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                        tint = fg.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
     }
 }
 
+@Composable
+private fun HomeCoverInlineMetric(
+    label: String,
+    value: String,
+    fg: Color,
+    fgSub: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = fgSub,
+            maxLines = 1,
+        )
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 
 @Composable
-private fun homeQuickEntryMeta(entryId: String): Triple<String, androidx.compose.ui.graphics.vector.ImageVector, Color> = when (entryId) {
+private fun homeQuickEntryMeta(
+    entryId: String,
+    pendingBxCount: Int = 0,
+    receivableCount: Int = 0,
+): Triple<String, androidx.compose.ui.graphics.vector.ImageVector, Color> = when (entryId) {
     HomeQuickEntryIds.BUDGET -> Triple(tr("home.quick.budget"), iconChart, SettingsAccents.Blue)
     HomeQuickEntryIds.TEMPLATE -> Triple(tr("home.quick.template"), iconListView, SettingsAccents.Purple)
     HomeQuickEntryIds.CYCLE -> Triple(tr("home.quick.cycle"), iconDate, SettingsAccents.Teal)
-    HomeQuickEntryIds.REIMBURSE -> Triple(tr("home.quick.reimburse"), iconAccounting, SettingsAccents.Green)
-    HomeQuickEntryIds.PRE -> Triple(tr("home.quick.pre"), iconWallet, SettingsAccents.Orange)
+    HomeQuickEntryIds.REIMBURSE -> Triple(
+        if (pendingBxCount > 0) tr("home.quick.reimburse_count", pendingBxCount) else tr("home.quick.reimburse"),
+        iconAccounting,
+        SettingsAccents.Orange,
+    )
+    HomeQuickEntryIds.PRE -> Triple(
+        if (receivableCount > 0) tr("home.quick.pre_count", receivableCount) else tr("home.quick.pre"),
+        iconWallet,
+        SettingsAccents.Green,
+    )
+    HomeQuickEntryIds.DRAFT -> Triple(tr("home.quick.draft"), iconNotes, SettingsAccents.Red)
+    HomeQuickEntryIds.SHOP -> Triple(tr("home.quick.shop"), iconStore, SettingsAccents.Blue)
     HomeQuickEntryIds.SEARCH -> Triple(tr("home.quick.search"), iconSearch, SettingsAccents.Blue)
     HomeQuickEntryIds.CALENDAR -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
     HomeQuickEntryIds.DETAIL_LIST -> Triple(tr("home.quick.detail_list"), iconListView, SettingsAccents.Blue)
