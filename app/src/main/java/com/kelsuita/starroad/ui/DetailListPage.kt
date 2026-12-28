@@ -1182,10 +1182,7 @@ private fun parseDetailMemberNames(raw: String?, memberNames: Map<Long, String>)
 
 private fun parseDetailImagePaths(raw: String?): List<String> {
     if (raw.isNullOrBlank()) return emptyList()
-    return raw.split(",", "|", "\n")
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .take(4)
+    return com.kelsuita.starroad.domain.DetailImageCodec.parse(raw).take(4)
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)

@@ -31,6 +31,7 @@ data class ParsedExternalBillRecord(
     val categoryName: String,
     val counterparty: String,
     val remark: String,
+    val currencyCode: String? = null,
 )
 
 data class ParsedExternalBill(
@@ -118,7 +119,18 @@ object ExternalBillImporter {
         return String(bytes, gbk)
     }
 
-    fun parseBytes(bytes: ByteArray): ParsedExternalBill = parseCsv(decodeText(bytes))
+    fun parseBytes(bytes: ByteArray): ParsedExternalBill {
+        if (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
+            return parseXlsx(bytes)
+        }
+        return parseCsv(decodeText(bytes))
+    }
+
+    fun parseXlsx(bytes: ByteArray): ParsedExternalBill {
+        val rows = XlsxReader.readFirstSheetRows(bytes)
+        if (rows.isEmpty()) return parseCsv("")
+        return parseCsv(XlsxReader.rowsToCsv(rows))
+    }
 
     fun parseCsv(rawText: String): ParsedExternalBill {
         val lines = rawText.replace("\r\n", "\n").replace('\r', '\n').split('\n')
@@ -165,13 +177,14 @@ object ExternalBillImporter {
         }
 
         val timeCol = colIdx("交易时间", "日期", "时间")
-        val dirCol = colIdx("收/支", "收支", "类型")
+        val dirCol = colIdx("收/支", "类型", "收支")
         val amountCol = colIdx("金额")
         val accountCol = colIdx("支付方式", "收/付款方式", "账户", "付款方式")
-        val categoryCol = colIdx("交易分类", "分类", "类别", "交易类型")
+        val categoryCol = colIdx("交易分类", "小类", "分类", "类别", "大类", "交易类型")
         val counterpartyCol = colIdx("交易对方", "商家", "商户")
         val goodsCol = colIdx("商品说明", "商品", "备注")
         val statusCol = colIdx("交易状态", "当前状态", "状态")
+        val currencyCol = colIdx("币种", "货币")
 
         val records = mutableListOf<ParsedExternalBillRecord>()
         val accountFreq = LinkedHashMap<String, Int>()
@@ -204,6 +217,12 @@ object ExternalBillImporter {
                 continue
             }
             val dirText = cols.getOrNull(dirCol).orEmpty()
+            if (dirText.contains("转账") || dirText.contains("借贷") || dirText.contains("应付款") ||
+                dirText.contains("应收款") || dirText.contains("余额变更")
+            ) {
+                skipped++
+                continue
+            }
             val detailType = when {
                 dirText.contains("收入") || dirText.equals("in", true) -> 1
                 dirText.contains("支出") || dirText.equals("out", true) -> 0
@@ -235,6 +254,7 @@ object ExternalBillImporter {
                 categoryName = cat,
                 counterparty = counterparty,
                 remark = remark,
+                currencyCode = cols.getOrNull(currencyCol).orEmpty().trim().takeIf { it.isNotEmpty() },
             )
         }
 
@@ -332,8 +352,21 @@ object ExternalBillImporter {
             } ?: if (rec.detailType == 1) fallbackIncome else fallbackExpense
 
             val cnyRate = currencies[0]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-            val baseCents = if (bookCurrencyId == 0) rec.amountCents else Money.convert(rec.amountCents, cnyRate, bookRate)
-            val accCents = if ((acc?.currencyId ?: 0) == 0) rec.amountCents else Money.convert(rec.amountCents, cnyRate, accRate)
+            val sourceCurrency = rec.currencyCode?.let { code ->
+                currencies.values.firstOrNull { it.code.equals(code, ignoreCase = true) }
+            } ?: currencies[0]
+            val sourceCurrencyId = sourceCurrency?.id?.toInt() ?: 0
+            val sourceRate = sourceCurrency?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: cnyRate
+            val baseCents = if (bookCurrencyId == sourceCurrencyId) {
+                rec.amountCents
+            } else {
+                Money.convert(rec.amountCents, sourceRate, bookRate)
+            }
+            val accCents = if ((acc?.currencyId ?: 0) == sourceCurrencyId) {
+                rec.amountCents
+            } else {
+                Money.convert(rec.amountCents, sourceRate, accRate)
+            }
 
             toInsert += DetailEntity(
                 bookId = bookId,
@@ -341,7 +374,7 @@ object ExternalBillImporter {
                 timeMs = rec.timeMs,
                 amountCents = baseCents,
                 baseCurrencyId = bookCurrencyId,
-                currencyId = 0,
+                currencyId = sourceCurrencyId,
                 currencyAmountCents = rec.amountCents,
                 accountAmountCents = accCents,
                 accountAmount2Cents = accCents,
