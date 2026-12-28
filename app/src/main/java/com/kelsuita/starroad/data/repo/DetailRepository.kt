@@ -83,12 +83,38 @@ class DetailRepository(private val database: StarroadDatabase) {
 
     private fun encodeMemberAmount(memberId: Long, amountCents: Long, existingRaw: String?): String? {
         if (memberId <= 0L) return null
-        // Preserve existing multi-member split JSON if the first member matches and has >1 entries
-        if (!existingRaw.isNullOrBlank() && existingRaw.contains("\"memberId\":$memberId") && existingRaw.indexOf("\"memberId\"") != existingRaw.lastIndexOf("\"memberId\"")) {
+        // Preserve existing multi-member split JSON only when the selected member is the first
+        // entry and the record truly contains multiple distinct members (never substring matching).
+        val existingEntries = MemberSplitCodec.parseEntries(existingRaw)
+        if (existingEntries.map { it.memberId }.distinct().size > 1 &&
+            existingEntries.firstOrNull()?.memberId == memberId
+        ) {
             return existingRaw
         }
-        val yuan = "%.2f".format(Locale.US, kotlin.math.abs(amountCents) / 100.0)
-        return """{"data":[{"memberId":$memberId,"amount":$yuan}]}"""
+        return MemberSplitCodec.encodeSingle(memberId, amountCents)
+    }
+
+    private fun scaleMemberSplitsToInputPart(
+        splits: List<Pair<Long, Long>>,
+        partInputCents: Long,
+        totalInputCents: Long,
+    ): String? {
+        if (splits.isEmpty() || partInputCents <= 0L || totalInputCents <= 0L) return null
+        var allocated = 0L
+        val entries = splits.mapIndexed { index, (memberId, amountCents) ->
+            val share = if (index == splits.lastIndex) {
+                (partInputCents - allocated).coerceAtLeast(0L)
+            } else {
+                val v = Math.round(amountCents.toDouble() * partInputCents.toDouble() / totalInputCents.toDouble())
+                allocated += v
+                v.coerceAtLeast(0L)
+            }
+            MemberSplitCodec.Entry(
+                memberId = memberId,
+                amountYuan = java.math.BigDecimal.valueOf(share.coerceAtLeast(0L)).movePointLeft(2),
+            )
+        }
+        return MemberSplitCodec.encodeEntries(entries)
     }
 
     suspend fun saveDetail(
@@ -192,7 +218,15 @@ class DetailRepository(private val database: StarroadDatabase) {
                         linkId = linkId,
                         locationId = form.locationId,
                         lastUpdateTimeMs = nowMs,
-                        memberAmount = encodeMemberAmount(form.memberId, partBook, prev?.memberAmount),
+                        memberAmount = if (form.memberSplits.size >= 2) {
+                            scaleMemberSplitsToInputPart(
+                                splits = form.memberSplits,
+                                partInputCents = alloc.amountCents,
+                                totalInputCents = form.amountCents,
+                            )
+                        } else {
+                            encodeMemberAmount(form.memberId, alloc.amountCents, prev?.memberAmount)
+                        },
                         createdAtMs = prev?.createdAtMs ?: nowMs,
                     )
                     val rowId = if (prev != null) {
@@ -222,11 +256,14 @@ class DetailRepository(private val database: StarroadDatabase) {
             }
 
             // Collapsing an existing multi-account split back to a single account
-            if (existingSiblings.isNotEmpty()) {
+            val collapsedFromMulti = existingSiblings.isNotEmpty()
+            val collapsedOldLinkId = if (collapsedFromMulti) existing?.linkId ?: 0L else 0L
+            if (collapsedFromMulti) {
                 val otherIds = existingSiblings.map { it.id }.filter { it != existing?.id }
                 if (otherIds.isNotEmpty()) {
                     database.detailDao().softDeleteByIds(otherIds, nowMs)
                     database.detailDao().softDeleteRefundChildrenForParents(otherIds, nowMs)
+                    database.detailDao().softDeleteRefundDiffChildrenForParents(otherIds, nowMs)
                 }
             }
 
@@ -253,18 +290,6 @@ class DetailRepository(private val database: StarroadDatabase) {
                 else -> form.amountCents
             }
             val effectiveBookAmt = Money.convert(effectiveTransferInputCents, inputRate, baseRate)
-            val acc1Amount = form.overrideAccountAmountCents?.takeIf { it > 0L }
-                ?: Money.convert(effectiveTransferInputCents, inputRate, acc1Rate)
-            val finalBookAmount = form.overrideBookAmountCents?.takeIf { it > 0L } ?: effectiveBookAmt
-
-            val acc2Amount = if (form.detailType == 2 || form.detailType == 3) {
-                val acc2 = database.accountDao().getById(form.account2Id)
-                val acc2Rate = acc2?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
-                form.overrideAccount2AmountCents?.takeIf { it > 0L }
-                    ?: Money.convert(effectiveTransferInputCents, inputRate, acc2Rate)
-            } else {
-                acc1Amount
-            }
 
             val companionRate = when {
                 isTransfer -> RATE_TRANSFER_FEE
@@ -284,7 +309,61 @@ class DetailRepository(private val database: StarroadDatabase) {
                 }
             }
             val needsCompanion = (isTransfer && transferFeeCents != 0L) || borrowInterestEligible
-            var parentLinkId = existing?.linkId ?: 0L
+            val companionAccountMatches = existingCompanion?.let { comp ->
+                val expectedCompanionAccountId = when {
+                    isTransfer -> if (transferFeeCents < 0L) form.account2Id else form.accountId
+                    else -> if (borrowSmallName == "收款") form.account2Id else form.accountId
+                }
+                comp.accountId == expectedCompanionAccountId
+            } ?: true
+            val companionUnchanged = when (form.detailType) {
+                2 -> needsCompanion == (existingCompanion != null) &&
+                    (existingCompanion?.currencyAmountCents ?: 0L) == kotlin.math.abs(transferFeeCents) &&
+                    (existing?.outIncludeHandlingFee != 0) == form.outIncludeHandlingFee &&
+                    companionAccountMatches
+                3 -> needsCompanion == (existingCompanion != null) &&
+                    (existingCompanion?.currencyAmountCents ?: 0L) ==
+                    (if (borrowInterestEligible) kotlin.math.abs(form.interestCents) else 0L) &&
+                    companionAccountMatches
+                else -> existingCompanion == null
+            }
+            val moneyContextUnchanged = existing != null &&
+                !collapsedFromMulti &&
+                existing.bookId == form.bookId &&
+                existing.detailType == form.detailType &&
+                existing.currencyId == form.currencyId &&
+                existing.accountId == form.accountId &&
+                existing.account2Id == (if (form.detailType == 2 || form.detailType == 3) form.account2Id else 0L) &&
+                form.overrideBookAmountCents == null &&
+                form.overrideAccountAmountCents == null &&
+                form.overrideAccount2AmountCents == null &&
+                existing.currencyAmountCents == effectiveTransferInputCents &&
+                companionUnchanged
+
+            val acc1Amount = when {
+                moneyContextUnchanged -> existing!!.accountAmountCents
+                else -> form.overrideAccountAmountCents?.takeIf { it > 0L }
+                    ?: Money.convert(effectiveTransferInputCents, inputRate, acc1Rate)
+            }
+            val finalBookAmount = when {
+                moneyContextUnchanged -> existing!!.amountCents
+                else -> form.overrideBookAmountCents?.takeIf { it > 0L } ?: effectiveBookAmt
+            }
+
+            val acc2Amount = if (form.detailType == 2 || form.detailType == 3) {
+                if (moneyContextUnchanged) {
+                    existing!!.accountAmount2Cents
+                } else {
+                    val acc2 = database.accountDao().getById(form.account2Id)
+                    val acc2Rate = acc2?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
+                    form.overrideAccount2AmountCents?.takeIf { it > 0L }
+                        ?: Money.convert(effectiveTransferInputCents, inputRate, acc2Rate)
+                }
+            } else {
+                acc1Amount
+            }
+
+            var parentLinkId = if (collapsedFromMulti) 0L else (existing?.linkId ?: 0L)
             if (needsCompanion && parentLinkId <= 0L) {
                 parentLinkId = database.detailDao().insertLink(
                     DetailLinkEntity(name = if (isTransfer) "转账关联" else "借贷关联"),
@@ -296,7 +375,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     database.detailDao().softDeleteByIds(listOf(existingCompanion.id), nowMs)
                 }
                 val remaining = database.detailDao().getActiveByLinkId(parentLinkId)
-                    .filter { it.id != existing.id }
+                    .filter { it.id != existing?.id }
                 if (remaining.isEmpty()) parentLinkId = 0L
             }
 
@@ -309,7 +388,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                 amountCents = finalBookAmount,
                 baseCurrencyId = baseCurrencyId,
                 currencyId = form.currencyId,
-                currencyAmountCents = effectiveTransferInputCents,
+                currencyAmountCents = if (moneyContextUnchanged) existing!!.currencyAmountCents else effectiveTransferInputCents,
                 accountAmountCents = acc1Amount,
                 accountAmount2Cents = acc2Amount,
                 baseCurrencyAmountCents = finalBookAmount,
@@ -346,9 +425,9 @@ class DetailRepository(private val database: StarroadDatabase) {
                 memberAmount = if (form.memberSplits.size >= 2) {
                     encodeMultiMemberSplits(form.memberSplits)
                 } else {
-                    encodeMemberAmount(form.memberId, bookAmount, existing?.memberAmount)
+                    encodeMemberAmount(form.memberId, form.amountCents, existing?.memberAmount)
                 },
-                linkId = if (existingSiblings.isNotEmpty()) 0L else parentLinkId,
+                linkId = parentLinkId,
                 locationId = form.locationId,
                 createdAtMs = existing?.createdAtMs ?: nowMs,
             )
@@ -372,8 +451,22 @@ class DetailRepository(private val database: StarroadDatabase) {
                 val companionAccRate = companionAcc?.let {
                     database.currencyDao().getById(it.currencyId.toLong())?.rate
                 } ?: 1.0
-                val companionBookCents = Money.convert(companionCents, inputRate, baseRate)
-                val companionAccCents = Money.convert(companionCents, inputRate, companionAccRate)
+                val keepCompanion = moneyContextUnchanged && existingCompanion != null
+                val companionBookCents = if (keepCompanion) {
+                    existingCompanion!!.amountCents
+                } else {
+                    Money.convert(companionCents, inputRate, baseRate)
+                }
+                val companionAccCents = if (keepCompanion) {
+                    existingCompanion!!.accountAmountCents
+                } else {
+                    Money.convert(companionCents, inputRate, companionAccRate)
+                }
+                val companionCurrencyCents = if (keepCompanion) {
+                    existingCompanion!!.currencyAmountCents
+                } else {
+                    companionCents
+                }
                 val companionCategory = resolveCompanionCategory(
                     bookId = entity.bookId,
                     detailType = companionType,
@@ -390,7 +483,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     amountCents = companionBookCents,
                     baseCurrencyId = baseCurrencyId,
                     currencyId = form.currencyId,
-                    currencyAmountCents = companionCents,
+                    currencyAmountCents = companionCurrencyCents,
                     accountAmountCents = companionAccCents,
                     accountAmount2Cents = companionAccCents,
                     baseCurrencyAmountCents = companionBookCents,
@@ -406,7 +499,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     account2Id = 0L,
                     cycleId = entity.cycleId,
                     installment = if (isTransfer) entity.installment else 0,
-                    memberAmount = encodeMemberAmount(form.memberId, companionBookCents, null),
+                    memberAmount = encodeMemberAmount(form.memberId, companionCurrencyCents, null),
                     linkId = parentLinkId,
                     lastUpdateTimeMs = nowMs,
                     createdAtMs = existingCompanion?.createdAtMs ?: nowMs,
@@ -416,6 +509,15 @@ class DetailRepository(private val database: StarroadDatabase) {
                 } else {
                     database.detailDao().insertDetail(companionEntity)
                 }
+            }
+            val linkCleanupCandidates = LinkedHashSet<Long>()
+            existing?.linkId?.takeIf { it > 0L }?.let { linkCleanupCandidates += it }
+            existingCompanion?.linkId?.takeIf { it > 0L }?.let { linkCleanupCandidates += it }
+            collapsedOldLinkId.takeIf { it > 0L }?.let { linkCleanupCandidates += it }
+            for (lid in linkCleanupCandidates) {
+                if (lid == parentLinkId && needsCompanion) continue
+                val active = database.detailDao().getActiveByLinkId(lid)
+                if (active.isEmpty()) database.detailDao().deleteLinkById(lid)
             }
 
             // Rebuild active refund children atomically (expense parent -> positive child, income -> negative)
@@ -1083,21 +1185,39 @@ class DetailRepository(private val database: StarroadDatabase) {
     ): Boolean = withContext(Dispatchers.IO) {
         if (ids.size < 2) return@withContext false
         database.withTransaction {
+            // Xiaoxing keeps the most recent detail as the merged base.
             val rows = database.detailDao().getByIds(ids.toList())
                 .filter { it.isDeleted == 0 }
-                .sortedWith(compareBy<DetailEntity> { it.timeMs }.thenBy { it.id })
+                .sortedWith(compareByDescending<DetailEntity> { it.timeMs }.thenByDescending { it.id })
             if (rows.size < 2) return@withTransaction false
             val first = rows.first()
+            fun isBorrowRepay(d: DetailEntity): Boolean =
+                d.smallTypeName == "借入" || d.smallTypeName == "收款"
             val compatible = rows.all {
                 it.bookId == first.bookId &&
                     it.detailType == first.detailType &&
                     it.currencyId == first.currencyId &&
                     it.accountId == first.accountId &&
-                    it.account2Id == first.account2Id
+                    it.account2Id == first.account2Id &&
+                    it.isNotInclude == first.isNotInclude &&
+                    it.isPre == first.isPre &&
+                    it.bx == first.bx &&
+                    it.isReimbursement == first.isReimbursement &&
+                    kotlin.math.abs(it.currencyRate - first.currencyRate) < 0.001 &&
+                    (first.detailType != 3 || isBorrowRepay(it) == isBorrowRepay(first))
             }
             if (!compatible) return@withTransaction false
             val remarks = rows.mapNotNull { it.remark?.takeIf(String::isNotBlank) }.distinct()
+            val images = rows
+                .flatMap { row -> row.img.orEmpty().split(",").map { it.trim() } }
+                .filter { it.isNotEmpty() }
+                .distinct()
             val mergedIds = rows.drop(1).map { it.id }
+            if (mergedIds.isNotEmpty()) {
+                // Keep existing refund child rows under the merged parent so refunds are not lost.
+                database.detailDao().reassignRefundChildren(mergedIds, first.id)
+                database.detailDao().reassignRefundDiffChildren(mergedIds, first.id)
+            }
             database.detailDao().updateDetail(
                 first.copy(
                     amountCents = rows.sumOf { it.amountCents },
@@ -1105,12 +1225,19 @@ class DetailRepository(private val database: StarroadDatabase) {
                     baseCurrencyAmountCents = rows.sumOf { it.baseCurrencyAmountCents },
                     accountAmountCents = rows.sumOf { it.accountAmountCents },
                     accountAmount2Cents = rows.sumOf { it.accountAmount2Cents },
+                    refundAmountCents = rows.sumOf { it.refundAmountCents },
+                    refundCurrencyAmountCents = rows.sumOf { it.refundCurrencyAmountCents },
+                    preferentialAmountCents = rows.sumOf { it.preferentialAmountCents },
+                    bxAmountCents = rows.sumOf { it.bxAmountCents },
+                    bxCurrencyAmountCents = rows.sumOf { it.bxCurrencyAmountCents },
+                    img = images.joinToString(",").takeIf { it.isNotBlank() } ?: first.img,
                     remark = remarks.joinToString(" / ").takeIf { it.isNotBlank() } ?: first.remark,
                     lastUpdateTimeMs = nowMs,
                 ),
             )
-            database.detailDao().softDeleteByIds(mergedIds, nowMs)
-            database.detailDao().softDeleteRefundChildrenForParents(mergedIds, nowMs)
+            if (mergedIds.isNotEmpty()) {
+                database.detailDao().softDeleteByIds(mergedIds, nowMs)
+            }
             true
         }
     }
@@ -1270,6 +1397,10 @@ class DetailRepository(private val database: StarroadDatabase) {
     ): Long = withContext(Dispatchers.IO) {
         val src = database.detailDao().getById(detailId) ?: return@withContext 0L
         if (src.isDeleted != 0 || src.detailType == 4) return@withContext 0L
+        // Generated companion/refund-diff rows cannot be duplicated standalone as orphans.
+        if (isCompanionRate(src.currencyRate) || (src.source == 5 && src.cycleId > 0L)) {
+            return@withContext 0L
+        }
         database.detailDao().insertDetail(
             src.copy(
                 id = 0L,
@@ -1304,6 +1435,13 @@ class DetailRepository(private val database: StarroadDatabase) {
                         id = 0L,
                         timeMs = nowMs,
                         linkId = newLinkId,
+                        cycleId = 0L,
+                        installment = 0,
+                        bxAmountCents = 0L,
+                        bxCurrencyAmountCents = 0L,
+                        refundAmountCents = 0L,
+                        refundCurrencyAmountCents = 0L,
+                        refundAccountId = 0L,
                         lastUpdateTimeMs = nowMs,
                         createdAtMs = nowMs,
                     ),

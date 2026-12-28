@@ -779,6 +779,12 @@ interface DetailDao {
     @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE detail_type = 4 AND source = 5 AND cycle_id IN (:parentIds) AND is_deleted = 0")
     suspend fun softDeleteRefundChildrenForParents(parentIds: List<Long>, nowMs: Long)
 
+    @Query("UPDATE detail SET cycle_id = :toParentId WHERE detail_type = 4 AND source = 5 AND cycle_id IN (:fromParents) AND is_deleted = 0")
+    suspend fun reassignRefundChildren(fromParents: List<Long>, toParentId: Long)
+
+    @Query("UPDATE detail SET cycle_id = :toParentId WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id IN (:fromParents) AND currency_rate = -4.0 AND is_deleted = 0")
+    suspend fun reassignRefundDiffChildren(fromParents: List<Long>, toParentId: Long)
+
     @Query("DELETE FROM detail WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id = :parentId AND currency_rate = -4.0")
     suspend fun deleteRefundDiffChildren(parentId: Long)
 
