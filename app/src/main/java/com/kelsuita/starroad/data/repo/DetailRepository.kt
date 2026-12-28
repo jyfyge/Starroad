@@ -9,12 +9,15 @@ import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.DetailLinkEntity
 import com.kelsuita.starroad.data.db.LocationEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DetailForm
 import com.kelsuita.starroad.domain.DetailValidationError
 import com.kelsuita.starroad.domain.DetailValidator
+import com.kelsuita.starroad.domain.MemberSplitCodec
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.ReceivablePayableEngine
 import com.kelsuita.starroad.domain.ReimbursementEngine
+import com.kelsuita.starroad.domain.TagCodec
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,6 +28,11 @@ sealed interface SaveDetailResult {
     data class Success(val primaryId: Long) : SaveDetailResult
     data class ValidationFailed(val error: DetailValidationError) : SaveDetailResult
 }
+
+data class MoveDetailsResult(
+    val moved: Int,
+    val failed: Int,
+)
 
 /**
  * Transactional repository for creating, updating, moving, and soft-deleting details,
@@ -684,10 +692,324 @@ class DetailRepository(private val database: StarroadDatabase) {
         ids: Collection<Long>,
         targetBookId: Long,
         nowMs: Long = System.currentTimeMillis(),
-    ) = withContext(Dispatchers.IO) {
-        if (ids.isEmpty()) return@withContext
+    ): MoveDetailsResult = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext MoveDetailsResult(0, 0)
         database.withTransaction {
-            database.detailDao().moveBookForIds(ids.toList(), targetBookId, nowMs)
+            val targetBook = database.bookDao().getById(targetBookId)
+                ?: return@withTransaction MoveDetailsResult(0, ids.size)
+            val selectedRows = database.detailDao().getByIds(ids.toList())
+                .filter { it.isDeleted == 0 }
+            if (selectedRows.isEmpty()) return@withTransaction MoveDetailsResult(0, 0)
+
+            val allAccountsById = database.accountDao().getAllAccounts().associateBy { it.id }
+            val currenciesById = database.currencyDao().getAll().associateBy { it.id }
+            val targetRate = currenciesById[targetBook.currencyId.toLong()]?.rate
+                ?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+
+            val targetBigs = database.categoryDao().getAllBig()
+                .filter { it.bookId == targetBookId && it.isDeleted == 0 }
+                .toMutableList()
+            val targetSmalls = database.categoryDao().getAllSmall()
+                .filter { it.bookId == targetBookId && it.isDeleted == 0 }
+                .toMutableList()
+            val targetTagsByName = database.tagDao().getActiveByBook(targetBookId)
+                .associateBy { it.name }
+            val targetShopsByName = database.shopDao().getActiveByBook(targetBookId)
+                .associateBy { it.name }
+            val targetMembersByName = database.memberDao().getActiveByBook(targetBookId)
+                .associateBy { it.name }
+
+            val allSourceTagsById = database.tagDao().getAll().associateBy { it.id }
+            val allSourceShopsById = database.shopDao().getAll().associateBy { it.id }
+            val allSourceMembersById = database.memberDao().getAll().associateBy { it.id }
+            val allSourceBigsById = database.categoryDao().getAllBig().associateBy { it.id }
+            val allSourceSmallsById = database.categoryDao().getAllSmall().associateBy { it.id }
+            val allDetailsSnapshot = database.detailDao().getAllDetails()
+
+            val memberIdMap: Map<Long, Long> = buildMap {
+                for ((sourceId, source) in allSourceMembersById) {
+                    if (source.isDeleted != 0) continue
+                    val target = targetMembersByName[source.name] ?: continue
+                    put(sourceId, target.id)
+                }
+            }
+
+            var nextBigOrder = database.categoryDao().maxBigSortOrder(targetBookId) + 1L
+            var nextSmallOrder = database.categoryDao().maxSmallSortOrder(targetBookId) + 1L
+
+            suspend fun resolveTargetCategory(
+                detailType: Int,
+                bigName: String,
+                smallName: String,
+                sourceBig: CategoryBigEntity?,
+                sourceSmall: CategorySmallEntity?,
+            ): Pair<CategoryBigEntity, CategorySmallEntity> {
+                targetSmalls.firstOrNull { it.detailType == detailType && it.name == smallName }?.let { s ->
+                    val b = targetBigs.firstOrNull { it.id == s.bigTypeId }
+                        ?: CategoryBigEntity(
+                            id = s.bigTypeId,
+                            bookId = targetBookId,
+                            name = bigName,
+                            detailType = detailType,
+                        )
+                    return b to s
+                }
+                val resolvedBigName = bigName.trim().ifEmpty { "其他" }
+                var big = targetBigs.firstOrNull { it.detailType == detailType && it.name == resolvedBigName }
+                if (big == null) {
+                    val order = nextBigOrder++
+                    val id = database.categoryDao().insertBig(
+                        CategoryBigEntity(
+                            bookId = targetBookId,
+                            name = resolvedBigName,
+                            icon = sourceBig?.icon,
+                            tint = sourceBig?.tint ?: 0,
+                            detailType = detailType,
+                            sortOrder = order,
+                            isSystem = if (detailType == 4) 1 else 0,
+                            isDeleted = 0,
+                        ),
+                    )
+                    big = CategoryBigEntity(
+                        id = id,
+                        bookId = targetBookId,
+                        name = resolvedBigName,
+                        icon = sourceBig?.icon,
+                        tint = sourceBig?.tint ?: 0,
+                        detailType = detailType,
+                        sortOrder = order,
+                        isSystem = if (detailType == 4) 1 else 0,
+                    )
+                    targetBigs += big
+                }
+                val smallOrder = nextSmallOrder++
+                val tint = sourceSmall?.tint ?: big.tint
+                val smallId = database.categoryDao().insertSmall(
+                    CategorySmallEntity(
+                        bookId = targetBookId,
+                        bigTypeId = big.id,
+                        name = smallName,
+                        icon = sourceSmall?.icon,
+                        tint = tint,
+                        detailType = detailType,
+                        sortOrder = smallOrder,
+                        isSystem = if (detailType == 4) 1 else (sourceSmall?.isSystem ?: 0),
+                        isDeleted = 0,
+                    ),
+                )
+                val small = CategorySmallEntity(
+                    id = smallId,
+                    bookId = targetBookId,
+                    bigTypeId = big.id,
+                    name = smallName,
+                    icon = sourceSmall?.icon,
+                    tint = tint,
+                    detailType = detailType,
+                    sortOrder = smallOrder,
+                    isSystem = if (detailType == 4) 1 else (sourceSmall?.isSystem ?: 0),
+                )
+                targetSmalls += small
+                return big to small
+            }
+
+            suspend fun mapRowToTargetBook(
+                row: DetailEntity,
+                forceRefundSystem: Boolean = false,
+            ): DetailEntity {
+                if (row.bookId == targetBookId) return row
+                val sourceBook = database.bookDao().getById(row.bookId)
+                val oldBaseId = row.baseCurrencyId
+                val oldBaseRate = currenciesById[oldBaseId.toLong()]?.rate
+                    ?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: currenciesById[(sourceBook?.currencyId ?: 0).toLong()]?.rate
+                        ?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: 1.0
+                val sameBase = oldBaseId == targetBook.currencyId
+                fun conv(cents: Long): Long =
+                    if (sameBase || cents == 0L) cents else Money.convert(cents, oldBaseRate, targetRate)
+
+                val sourceSmall = allSourceSmallsById[row.smallTypeId]
+                val sourceBig = allSourceBigsById[row.bigTypeId]
+                    ?: sourceSmall?.let { allSourceBigsById[it.bigTypeId] }
+                val categoryDetailType = if (forceRefundSystem) 4 else row.detailType
+                val categoryBigName = if (forceRefundSystem) "系统" else (row.bigTypeName ?: sourceBig?.name ?: "")
+                val categorySmallName = if (forceRefundSystem) "退款" else (row.smallTypeName ?: sourceSmall?.name ?: "")
+                val resolvedCategory = if (categorySmallName.isNotBlank()) {
+                    resolveTargetCategory(
+                        detailType = categoryDetailType,
+                        bigName = categoryBigName,
+                        smallName = categorySmallName,
+                        sourceBig = sourceBig,
+                        sourceSmall = sourceSmall,
+                    )
+                } else {
+                    null
+                }
+
+                val mappedTagIds = LinkedHashSet<Long>()
+                val sourceTagIds = TagCodec.detailTagIds(row)
+                if (sourceTagIds.isNotEmpty()) {
+                    for (tid in sourceTagIds) {
+                        val name = allSourceTagsById[tid]?.name?.takeIf { it.isNotBlank() } ?: continue
+                        targetTagsByName[name]?.let { mappedTagIds += it.id }
+                    }
+                } else if (!row.tagName.isNullOrBlank()) {
+                    for (name in TagCodec.splitTagNames(row.tagName)) {
+                        targetTagsByName[name]?.let { mappedTagIds += it.id }
+                    }
+                }
+                val mappedTagIdList = mappedTagIds.toList()
+                val targetTagsById = targetTagsByName.values.associateBy { it.id }
+                val mappedTagName = mappedTagIdList
+                    .mapNotNull { targetTagsById[it]?.name }
+                    .joinToString(",")
+                    .ifEmpty { null }
+
+                val sourceShopName = row.shopName?.takeIf { it.isNotBlank() }
+                    ?: allSourceShopsById[row.shopId]?.name?.takeIf { it.isNotBlank() }
+                val targetShop = sourceShopName?.let { targetShopsByName[it] }
+                val mappedShopId = targetShop?.id ?: 0L
+                val mappedShopName = targetShop?.name ?: sourceShopName
+
+                val mappedMemberAmount = MemberSplitCodec.remap(row.memberAmount, memberIdMap) { cents ->
+                    conv(cents)
+                }
+
+                return row.copy(
+                    bookId = targetBookId,
+                    amountCents = conv(row.amountCents),
+                    baseCurrencyId = targetBook.currencyId,
+                    baseCurrencyAmountCents = conv(row.baseCurrencyAmountCents),
+                    bigTypeId = resolvedCategory?.first?.id ?: row.bigTypeId,
+                    bigTypeName = resolvedCategory?.first?.name ?: row.bigTypeName,
+                    smallTypeId = resolvedCategory?.second?.id ?: row.smallTypeId,
+                    smallTypeName = resolvedCategory?.second?.name ?: row.smallTypeName,
+                    tagId = mappedTagIdList.firstOrNull() ?: 0L,
+                    tagIds = TagCodec.encodeTagIds(mappedTagIdList),
+                    tagName = mappedTagName,
+                    shopId = mappedShopId,
+                    shopName = mappedShopName,
+                    refundAmountCents = conv(row.refundAmountCents),
+                    bxAmountCents = conv(row.bxAmountCents),
+                    preferentialAmountCents = conv(row.preferentialAmountCents),
+                    memberAmount = mappedMemberAmount,
+                    lastUpdateTimeMs = nowMs,
+                )
+            }
+
+            fun accountAllowed(row: DetailEntity): Boolean {
+                val acc1 = allAccountsById[row.accountId] ?: return row.accountId <= 0L
+                if (!AccountLinkRules.isApplicableToBook(acc1, targetBookId)) return false
+                if (row.account2Id > 0L) {
+                    val acc2 = allAccountsById[row.account2Id] ?: return true
+                    if (!AccountLinkRules.isApplicableToBook(acc2, targetBookId)) return false
+                }
+                return true
+            }
+
+            val movedIds = LinkedHashSet<Long>()
+            val processedSelectedIds = LinkedHashSet<Long>()
+            var movedCount = 0
+            var failedCount = 0
+
+            for (selected in selectedRows) {
+                if (selected.id in processedSelectedIds || selected.id in movedIds) {
+                    processedSelectedIds += selected.id
+                    continue
+                }
+                if (selected.bookId == targetBookId) {
+                    processedSelectedIds += selected.id
+                    movedIds += selected.id
+                    continue
+                }
+                val groupRows = LinkedHashSet<DetailEntity>()
+                groupRows += selected
+                if (selected.linkId > 0L) {
+                    allDetailsSnapshot.filter { row ->
+                        row.isDeleted == 0 &&
+                            row.linkId == selected.linkId &&
+                            row.id != selected.id &&
+                            (kotlin.math.abs(row.currencyRate - RATE_TRANSFER_FEE) < 0.001 ||
+                                kotlin.math.abs(row.currencyRate - RATE_LOAN_INTEREST) < 0.001)
+                    }.forEach { groupRows += it }
+                }
+                if (selected.detailType == 0 || selected.detailType == 1) {
+                    database.detailDao().getActiveRefundChildren(selected.id).forEach { groupRows += it }
+                    database.detailDao().getActiveRefundDiffChildren(selected.id).forEach { groupRows += it }
+                }
+                val allAllowed = groupRows.all { accountAllowed(it) }
+                if (!allAllowed) {
+                    failedCount++
+                    processedSelectedIds += selected.id
+                    continue
+                }
+                for (row in groupRows) {
+                    if (row.id in movedIds) continue
+                    if (row.bookId == targetBookId) {
+                        movedIds += row.id
+                        continue
+                    }
+                    val isRefundChild = row.detailType == 4 && row.source == 5
+                    val mapped = mapRowToTargetBook(row, forceRefundSystem = isRefundChild)
+                    database.detailDao().updateDetail(mapped)
+                    database.categoryVectorDao().deleteByDetailId(row.id)
+                    movedIds += row.id
+                }
+                processedSelectedIds += selected.id
+                movedCount++
+            }
+
+            // Preserve linked groups only inside a single book after migration.
+            val movedRows = if (movedIds.isEmpty()) emptyList() else {
+                database.detailDao().getByIds(movedIds.toList())
+            }
+            val affectedLinkIds = movedRows.map { it.linkId }.filter { it > 0L }.distinct()
+            if (affectedLinkIds.isNotEmpty()) {
+                val linkNames = database.detailDao().getAllLinks().associate { it.id to it.name }
+                for (oldLinkId in affectedLinkIds) {
+                    val active = database.detailDao().getActiveByLinkId(oldLinkId)
+                    val groups = active.groupBy { it.bookId }
+                    if (groups.size <= 1) {
+                        if (active.size < 2) {
+                            if (active.isNotEmpty()) {
+                                database.detailDao().clearLinkIdForIds(active.map { it.id }, nowMs)
+                            }
+                            database.detailDao().deleteLinkById(oldLinkId)
+                        }
+                        continue
+                    }
+                    val ordered = groups.entries.sortedWith(
+                        compareByDescending<Map.Entry<Long, List<DetailEntity>>> { it.value.size }
+                            .thenBy { it.key },
+                    )
+                    val linkName = linkNames[oldLinkId]
+                    val keepIds = ordered.first().value.mapTo(HashSet()) { it.id }
+                    for ((_, rows) in ordered.drop(1)) {
+                        if (rows.size >= 2) {
+                            val newLinkId = database.detailDao().insertLink(DetailLinkEntity(name = linkName))
+                            rows.forEach { row ->
+                                database.detailDao().updateDetail(row.copy(linkId = newLinkId, lastUpdateTimeMs = nowMs))
+                            }
+                        } else {
+                            rows.forEach { row ->
+                                database.detailDao().updateDetail(row.copy(linkId = 0L, lastUpdateTimeMs = nowMs))
+                            }
+                        }
+                    }
+                    // Re-check kept group; if it ended up with fewer than 2 active rows, unlink it.
+                    val keptActive = database.detailDao().getActiveByLinkId(oldLinkId)
+                    if (keptActive.size < 2) {
+                        if (keptActive.isNotEmpty()) {
+                            database.detailDao().clearLinkIdForIds(keptActive.map { it.id }, nowMs)
+                        }
+                        database.detailDao().deleteLinkById(oldLinkId)
+                    } else if (keepIds.isEmpty()) {
+                        database.detailDao().deleteLinkById(oldLinkId)
+                    }
+                }
+            }
+
+            MoveDetailsResult(moved = movedCount, failed = failedCount)
         }
     }
 

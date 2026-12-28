@@ -702,10 +702,16 @@ internal fun DetailListPage(
         onSelect = { target ->
             val ids = selectedIds
             scope.launch {
-                detailRepository.moveDetailsToBook(ids, target.id)
+                val result = runCatching { detailRepository.moveDetailsToBook(ids, target.id) }.getOrNull()
                 selectionMode = false
                 selectedIds = emptySet()
-                onShowNotice(tr("common.moved"))
+                if (result == null) {
+                    onShowNotice(tr("common.moved"))
+                } else if (result.failed > 0) {
+                    onShowNotice(tr("detail.list.move_book_partial", result.moved, result.failed))
+                } else {
+                    onShowNotice(tr("detail.list.move_book_success", result.moved))
+                }
             }
         },
         onDismiss = { showMoveBookSheet = false },

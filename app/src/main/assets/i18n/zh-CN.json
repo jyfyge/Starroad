@@ -1988,5 +1988,7 @@
   "book.manage.hidden_empty": "暂无隐藏账本",
   "book.manage.clear_details": "清空账本明细",
   "book.manage.clear_details_confirm": "确定将「%1$s」中的全部明细移入回收站吗？",
-  "book.manage.clear_details_done": "已清空账本明细"
+  "book.manage.clear_details_done": "已清空账本明细",
+  "detail.list.move_book_success": "已迁移 %1$d 笔明细",
+  "detail.list.move_book_partial": "已迁移 %1$d 笔明细，%2$d 笔因账户不适用于目标账本未迁移"
 }

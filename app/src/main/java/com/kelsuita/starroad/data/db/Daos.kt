@@ -713,6 +713,9 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE detail_type = 4 AND source = 5 AND cycle_id = :parentId AND is_deleted = 0 ORDER BY time_ms ASC, id ASC")
     suspend fun getActiveRefundChildren(parentId: Long): List<DetailEntity>
 
+    @Query("SELECT * FROM detail WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id = :parentId AND currency_rate = -4.0 AND is_deleted = 0 ORDER BY time_ms ASC, id ASC")
+    suspend fun getActiveRefundDiffChildren(parentId: Long): List<DetailEntity>
+
     @Query("DELETE FROM detail WHERE detail_type = 4 AND source = 5 AND cycle_id = :parentId AND is_deleted = 0")
     suspend fun deleteActiveRefundChildren(parentId: Long)
 
