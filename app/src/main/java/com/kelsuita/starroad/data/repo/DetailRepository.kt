@@ -1511,16 +1511,18 @@ class DetailRepository(private val database: StarroadDatabase) {
 
     suspend fun toggleReconciled(ids: Collection<Long>): Int = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext 0
-        val key = "detail_reconciled_ids"
-        val existing = database.appConfigDao().get(key)
-            ?.split(",")
-            ?.mapNotNull { it.toLongOrNull() }
-            ?.toSet()
-            .orEmpty()
-        val selected = ids.toSet()
-        val next = if (selected.all { it in existing }) existing - selected else existing + selected
-        database.appConfigDao().put(AppConfigEntity(key, next.sorted().joinToString(",")))
-        selected.size
+        database.withTransaction {
+            val key = "detail_reconciled_ids"
+            val existing = database.appConfigDao().get(key)
+                ?.split(",")
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toSet()
+                .orEmpty()
+            val selected = ids.toSet()
+            val next = if (selected.all { it in existing }) existing - selected else existing + selected
+            database.appConfigDao().put(AppConfigEntity(key, next.sorted().joinToString(",")))
+            selected.size
+        }
     }
 
     suspend fun saveLocation(

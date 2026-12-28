@@ -1507,30 +1507,35 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     }
 
     suspend fun toggleDetailReconciled(detailId: Long) = withContext(Dispatchers.IO) {
-        val key = "detail_reconciled_ids"
-        val existing = database.appConfigDao().get(key)
-            ?.split(",")
-            ?.mapNotNull { it.toLongOrNull() }
-            ?.toMutableSet()
-            ?: mutableSetOf()
-        if (!existing.remove(detailId)) existing.add(detailId)
-        database.appConfigDao().put(AppConfigEntity(key, existing.sorted().joinToString(",")))
+        database.withTransaction {
+            val key = "detail_reconciled_ids"
+            val existing = database.appConfigDao().get(key)
+                ?.split(",")
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            if (!existing.remove(detailId)) existing.add(detailId)
+            database.appConfigDao().put(AppConfigEntity(key, existing.sorted().joinToString(",")))
+        }
     }
 
     suspend fun markAccountReconciled(accountId: Long): Int = withContext(Dispatchers.IO) {
-        val key = "detail_reconciled_ids"
-        val existing = database.appConfigDao().get(key)
-            ?.split(",")
-            ?.mapNotNull { it.toLongOrNull() }
-            ?.toMutableSet()
-            ?: mutableSetOf()
-        val accIds = database.detailDao().getAllActive()
-            .filter { it.accountId == accountId || it.account2Id == accountId }
-            .map { it.id }
-        val toAdd = accIds.filter { it !in existing }
-        if (toAdd.isEmpty()) return@withContext 0
-        existing.addAll(toAdd)
-        database.appConfigDao().put(AppConfigEntity(key, existing.sorted().joinToString(",")))
-        toAdd.size
+        database.withTransaction {
+            val key = "detail_reconciled_ids"
+            val existing = database.appConfigDao().get(key)
+                ?.split(",")
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            val accIds = database.detailDao().getAllActive()
+                .filter { it.accountId == accountId || it.account2Id == accountId }
+                .map { it.id }
+            val toAdd = accIds.filter { it !in existing }
+            if (toAdd.isNotEmpty()) {
+                existing.addAll(toAdd)
+                database.appConfigDao().put(AppConfigEntity(key, existing.sorted().joinToString(",")))
+            }
+            toAdd.size
+        }
     }
 }
