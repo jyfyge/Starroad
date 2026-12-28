@@ -50,8 +50,10 @@ import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.KEY_COLOR_LABELS
+import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.Spec2025SupportedPaletteStyles
 import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
@@ -856,17 +858,24 @@ internal fun DetailListStylePage(
         )
     }
 
-    val previewSubParts = buildList {
-        if (style.showRemark) add(tr("detail_style.preview_remark"))
-        if (style.showAccount) add(tr("detail_style.preview_account"))
-        if (features.tag && style.showTag) add(tr("detail_style.preview_tag"))
-        if (features.member && style.showMember) add(tr("detail_style.preview_member"))
-        if (features.shop && style.showShop) add(tr("detail_style.preview_shop"))
+    val previewDetail = remember(features.tag, features.member, features.shop, Languages.current) {
+        DetailEntity(
+            bookId = 1L,
+            timeMs = System.currentTimeMillis(),
+            detailType = 0,
+            amountCents = 123456L,
+            bigTypeName = tr("detail_style.preview_big_category"),
+            smallTypeName = tr("detail_style.preview_title"),
+            remark = tr("detail_style.preview_remark"),
+            tagName = if (features.tag) tr("detail_style.preview_tag") else null,
+            shopId = if (features.shop) 1L else 0L,
+            shopName = if (features.shop) tr("detail_style.preview_shop") else null,
+            memberAmount = if (features.member) """{"data":[{"memberId":1,"amount":1234.56}]}""" else null,
+            img = "preview_bill.jpg",
+        )
     }
-    val previewTitle = if (style.showBigCategory) {
-        tr("detail_style.preview_title_with_big")
-    } else {
-        tr("detail_style.preview_title")
+    val previewMemberNames = remember(features.member, Languages.current) {
+        if (features.member) mapOf(1L to tr("detail_style.preview_member")) else emptyMap()
     }
 
     Scaffold(
@@ -907,32 +916,18 @@ internal fun DetailListStylePage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
+                    item(key = "detail_style_preview") {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            BasicComponent(
-                                title = previewTitle,
-                                summary = previewSubParts.joinToString(if (style.remarkSingleLine) "\n" else " · "),
-                                startAction = {
-                                    Box {
-                                        ColoredSymbolBadge(CategoryIcons.utensils, expenseColor(), 34, 18, 10)
-                                        if (style.showCheckState) {
-                                            Box(
-                                                Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .size(8.dp)
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(Color(0xFFFA382E)),
-                                            )
-                                        }
-                                    }
-                                },
-                                endActions = {
-                                    Text(
-                                        text = "-" + Money.format(123456L, grouping = style.useThousandSeparator),
-                                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                        color = expenseColor(),
-                                    )
-                                },
+                            DetailListRow(
+                                detail = previewDetail,
+                                accountName = tr("detail_style.preview_account"),
+                                memberNames = previewMemberNames,
+                                currencyCode = "CNY",
+                                amountsHidden = false,
+                                dataDisplay = displaySettings.dataDisplay,
+                                showUnreconciledDot = style.showCheckState,
+                                showDateInRow = true,
+                                onClick = {},
                             )
                         }
                     }
