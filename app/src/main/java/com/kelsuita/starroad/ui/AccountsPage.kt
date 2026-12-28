@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -663,7 +664,7 @@ private fun AccountsCoverCard(
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1152f / 403f)) {
             val bmp = coverBitmap
             if (bmp != null) {
                 Image(
@@ -681,74 +682,98 @@ private fun AccountsCoverCard(
             }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .matchParentSize()
                     .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
                     .clickable(onClick = onCoverClick)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = tr("accounts.net_assets"),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = fgSub,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.title1.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 40.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = tr("accounts.net_assets"),
-                            style = MiuixTheme.textStyles.body2,
-                            color = fgSub,
+                        CoverInlineMetric(
+                            label = tr("accounts.total_assets"),
+                            value = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
+                            fg = fg,
+                            fgSub = fgSub,
                         )
-                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                imageVector = if (amountsHidden) iconHide else iconShow,
-                                contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                                tint = fg.copy(alpha = 0.9f),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+                        CoverInlineMetric(
+                            label = tr("accounts.total_liabilities"),
+                            value = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
+                            fg = fg,
+                            fgSub = fgSub,
+                        )
                     }
-                    Text(
-                        text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = fg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                }
+                IconButton(
+                    onClick = onToggleHidden,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (amountsHidden) iconHide else iconShow,
+                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                        tint = fg.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("accounts.total_assets"),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = fgSub,
-                            )
-                            Text(
-                                text = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                                color = fg,
-                                maxLines = 1,
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tr("accounts.total_liabilities"),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = fgSub,
-                            )
-                            Text(
-                                text = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                                color = fg,
-                                maxLines = 1,
-                            )
-                        }
-                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CoverInlineMetric(
+    label: String,
+    value: String,
+    fg: Color,
+    fgSub: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = fgSub,
+            maxLines = 1,
+        )
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
