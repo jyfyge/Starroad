@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1053,7 +1053,6 @@ private fun HomeCoverCard(
     }
     val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
-    val fgSub = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.85f)
     val fgLabel = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.78f)
     // Mirrors Xiaoxing main_home_fragment.xml @color/main_app_bar_mask:
     // Light mode: #26000000 (15% black), Night mode: #55000000 (33% black), no milky white overlay.
@@ -1063,52 +1062,52 @@ private fun HomeCoverCard(
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1152f / 403f)) {
-            val bmp = coverBitmap
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize(),
-                )
-            } else {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val bannerHeight = maxOf(maxWidth * (403f / 1152f), 110.dp)
+            Box(modifier = Modifier.fillMaxWidth().height(bannerHeight)) {
+                val bmp = coverBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
-                    .clickable(onClick = onCoverClick)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) {
-                Layout(
-                    modifier = Modifier.fillMaxSize(),
-                    content = {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = primaryLabel,
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = fgSub,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = primaryAmount,
-                                style = MiuixTheme.textStyles.title1.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = fg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
+                        .clickable(onClick = onCoverClick)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(end = 40.dp),
+                    ) {
+                        Text(
+                            text = primaryLabel,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = fgLabel,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        CoverPrimaryAmount(
+                            text = primaryAmount,
+                            color = fg,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(16.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             HomeCoverInlineMetric(
@@ -1124,41 +1123,59 @@ private fun HomeCoverCard(
                                 fgSub = fgLabel,
                             )
                         }
-                    },
-                ) { measurables, constraints ->
-                    val contentMaxWidth = (constraints.maxWidth - 40.dp.roundToPx()).coerceAtLeast(0)
-                    val childConstraints = constraints.copy(
-                        minWidth = contentMaxWidth,
-                        maxWidth = contentMaxWidth,
-                        minHeight = 0,
-                    )
-                    val primaryPlaceable = measurables[0].measure(childConstraints)
-                    val bottomPlaceable = measurables[1].measure(childConstraints)
-                    val height = constraints.maxHeight
-                    val minGap = 4.dp.roundToPx()
-                    val idealPrimaryY = (height - primaryPlaceable.height) / 2
-                    val maxPrimaryY = (height - bottomPlaceable.height - minGap - primaryPlaceable.height).coerceAtLeast(0)
-                    val primaryY = idealPrimaryY.coerceAtLeast(0).coerceAtMost(maxPrimaryY)
-                    val bottomY = (height - bottomPlaceable.height).coerceAtLeast(0)
-                    layout(constraints.maxWidth, height) {
-                        primaryPlaceable.placeRelative(0, primaryY)
-                        bottomPlaceable.placeRelative(0, bottomY)
+                    }
+                    IconButton(
+                        onClick = onToggleHidden,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (amountsHidden) iconHide else iconShow,
+                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                            tint = fg.copy(alpha = 0.9f),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
-                IconButton(
-                    onClick = onToggleHidden,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = if (amountsHidden) iconHide else iconShow,
-                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                        tint = fg.copy(alpha = 0.9f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun CoverPrimaryAmount(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val dotIndex = text.indexOf('.')
+    val integerPart = if (dotIndex >= 0) text.substring(0, dotIndex) else text
+    val decimalPart = if (dotIndex >= 0) text.substring(dotIndex) else ""
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = integerPart,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Medium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .alignByBaseline(),
+        )
+        if (decimalPart.isNotEmpty()) {
+            Text(
+                text = decimalPart,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
         }
     }
 }
@@ -1172,18 +1189,18 @@ private fun HomeCoverInlineMetric(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2,
+            style = MiuixTheme.textStyles.footnote2,
             color = fgSub,
             maxLines = 1,
         )
         Text(
             text = value,
             style = MiuixTheme.textStyles.body2.copy(
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontFeatureSettings = "tnum",
             ),
             color = fg,

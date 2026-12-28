@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -657,7 +657,6 @@ private fun AccountsCoverCard(
     }
     val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
-    val fgSub = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.85f)
     val coverMaskColor = if (isDarkTheme) Color(0x55000000) else Color(0x26000000)
 
     Card(
@@ -665,102 +664,143 @@ private fun AccountsCoverCard(
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1152f / 403f)) {
-            val bmp = coverBitmap
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize(),
-                )
-            } else {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val bannerHeight = maxOf(maxWidth * (403f / 1152f), 110.dp)
+            Box(modifier = Modifier.fillMaxWidth().height(bannerHeight)) {
+                val bmp = coverBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Brush.linearGradient(colors = listOf(Color(0xFF182240), Color(0xFF324D8E)))),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Brush.linearGradient(colors = listOf(Color(0xFF182240), Color(0xFF324D8E)))),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
-                    .clickable(onClick = onCoverClick)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) {
-                Layout(
-                    modifier = Modifier.fillMaxSize(),
-                    content = {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
+                        .clickable(onClick = onCoverClick)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(end = 40.dp),
+                    ) {
+                        Text(
+                            text = tr("accounts.net_assets"),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = fg,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        CoverPrimaryAmount(
+                            text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                            color = fg,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = tr("accounts.net_assets"),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = fgSub,
+                                text = tr("accounts.total_assets"),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = fg,
+                                maxLines = 1,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.title1.copy(
-                                    fontWeight = FontWeight.SemiBold,
+                                text = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.body2.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(20.dp))
+                            Text(
+                                text = tr("accounts.total_liabilities"),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = fg,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.body2.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
                                 ),
                                 color = fg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CoverInlineMetric(
-                                label = tr("accounts.total_assets"),
-                                value = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
-                                fg = fg,
-                                fgSub = fgSub,
-                            )
-                            CoverInlineMetric(
-                                label = tr("accounts.total_liabilities"),
-                                value = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
-                                fg = fg,
-                                fgSub = fgSub,
-                            )
-                        }
-                    },
-                ) { measurables, constraints ->
-                    val contentMaxWidth = (constraints.maxWidth - 40.dp.roundToPx()).coerceAtLeast(0)
-                    val childConstraints = constraints.copy(
-                        minWidth = contentMaxWidth,
-                        maxWidth = contentMaxWidth,
-                        minHeight = 0,
-                    )
-                    val primaryPlaceable = measurables[0].measure(childConstraints)
-                    val bottomPlaceable = measurables[1].measure(childConstraints)
-                    val height = constraints.maxHeight
-                    val minGap = 4.dp.roundToPx()
-                    val idealPrimaryY = (height - primaryPlaceable.height) / 2
-                    val maxPrimaryY = (height - bottomPlaceable.height - minGap - primaryPlaceable.height).coerceAtLeast(0)
-                    val primaryY = idealPrimaryY.coerceAtLeast(0).coerceAtMost(maxPrimaryY)
-                    val bottomY = (height - bottomPlaceable.height).coerceAtLeast(0)
-                    layout(constraints.maxWidth, height) {
-                        primaryPlaceable.placeRelative(0, primaryY)
-                        bottomPlaceable.placeRelative(0, bottomY)
+                    }
+                    IconButton(
+                        onClick = onToggleHidden,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (amountsHidden) iconHide else iconShow,
+                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                            tint = fg.copy(alpha = 0.9f),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
-                IconButton(
-                    onClick = onToggleHidden,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = if (amountsHidden) iconHide else iconShow,
-                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                        tint = fg.copy(alpha = 0.9f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun CoverPrimaryAmount(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val dotIndex = text.indexOf('.')
+    val integerPart = if (dotIndex >= 0) text.substring(0, dotIndex) else text
+    val decimalPart = if (dotIndex >= 0) text.substring(dotIndex) else ""
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = integerPart,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Medium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .alignByBaseline(),
+        )
+        if (decimalPart.isNotEmpty()) {
+            Text(
+                text = decimalPart,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
         }
     }
 }
@@ -774,18 +814,18 @@ private fun CoverInlineMetric(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2,
+            style = MiuixTheme.textStyles.footnote2,
             color = fgSub,
             maxLines = 1,
         )
         Text(
             text = value,
             style = MiuixTheme.textStyles.body2.copy(
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontFeatureSettings = "tnum",
             ),
             color = fg,
