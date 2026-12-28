@@ -123,6 +123,8 @@ data class ChartHomeConfig(
     val showTagNone: Boolean = true,
     val showShopNone: Boolean = true,
     val cardOrder: List<String> = ChartCardIds.defaultOrder,
+    /** Fold report-page amounts of 1000.00+ into k/w; false keeps the full grouped number. */
+    val compactLargeAmounts: Boolean = true,
 )
 
 @Serializable

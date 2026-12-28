@@ -40,8 +40,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun ChartSettingsPage(
     monthStart: Int,
     weekStart: Int,
+    compactLargeAmounts: Boolean,
     onUpdateMonthStart: (Int) -> Unit,
     onUpdateWeekStart: (Int) -> Unit,
+    onUpdateCompactLargeAmounts: (Boolean) -> Unit,
     onOpenCustomChartHome: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -154,6 +156,21 @@ internal fun ChartSettingsPage(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 6.dp),
                     )
+
+                    CardSection(tr("chart.settings.section_amount")) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            SwitchPreference(
+                                title = tr("chart.settings.compact_amounts"),
+                                summary = tr("chart.settings.compact_amounts_summary"),
+                                checked = compactLargeAmounts,
+                                onCheckedChange = onUpdateCompactLargeAmounts,
+                            )
+                        }
+                    }
                 }
             }
         }

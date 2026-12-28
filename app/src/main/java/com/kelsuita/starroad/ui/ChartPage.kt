@@ -448,7 +448,10 @@ internal fun ChartPage(
         }
     }
 
-    CompositionLocalProvider(LocalChartAnimatedKeys provides animatedChartKeys) {
+    CompositionLocalProvider(
+        LocalChartAnimatedKeys provides animatedChartKeys,
+        LocalChartCompactAmounts provides chartConfig.compactLargeAmounts,
+    ) {
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier
@@ -1477,6 +1480,7 @@ internal fun XiaoxingBezierAreaChart(
     modifier: Modifier = Modifier,
 ) {
     val rawValues = remember(points, values) { points.map { values(it) } }
+    val compactAmounts = LocalChartCompactAmounts.current
     val hasData = remember(rawValues) { rawValues.any { it != 0L } }
 
     if (!hasData || points.isEmpty()) {
@@ -1505,8 +1509,8 @@ internal fun XiaoxingBezierAreaChart(
     val highlightArgb = lineColor.copy(alpha = 0.45f).toArgb()
     val animatedKeys = LocalChartAnimatedKeys.current
     val slotKey = remember(chartKey, lineColorArgb, allowNegative) { "${chartKey}_line_${lineColorArgb}_$allowNegative" }
-    val dataKey = remember(rawValues, labels, lineColorArgb) {
-        listOf(rawValues.hashCode(), labels.hashCode(), lineColorArgb)
+    val dataKey = remember(rawValues, labels, lineColorArgb, compactAmounts) {
+        listOf(rawValues.hashCode(), labels.hashCode(), lineColorArgb, compactAmounts)
     }
 
     AndroidView(
@@ -1612,7 +1616,7 @@ internal fun XiaoxingBezierAreaChart(
                         if (entry == null || entry.y == 0f) return ""
                         val idx = entry.x.toInt()
                         if (dense && idx % 2 != 0 && idx != entries.lastIndex) return ""
-                        return formatCompactChartAmount(kotlin.math.round(entry.y * 100.0).toLong())
+                        return formatChartPointAmount(kotlin.math.round(entry.y * 100.0).toLong(), compactAmounts)
                     }
                 }
                 highLightColor = highlightArgb
@@ -1632,15 +1636,10 @@ internal fun XiaoxingBezierAreaChart(
     )
 }
 
-private fun formatCompactChartAmount(cents: Long): String {
-    val yuan = cents / 100.0
-    val absYuan = abs(yuan)
-    val sign = if (yuan < 0.0) "-" else ""
-    return when {
-        absYuan >= 10000.0 -> String.format(java.util.Locale.US, "%s%.2fw", sign, absYuan / 10000.0)
-        absYuan >= 1000.0 -> String.format(java.util.Locale.US, "%s%.2fk", sign, absYuan / 1000.0)
-        else -> String.format(java.util.Locale.US, "%s%.2f", sign, absYuan)
-    }
+private fun formatChartPointAmount(cents: Long, compact: Boolean): String = if (compact) {
+    Money.formatCompact(cents, showSymbol = false)
+} else {
+    Money.format(cents, showSymbol = false, grouping = false)
 }
 
 @Composable

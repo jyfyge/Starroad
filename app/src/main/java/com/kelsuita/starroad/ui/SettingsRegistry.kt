@@ -292,8 +292,16 @@ internal fun SettingsDetailContent(
         StarroadRoute.ChartSettings -> ChartSettingsPage(
             monthStart = deps.monthStart,
             weekStart = deps.weekStart,
+            compactLargeAmounts = deps.displaySettings.chart.compactLargeAmounts,
             onUpdateMonthStart = deps.onUpdateMonthStart,
             onUpdateWeekStart = deps.onUpdateWeekStart,
+            onUpdateCompactLargeAmounts = { checked ->
+                deps.onUpdateDisplaySettings(
+                    deps.displaySettings.copy(
+                        chart = deps.displaySettings.chart.copy(compactLargeAmounts = checked),
+                    ),
+                )
+            },
             onOpenCustomChartHome = { onNavigate(StarroadRoute.CustomChartHome) },
             onBack = onBack,
         )

@@ -97,4 +97,35 @@ object Money {
         val symbol = if (showSymbol) currencySymbol(currencyCode) else ""
         return "$sign$symbol${df.format(value)}"
     }
+
+    /**
+     * Formats 4-or-more digit yuan amounts (>= 1000.00) as `k` (thousands) or `w` (ten-thousands),
+     * e.g. `¥1.23k` / `-¥1.23w`. Smaller amounts fall back to the regular [format].
+     */
+    fun formatCompact(
+        cents: Long,
+        currencyCode: String = "CNY",
+        showSymbol: Boolean = true,
+        showPlus: Boolean = false,
+        hidden: Boolean = false,
+    ): String {
+        if (hidden) return MASKED
+        val absCents = abs(cents)
+        if (absCents < 100_000L) {
+            return format(cents, currencyCode, showSymbol, showPlus = showPlus, hidden = false)
+        }
+        val sign = when {
+            cents < 0L -> "-"
+            showPlus && cents > 0L -> "+"
+            else -> ""
+        }
+        val symbol = if (showSymbol) currencySymbol(currencyCode) else ""
+        val value = BigDecimal.valueOf(absCents).movePointLeft(2)
+        val text = if (absCents >= 1_000_000L) {
+            value.divide(BigDecimal(10_000), 2, RoundingMode.HALF_UP).toPlainString() + "w"
+        } else {
+            value.divide(BigDecimal(1_000), 2, RoundingMode.HALF_UP).toPlainString() + "k"
+        }
+        return "$sign$symbol$text"
+    }
 }
