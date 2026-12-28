@@ -61,6 +61,7 @@ object ReminderNotifications {
     const val CHANNEL_DAILY = "reminder_daily"
     const val CHANNEL_CREDIT = "reminder_credit"
     const val CHANNEL_BORROW = "reminder_borrow"
+    const val CHANNEL_BALANCE = "reminder_balance"
     const val EXTRA_OPEN_ROUTE = "com.kelsuita.starroad.OPEN_ROUTE"
 
     fun ensureChannels(context: Context) {
@@ -69,6 +70,7 @@ object ReminderNotifications {
             Triple(CHANNEL_DAILY, tr("notify.channel_daily"), tr("notify.channel_daily_desc")),
             Triple(CHANNEL_CREDIT, tr("notify.channel_credit"), tr("notify.channel_credit_desc")),
             Triple(CHANNEL_BORROW, tr("notify.channel_borrow"), tr("notify.channel_borrow_desc")),
+            Triple(CHANNEL_BALANCE, tr("notify.channel_balance"), tr("notify.channel_balance_desc")),
         ).forEach { (id, name, desc) ->
             manager.createNotificationChannel(
                 NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -116,7 +118,8 @@ object ReminderScheduler {
 
     fun sync(context: Context, settings: ReminderSettings) {
         ReminderNotifications.ensureChannels(context)
-        val anyEnabled = settings.dailyEnabled || settings.creditRepayEnabled || settings.borrowDueEnabled
+        val anyEnabled = settings.dailyEnabled || settings.creditRepayEnabled || settings.borrowDueEnabled ||
+            AccountExtrasStore.hasAnyEnabledBalanceAlert(context)
         val wm = WorkManager.getInstance(context)
         if (!anyEnabled) {
             wm.cancelUniqueWork(WORK_NAME)
@@ -166,12 +169,13 @@ class ReminderWorker(
             }
         }
 
+        val accounts = db.accountDao().getActiveAccounts()
+        val details = db.detailDao().getAllActive()
+        val cyclePlans = db.cyclePlanDao().getActive()
+        val currencies = db.currencyDao().getActive().associateBy { it.id.toInt() }
+        val balances = BalanceCalculator.computeBalances(accounts, details, cyclePlans, currencies)
+
         if (settings.creditRepayEnabled && nowHour >= settings.creditRepayHour) {
-            val accounts = db.accountDao().getActiveAccounts()
-            val details = db.detailDao().getAllActive()
-            val cyclePlans = db.cyclePlanDao().getActive()
-            val currencies = db.currencyDao().getActive().associateBy { it.id.toInt() }
-            val balances = BalanceCalculator.computeBalances(accounts, details, cyclePlans, currencies)
             for (acc in accounts) {
                 if (acc.type != 2 || acc.isDeleted != 0 || acc.repayDate !in 1..31) continue
                 val daysLeft = ReminderPlanner.creditDaysUntilRepay(acc, today) ?: continue
@@ -195,51 +199,77 @@ class ReminderWorker(
                 )
                 sp.edit().putString(dedupeKey, todayKey).apply()
             }
+        }
 
-            // Account expiry & balance threshold alerts
-            for (acc in accounts) {
-                if (acc.isDeleted != 0) continue
-                val code = currencies[acc.currencyId]?.code ?: "CNY"
-                if (acc.expireDateMs > 0L && acc.notifyType > 0) {
-                    val expDate = java.time.Instant.ofEpochMilli(acc.expireDateMs).atZone(zone).toLocalDate()
-                    val daysToExpire = java.time.temporal.ChronoUnit.DAYS.between(today, expDate).toInt()
-                    val shouldNotify = when (acc.notifyType) {
-                        1 -> daysToExpire == 0
-                        2 -> daysToExpire == 0 || daysToExpire == 3
-                        3 -> daysToExpire == 0 || daysToExpire == 7
-                        else -> false
-                    }
-                    val expKey = "last_notified_day_expire_${acc.id}"
-                    if (shouldNotify && sp.getString(expKey, null) != todayKey) {
-                        ReminderNotifications.post(
-                            ctx,
-                            ReminderNotifications.CHANNEL_CREDIT,
-                            6200 + (acc.id % 500).toInt(),
-                            if (daysToExpire == 0) "${acc.name} 今日到期" else "${acc.name} 将在 $daysToExpire 天后到期",
-                            "账户到期日：$expDate",
-                            "account_detail:${acc.id}",
-                        )
-                        sp.edit().putString(expKey, todayKey).apply()
-                    }
+        // Account expiry & balance threshold alerts are configured per account and always evaluated.
+        for (acc in accounts) {
+            if (acc.isDeleted != 0) continue
+            val code = currencies[acc.currencyId]?.code ?: "CNY"
+            if (acc.expireDateMs > 0L && acc.notifyType > 0) {
+                val expDate = java.time.Instant.ofEpochMilli(acc.expireDateMs).atZone(zone).toLocalDate()
+                val daysToExpire = java.time.temporal.ChronoUnit.DAYS.between(today, expDate).toInt()
+                val shouldNotify = when (acc.notifyType) {
+                    1 -> daysToExpire == 0
+                    2 -> daysToExpire == 0 || daysToExpire == 3
+                    3 -> daysToExpire == 0 || daysToExpire == 7
+                    else -> false
                 }
-                val alertCfg = AccountExtrasStore.loadBalanceAlert(ctx, acc.id)
-                if (alertCfg.enabled) {
-                    val bal = balances[acc.id] ?: 0L
+                val expKey = "last_notified_day_expire_${acc.id}"
+                if (shouldNotify && sp.getString(expKey, null) != todayKey) {
+                    ReminderNotifications.post(
+                        ctx,
+                        ReminderNotifications.CHANNEL_CREDIT,
+                        6200 + (acc.id % 500).toInt(),
+                        if (daysToExpire == 0) "${acc.name} 今日到期" else "${acc.name} 将在 $daysToExpire 天后到期",
+                        "账户到期日：$expDate",
+                        "account_detail:${acc.id}",
+                    )
+                    sp.edit().putString(expKey, todayKey).apply()
+                }
+            }
+            val alertCfg = AccountExtrasStore.loadBalanceAlert(ctx, acc.id)
+            if (alertCfg.enabled) {
+                val bal = balances[acc.id] ?: 0L
+                val isCredit = acc.type == 2
+                val threshold = alertCfg.thresholdCents
+                var triggered = false
+                var reason = ""
+                if (threshold != null) {
+                    val metric = if (isCredit) -bal else bal
+                    val hit = if (alertCfg.isGreater) metric > threshold else metric < threshold
+                    if (hit) {
+                        triggered = true
+                        reason = if (alertCfg.isGreater) tr("notify.balance_reason_greater") else tr("notify.balance_reason_less")
+                    }
+                } else {
                     val hitLow = alertCfg.minBalanceCents != null && bal < alertCfg.minBalanceCents
                     val hitHigh = alertCfg.maxBalanceCents != null && bal > alertCfg.maxBalanceCents
-                    val balKey = "last_notified_day_bal_${acc.id}"
-                    if ((hitLow || hitHigh) && sp.getString(balKey, null) != todayKey) {
-                        val reason = if (hitLow) "低于预警阈值" else "高于预警阈值"
-                        ReminderNotifications.post(
-                            ctx,
-                            ReminderNotifications.CHANNEL_CREDIT,
-                            6700 + (acc.id % 500).toInt(),
-                            "${acc.name} 余额提醒",
-                            "当前余额 ${Money.format(bal, code)}（$reason）",
-                            "account_detail:${acc.id}",
-                        )
-                        sp.edit().putString(balKey, todayKey).apply()
+                    if (hitLow || hitHigh) {
+                        triggered = true
+                        reason = if (hitLow) tr("notify.balance_reason_less") else tr("notify.balance_reason_greater")
                     }
+                }
+                val balKey = "last_notified_day_bal_${acc.id}"
+                if (triggered && sp.getString(balKey, null) != todayKey) {
+                    val body = if (threshold != null) {
+                        val thresholdText = Money.format(threshold, code)
+                        if (isCredit) {
+                            tr("notify.balance_credit_body", acc.name, Money.format(-bal, code), reason, thresholdText)
+                        } else {
+                            tr("notify.balance_body", acc.name, Money.format(bal, code), reason, thresholdText)
+                        }
+                    } else {
+                        "当前余额 ${Money.format(bal, code)}（$reason）"
+                    }
+                    ReminderNotifications.post(
+                        ctx,
+                        ReminderNotifications.CHANNEL_BALANCE,
+                        6700 + (acc.id % 500).toInt(),
+                        tr("notify.balance_title"),
+                        body,
+                        "account_detail:${acc.id}",
+                    )
+                    sp.edit().putString(balKey, todayKey).apply()
                 }
             }
         }

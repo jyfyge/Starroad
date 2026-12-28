@@ -28,6 +28,8 @@ data class AccountBalanceAlertConfig(
     val enabled: Boolean = false,
     val minBalanceCents: Long? = null,
     val maxBalanceCents: Long? = null,
+    val thresholdCents: Long? = null,
+    val isGreater: Boolean = true,
 )
 
 @Serializable
@@ -71,6 +73,12 @@ object AccountExtrasStore {
     fun saveBalanceAlert(ctx: Context, accountId: Long, config: AccountBalanceAlertConfig) {
         prefs(ctx).edit { putString("$KEY_ALERT_PREFIX$accountId", json.encodeToString(config)) }
     }
+
+    fun hasAnyEnabledBalanceAlert(ctx: Context): Boolean =
+        prefs(ctx).all.any { (k, v) ->
+            k.startsWith(KEY_ALERT_PREFIX) && v is String &&
+                runCatching { json.decodeFromString<AccountBalanceAlertConfig>(v).enabled }.getOrDefault(false)
+        }
 
     fun loadAssetReportPrefs(ctx: Context): AssetReportPrefs {
         val raw = prefs(ctx).getString(KEY_ASSET_REPORT_PREFS, null) ?: return AssetReportPrefs()

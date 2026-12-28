@@ -185,9 +185,9 @@ internal fun AccountDetailPage(
     val (yearSwipeCount, yearSwipeCents) = remember(account.id, account.type, allDetails) {
         if (account.type == 2) AccountExtrasStore.currentYearCreditUsage(account.id, allDetails) else (0 to 0L)
     }
-    val minAlertState = rememberTextFieldState()
-    val maxAlertState = rememberTextFieldState()
+    val alertThresholdState = rememberTextFieldState()
     var alertEnabledDraft by remember { mutableStateOf(false) }
+    var alertIsGreater by remember { mutableStateOf(true) }
     val feeAmountState = rememberTextFieldState()
     val feeCountState = rememberTextFieldState()
     val feeSpendState = rememberTextFieldState()
@@ -359,11 +359,19 @@ internal fun AccountDetailPage(
                                         text = if (alertConfig.enabled) tr("account.detail.balance_alert_on") else tr("account.detail.balance_alert_off"),
                                         onClick = {
                                             alertEnabledDraft = alertConfig.enabled
-                                            minAlertState.setTextAndPlaceCursorAtEnd(
-                                                alertConfig.minBalanceCents?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
-                                            )
-                                            maxAlertState.setTextAndPlaceCursorAtEnd(
-                                                alertConfig.maxBalanceCents?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+                                            val existingThreshold = alertConfig.thresholdCents
+                                            val legacyThreshold = existingThreshold ?: alertConfig.maxBalanceCents ?: alertConfig.minBalanceCents
+                                            alertIsGreater = if (existingThreshold != null) {
+                                                alertConfig.isGreater
+                                            } else if (alertConfig.maxBalanceCents != null) {
+                                                true
+                                            } else if (alertConfig.minBalanceCents != null) {
+                                                false
+                                            } else {
+                                                alertConfig.isGreater
+                                            }
+                                            alertThresholdState.setTextAndPlaceCursorAtEnd(
+                                                legacyThreshold?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
                                             )
                                             showAlertSheet = true
                                         },
@@ -640,26 +648,41 @@ internal fun AccountDetailPage(
                     onCheckedChange = { alertEnabledDraft = it },
                 )
             }
+            SegmentedTypeRow(
+                tabs = listOf(tr("account.detail.alert_greater"), tr("account.detail.alert_less")),
+                selectedIndex = if (alertIsGreater) 0 else 1,
+                onSelect = { alertIsGreater = it == 0 },
+                primaryFallback = true,
+            )
             SheetTextField(
-                state = minAlertState,
-                label = tr("account.detail.alert_low"),
+                state = alertThresholdState,
+                label = tr("account.detail.alert_threshold"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            SheetTextField(
-                state = maxAlertState,
-                label = tr("account.detail.alert_high"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val thresholdPreviewCents = Money.yuanStringToCents(alertThresholdState.text.toString())
+            if (thresholdPreviewCents != null && thresholdPreviewCents > 0L) {
+                val amountText = Money.format(thresholdPreviewCents, accCode, hidden = amountsHidden)
+                Text(
+                    text = when {
+                        account.type == 2 && alertIsGreater -> tr("account.detail.alert_preview_credit_greater", account.name, amountText)
+                        account.type == 2 -> tr("account.detail.alert_preview_credit_less", account.name, amountText)
+                        alertIsGreater -> tr("account.detail.alert_preview_greater", account.name, amountText)
+                        else -> tr("account.detail.alert_preview_less", account.name, amountText)
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
             Button(
                 onClick = {
                     val next = AccountBalanceAlertConfig(
                         enabled = alertEnabledDraft,
-                        minBalanceCents = Money.yuanStringToCents(minAlertState.text.toString()),
-                        maxBalanceCents = Money.yuanStringToCents(maxAlertState.text.toString()),
+                        minBalanceCents = null,
+                        maxBalanceCents = null,
+                        thresholdCents = thresholdPreviewCents,
+                        isGreater = alertIsGreater,
                     )
                     AccountExtrasStore.saveBalanceAlert(context, account.id, next)
                     alertConfig = next
