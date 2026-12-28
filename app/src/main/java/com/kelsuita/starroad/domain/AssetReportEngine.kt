@@ -2,6 +2,7 @@ package com.kelsuita.starroad.domain
 
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import java.time.Instant
 import java.time.LocalDate
@@ -154,6 +155,7 @@ object AssetReportEngine {
         includePendingReimbursement: Boolean = false,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
+        cyclePlans: List<CyclePlanEntity> = emptyList(),
     ): List<NetAssetHistoryPoint> {
         val included = accounts
             .filter { it.isDeleted == 0 && it.isRecordNetAssets != 0 }
@@ -208,6 +210,29 @@ object AssetReportEngine {
             }
 
             addDelta(dDate, deltaBase)
+        }
+
+        // Align historical points with BalanceCalculator's credit installment commitment deduction.
+        if (cyclePlans.isNotEmpty()) {
+            val baseRateToNet = baseRate
+            for (plan in cyclePlans) {
+                val acc = included[plan.accountId] ?: continue
+                if (acc.type != 2) continue
+                val planRate = currencies[plan.currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                val accRate = currencies[acc.currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                val events = CycleEngine.installmentCommitmentHistoryEvents(plan, allDetails, zoneId)
+                if (events.isEmpty()) continue
+                for ((timeMs, deltaPlanCents) in events) {
+                    if (deltaPlanCents == 0L) continue
+                    val accDelta = Money.convert(deltaPlanCents, planRate, accRate)
+                    val baseDelta = if (acc.currencyId == baseCurrencyId || currencies.isEmpty()) {
+                        accDelta
+                    } else {
+                        Money.convert(accDelta, accRate, baseRateToNet)
+                    }
+                    addDelta(Instant.ofEpochMilli(timeMs).atZone(zoneId).toLocalDate(), baseDelta)
+                }
+            }
         }
 
         if (includePendingReimbursement) {

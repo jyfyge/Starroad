@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.domain
 
 import com.kelsuita.starroad.data.db.CyclePlanEntity
+import com.kelsuita.starroad.data.db.DetailEntity
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -256,6 +257,56 @@ object CycleEngine {
         return schedule
             .filter { it.index >= plan.executedCount }
             .sumOf { it.principalCents + if (includeFee) it.feeCents else 0L }
+    }
+
+    /**
+     * Synthetic forward deltas (in plan currency cents) for unposted installment commitments,
+     * used to reconcile historical account / net-asset charts with `BalanceCalculator`:
+     * - At plan creation: `-fullCommitment` (debt appears immediately).
+     * - At each executed installment date: `+executedPart` so the later execution detail and
+     *   the shrinking commitment cancel out (net worth is unchanged when an installment posts).
+     */
+    fun installmentCommitmentHistoryEvents(
+        plan: CyclePlanEntity,
+        details: List<DetailEntity>,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): List<Pair<Long, Long>> {
+        if (plan.isDeleted != 0 || !isInstallment(plan.cycleType) || plan.includeRemainingInAccount == 0) {
+            return emptyList()
+        }
+        val schedule = installmentSchedule(plan, zoneId)
+        if (schedule.isEmpty()) return emptyList()
+        val includeFee = plan.feeInCreditLimit != 0
+        val fullCommitment = schedule.sumOf { it.principalCents + if (includeFee) it.feeCents else 0L }
+        if (fullCommitment <= 0L) return emptyList()
+        val executedCount = plan.executedCount.coerceIn(0, schedule.size)
+        val datesByInstallment = HashMap<Int, Long>()
+        for (d in details) {
+            if (d.isDeleted != 0 || d.isPre != 0 || d.cycleId != plan.id) continue
+            val idx = d.installment
+            if (idx in 1..schedule.size) {
+                val prev = datesByInstallment[idx]
+                if (prev == null || d.timeMs < prev) datesByInstallment[idx] = d.timeMs
+            }
+        }
+        val creationMs = plan.createdAtMs.takeIf { it > 0L }
+            ?: plan.startTimeMs.takeIf { it > 0L }
+            ?: datesByInstallment.values.minOrNull()
+            ?: System.currentTimeMillis()
+        val events = LinkedHashMap<Long, Long>()
+        events[creationMs] = (events[creationMs] ?: 0L) - fullCommitment
+        val lastExecMs = datesByInstallment.values.maxOrNull() ?: creationMs
+        for (i in 0 until executedCount) {
+            val item = schedule[i]
+            val amount = item.principalCents + if (includeFee) item.feeCents else 0L
+            if (amount == 0L) continue
+            val idx = i + 1
+            val timeMs = datesByInstallment[idx]
+                ?: datesByInstallment[executedCount]
+                ?: lastExecMs
+            events[timeMs] = (events[timeMs] ?: 0L) + amount
+        }
+        return events.entries.map { it.key to it.value }
     }
 
     fun collectDueExecutions(

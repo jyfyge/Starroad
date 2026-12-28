@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.core.content.edit
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.Money
 import java.time.Instant
 import java.time.LocalDate
@@ -106,6 +108,9 @@ object AccountExtrasStore {
         months: Int = 12,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
+        accountCurrencyId: Int = -1,
+        currencies: Map<Int, CurrencyEntity> = emptyMap(),
+        cyclePlans: List<CyclePlanEntity> = emptyList(),
     ): List<Pair<String, Long>> {
         val curYm = YearMonth.from(Instant.ofEpochMilli(nowMs).atZone(zoneId))
         val monthList = (months - 1 downTo 0).map { curYm.minusMonths(it.toLong()) }
@@ -128,6 +133,26 @@ object AccountExtrasStore {
                 delta += d.accountAmount2Cents
             }
             deltaByYm[ym] = (deltaByYm[ym] ?: 0L) + delta
+        }
+        if (cyclePlans.isNotEmpty()) {
+            val accCurrencyId = if (accountCurrencyId >= 0) accountCurrencyId else {
+                cyclePlans.firstOrNull { it.accountId == accountId }?.currencyId ?: 0
+            }
+            val accRate = currencies[accCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+            for (plan in cyclePlans) {
+                if (plan.accountId != accountId) continue
+                val planRate = currencies[plan.currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                for ((timeMs, deltaPlanCents) in CycleEngine.installmentCommitmentHistoryEvents(plan, allDetails, zoneId)) {
+                    if (deltaPlanCents == 0L) continue
+                    val deltaAcc = if (plan.currencyId == accCurrencyId || currencies.isEmpty()) {
+                        deltaPlanCents
+                    } else {
+                        Money.convert(deltaPlanCents, planRate, accRate)
+                    }
+                    val ym = YearMonth.from(Instant.ofEpochMilli(timeMs).atZone(zoneId))
+                    deltaByYm[ym] = (deltaByYm[ym] ?: 0L) + deltaAcc
+                }
+            }
         }
         // Walk backwards from current month
         val snapshots = LongArray(monthList.size)

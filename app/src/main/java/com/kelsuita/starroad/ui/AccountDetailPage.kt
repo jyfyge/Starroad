@@ -52,6 +52,7 @@ import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
@@ -93,6 +94,7 @@ internal fun AccountDetailPage(
     allDetails: List<DetailEntity>,
     members: List<MemberEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
+    cyclePlans: List<CyclePlanEntity> = emptyList(),
     validLinkIds: Set<Long> = emptySet(),
     linkPriorityView: Boolean = true,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
@@ -163,9 +165,17 @@ internal fun AccountDetailPage(
     }
     val yearMonthGroups = remember(relatedDetails) { DetailFilterEngine.groupByMonth(relatedDetails) }
     val unreconciledCount = remember(relatedDetails, reconciledIds) { relatedDetails.count { it.id !in reconciledIds } }
-    val trendPoints = remember(showTrendSheet, account.id, balanceCents, allDetails) {
+    val trendPoints = remember(showTrendSheet, account.id, balanceCents, allDetails, currencies, cyclePlans) {
         if (showTrendSheet) {
-            AccountExtrasStore.computeAccountMonthlyTrend(account.id, balanceCents, allDetails, months = 12)
+            AccountExtrasStore.computeAccountMonthlyTrend(
+                accountId = account.id,
+                currentBalanceCents = balanceCents,
+                allDetails = allDetails,
+                months = 12,
+                accountCurrencyId = account.currencyId,
+                currencies = currencies,
+                cyclePlans = cyclePlans,
+            )
         } else {
             emptyList()
         }

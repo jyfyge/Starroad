@@ -56,6 +56,7 @@ import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.AssetReportPrefs
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AssetBreakdown
@@ -96,6 +97,7 @@ internal fun AssetReportPage(
     netAssets: NetAssetsSummary,
     pendingReimburseAssetsCents: Long,
     includePendingReimbursement: Boolean = false,
+    cyclePlans: List<CyclePlanEntity> = emptyList(),
     amountsHidden: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -199,6 +201,7 @@ internal fun AssetReportPage(
             baseCurrencyId = baseCurrencyId,
             byYear = prefs.balanceByYear,
             includePendingReimbursement = includePendingReimbursement,
+            cyclePlans = cyclePlans,
         )
     }
     val chartPoints = remember(historyChronological, prefs.balanceByYear) {

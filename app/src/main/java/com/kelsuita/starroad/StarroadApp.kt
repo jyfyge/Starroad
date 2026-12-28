@@ -1545,6 +1545,7 @@ internal fun StarroadApp(
                             allDetails = allDetails,
                             members = members,
                             currencies = currencies,
+                            cyclePlans = cyclePlans,
                             validLinkIds = validLinkIds,
                             linkPriorityView = accountingSettings.linkPriorityView,
                             dataDisplay = displaySettings.dataDisplay,
@@ -1648,6 +1649,7 @@ internal fun StarroadApp(
                             netAssets = netAssets,
                             pendingReimburseAssetsCents = pendingReimburseAssets,
                             includePendingReimbursement = accountingSettings.reimburseIncludeInNetAssets,
+                            cyclePlans = cyclePlans,
                             amountsHidden = appearance.amountsHidden,
                             onBack = { backStack.removeLastOrNull() },
                         )
