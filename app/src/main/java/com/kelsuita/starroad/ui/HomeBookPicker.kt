@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.DropdownImpl
@@ -73,9 +72,7 @@ internal const val HOME_BOOK_POPUP_LIMIT = 8
 
 /** Text style shared by the pill trigger and its popup anchor copy. */
 @Composable
-private fun homeBookPillTextStyle(): TextStyle = MiuixTheme.textStyles.body2.copy(
-    fontSize = 14.sp,
-    lineHeight = 18.sp,
+private fun homeBookPillTextStyle(): TextStyle = MiuixTheme.textStyles.headline1.copy(
     fontWeight = FontWeight.Medium,
 )
 
@@ -103,7 +100,7 @@ internal fun rememberHomeBookPillWidth(
         ).size.width
     }
     return with(density) {
-        measuredTextWidthPx.toDp() + 13.dp + 18.dp + 6.dp + 2.dp + 16.dp + 10.dp
+        measuredTextWidthPx.toDp() + 13.dp + 22.dp + 7.dp + 4.dp + 18.dp + 10.dp
     }
 }
 
@@ -127,12 +124,12 @@ internal fun HomeBookPillContent(
         ColoredSymbolBadge(
             icon = iconBook,
             color = MiuixTheme.colorScheme.primary,
-            sizeDp = 18,
-            iconSizeDp = 11,
-            cornerDp = 5,
+            sizeDp = 22,
+            iconSizeDp = 14,
+            cornerDp = 6,
             tint = MiuixTheme.colorScheme.onPrimary,
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(7.dp))
         Text(
             text = name,
             style = homeBookPillTextStyle(),
@@ -141,11 +138,11 @@ internal fun HomeBookPillContent(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = maxTextWidth),
         )
-        Spacer(modifier = Modifier.width(2.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(18.dp),
             tint = chevronColor,
         )
     }
