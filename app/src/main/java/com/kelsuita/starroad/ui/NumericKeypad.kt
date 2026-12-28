@@ -224,7 +224,7 @@ internal fun NumericKeypad(
                     ) {
                         val viewportWidth = maxWidth
                         val scrollState = rememberScrollState()
-                        LaunchedEffect(displayText) {
+                        LaunchedEffect(displayText, scrollState.maxValue) {
                             scrollState.scrollTo(scrollState.maxValue)
                         }
                         Row(

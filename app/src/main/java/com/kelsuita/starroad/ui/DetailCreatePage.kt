@@ -549,14 +549,28 @@ internal fun DetailCreatePage(
     val timeOnlyFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
-    fun submit(saveAndAgain: Boolean) {
-        if (calcState.hasPendingOperator) {
-            val evaluated = CalculatorEngine.equals(calcState)
+    fun evaluateCalcIfValid(): CalculatorState? {
+        if (calcState.error) {
+            onShowNotice(tr("detail.create.keypad_error"))
+            return null
+        }
+        val evaluated = CalculatorEngine.equals(calcState)
+        if (evaluated.error) {
             calcState = evaluated
-            if (evaluated.error) {
-                onShowNotice(tr("detail.create.keypad_error"))
-                return
-            }
+            onShowNotice(tr("detail.create.keypad_error"))
+            return null
+        }
+        return if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+    }
+
+    fun submit(saveAndAgain: Boolean) {
+        if (calcState.error) {
+            onShowNotice(tr("detail.create.keypad_error"))
+            return
+        }
+        if (calcState.hasPendingOperator) {
+            val evaluated = evaluateCalcIfValid() ?: return
+            calcState = evaluated
         }
         val cents = calcState.amountCentsOrNull() ?: 0L
         val form = DetailForm(
@@ -1383,16 +1397,10 @@ internal fun DetailCreatePage(
                     largeSize = if (isLandscapeSplit) false else accountingSettings.keypadSizeLarge,
                     onToggleCalculator = {
                         if (calcMode) {
-                            val evaluated = if (calcState.hasPendingOperator) {
-                                CalculatorEngine.equals(calcState)
-                            } else {
-                                calcState
-                            }
-                            if (evaluated.error) {
-                                calcState = evaluated
-                                onShowNotice(tr("detail.create.keypad_error"))
-                            } else {
-                                calcState = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+                            if (calcState.hasPendingOperator) {
+                                evaluateCalcIfValid()?.let { calcState = it }
+                            } else if (calcState.expression.isEmpty()) {
+                                calcState = CalculatorState("0")
                             }
                             calcMode = false
                             showOperators = false
@@ -1416,24 +1424,16 @@ internal fun DetailCreatePage(
                     },
                     onSaveAgain = { submit(saveAndAgain = true) },
                     onEquals = {
-                        val evaluated = CalculatorEngine.equals(calcState)
-                        if (evaluated.error) {
+                        evaluateCalcIfValid()?.let { evaluated ->
                             calcState = evaluated
-                            onShowNotice(tr("detail.create.keypad_error"))
-                        } else {
-                            calcState = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
                             calcMode = false
                             showOperators = false
                         }
                     },
                     onPrimaryAction = {
                         if (calcMode) {
-                            val evaluated = CalculatorEngine.equals(calcState)
-                            if (evaluated.error) {
+                            evaluateCalcIfValid()?.let { evaluated ->
                                 calcState = evaluated
-                                onShowNotice(tr("detail.create.keypad_error"))
-                            } else {
-                                calcState = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
                                 calcMode = false
                                 showOperators = false
                                 submit(saveAndAgain = false)
