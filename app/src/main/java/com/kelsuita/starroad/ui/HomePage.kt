@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1068,9 +1067,7 @@ private fun HomeCoverCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = minBannerHeight)
                     .clickable(onClick = onCoverClick),
-                contentAlignment = Alignment.BottomStart,
             ) {
                 val bmp = coverBitmap
                 if (bmp != null) {
@@ -1092,42 +1089,43 @@ private fun HomeCoverCard(
                             .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
                     )
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 56.dp, top = 12.dp, bottom = 12.dp),
-                ) {
-                    Text(
-                        text = primaryLabel,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = fgLabel,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    CoverPrimaryAmount(
-                        text = primaryAmount,
-                        color = fg,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        HomeCoverInlineMetric(
-                            label = secondLabel,
-                            value = secondAmount,
-                            fg = fg,
-                            fgSub = fgLabel,
+                CoverBannerContent(
+                    minHeight = minBannerHeight,
+                    primaryLabel = {
+                        Text(
+                            text = primaryLabel,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = fgLabel,
                         )
-                        HomeCoverInlineMetric(
-                            label = thirdLabel,
-                            value = thirdAmount,
-                            fg = fg,
-                            fgSub = fgLabel,
+                    },
+                    primaryAmount = {
+                        CoverPrimaryAmount(
+                            text = primaryAmount,
+                            color = fg,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                    }
-                }
+                    },
+                    bottomMetrics = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            HomeCoverInlineMetric(
+                                label = secondLabel,
+                                value = secondAmount,
+                                fg = fg,
+                                fgSub = fgLabel,
+                            )
+                            HomeCoverInlineMetric(
+                                label = thirdLabel,
+                                value = thirdAmount,
+                                fg = fg,
+                                fgSub = fgLabel,
+                            )
+                        }
+                    },
+                )
                 IconButton(
                     onClick = onToggleHidden,
                     modifier = Modifier
@@ -1143,43 +1141,6 @@ private fun HomeCoverCard(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CoverPrimaryAmount(
-    text: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    val dotIndex = text.indexOf('.')
-    val integerPart = if (dotIndex >= 0) text.substring(0, dotIndex) else text
-    val decimalPart = if (dotIndex >= 0) text.substring(dotIndex) else ""
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text(
-            text = integerPart,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Medium,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .alignByBaseline(),
-        )
-        if (decimalPart.isNotEmpty()) {
-            Text(
-                text = decimalPart,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = color,
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline(),
-            )
         }
     }
 }
