@@ -743,12 +743,26 @@ internal fun StarroadApp(
         PagerInterceptionMode.CrossAxis
     }
 
+    val backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null
     CompositionLocalProvider(
         LocalModalBackdrop provides (if (blurActive) modalBackdrop else null),
         LocalBackInterceptor provides backInterceptor,
         LocalRailInset provides contentRailInset,
         LocalAccountNames provides allAccountNames,
     ) {
+        // Compose RootBackCoordinator before Scaffold/NavDisplay so page-local overlays/sheets and
+        // NavDisplay's own back handler register later (higher LIFO priority) and keep ownership.
+        RootBackCoordinator(
+            activity = activity,
+            appearance = appearance,
+            excludeFromRecents = extensionSettings.excludeFromRecents,
+            backStackSize = backStack.size,
+            backDialogsOpen = backDialogsOpen,
+            visibleTab = selectedTab,
+            pagerState = pagerState,
+            onReturnHome = { selectTab(0) },
+            onPopRoute = { backStack.removeLastOrNull() },
+        )
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = pageBackground,
@@ -1784,25 +1798,11 @@ internal fun StarroadApp(
             )
         }
 
-        val backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null
         if (android.os.Build.VERSION.SDK_INT >= 34 && appearance.predictiveBackEnabled && appearance.predictiveBackFix && activity != null) {
             com.kelsuita.starroad.ui.StarroadBackPreview(
                 activity = activity,
                 enabled = backStack.size > 1 || selectedTab != 0 || backDialogsOpen || backInterceptor.isActive,
             )
         }
-        // Composed AFTER Scaffold/NavDisplay so InterceptBack (selectionMode / GlassMenuPreference)
-        // registers with higher LIFO priority than NavDisplay's internal back handler.
-        RootBackCoordinator(
-            activity = activity,
-            appearance = appearance,
-            excludeFromRecents = extensionSettings.excludeFromRecents,
-            backStackSize = backStack.size,
-            backDialogsOpen = backDialogsOpen,
-            visibleTab = selectedTab,
-            pagerState = pagerState,
-            onReturnHome = { selectTab(0) },
-            onPopRoute = { backStack.removeLastOrNull() },
-        )
     }
 }

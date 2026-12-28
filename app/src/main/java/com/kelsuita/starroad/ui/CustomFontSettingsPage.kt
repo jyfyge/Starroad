@@ -380,6 +380,7 @@ private fun FontPreferenceContent(
     LaunchedEffect(mounted.value) {
         if (!mounted.value) expanded = false
     }
+    AppBackHandler(enabled = expanded) { expanded = false }
     InterceptBack(enabled = expanded) { expanded = false }
 
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions

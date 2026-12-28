@@ -76,6 +76,7 @@ internal fun GlassMenuPreference(
     LaunchedEffect(mounted.value) {
         if (!mounted.value) expanded = false
     }
+    AppBackHandler(enabled = expanded) { expanded = false }
     InterceptBack(enabled = expanded) { expanded = false }
 
     val actionColor = if (enabled) {
