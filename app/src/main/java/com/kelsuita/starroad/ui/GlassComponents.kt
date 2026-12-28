@@ -134,9 +134,10 @@ internal fun SegmentedTypeRow(
 }
 
 /**
- * Scrollable multi-tab dimension selector following Miuix 0.9.5-rc06:
- * - Blur ON: [GlassScrollableTabRow] sampling a sibling [LayerBackdrop].
- * - Blur OFF: [TabRowWithContour].
+ * Scrollable multi-tab dimension selector:
+ * - Inside cards/sheets (or when blur is off): uses Miuix ordinary [TabRowWithContour] so the
+ *   selected pill stays clean and stable without sampling a solid-color sibling backdrop.
+ * - Outside cards with blur ON: keeps [GlassScrollableTabRow] sampling a sibling [LayerBackdrop].
  */
 @Composable
 internal fun ScrollableDimensionTabRow(
@@ -148,13 +149,9 @@ internal fun ScrollableDimensionTabRow(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
 ) {
     val blurActive = LocalBlurActive.current
-    if (blurActive) {
-        val inContainer = insideCard || LocalSheetGlass.current
-        val backdropColor = if (inContainer) {
-            MiuixTheme.colorScheme.surfaceContainer
-        } else {
-            pageSurfaceColor()
-        }
+    val inContainer = insideCard || LocalSheetGlass.current
+    if (blurActive && !inContainer) {
+        val backdropColor = pageSurfaceColor()
         Box(modifier.fillMaxWidth()) {
             val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
             Box(
@@ -169,10 +166,7 @@ internal fun ScrollableDimensionTabRow(
                 onSelect = onSelect,
                 backdrop = rowBackdrop,
                 contentPadding = contentPadding,
-                shadow = if (inContainer) null else GlassShadows.Float,
-                height = GlassTabRowDefaults.NeutralHeight,
-                tabGap = 8.dp,
-                minTabWidth = 56.dp,
+                shadow = GlassShadows.Float,
                 colors = GlassTabRowDefaults.primaryColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
