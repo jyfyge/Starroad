@@ -67,6 +67,7 @@ import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
 import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
+import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
@@ -103,8 +104,10 @@ import com.kelsuita.starroad.ui.sheetMaxHeight
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToLong
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -279,6 +282,19 @@ internal fun AutoConfirmSheetHost(
         String.format(Locale.ROOT, "%.2f", initAmountCents / 100.0)
     }
     val amountState = rememberTextFieldState(initialText = initAmountText)
+    var existingDetail by remember(existingDetailId) { mutableStateOf<DetailEntity?>(null) }
+    LaunchedEffect(existingDetailId, database) {
+        if (existingDetailId > 0L) {
+            val d = withContext(Dispatchers.IO) { database.detailDao().getById(existingDetailId) }
+            if (d != null) {
+                existingDetail = d
+                val cents = if (d.currencyAmountCents != 0L) abs(d.currencyAmountCents) else abs(d.amountCents)
+                amountState.setTextAndPlaceCursorAtEnd(
+                    String.format(Locale.ROOT, "%.2f", cents / 100.0),
+                )
+            }
+        }
+    }
     val remarkState = rememberTextFieldState(initialText = initRemark)
     var attachedImg by remember { mutableStateOf(initImg) }
     var saving by remember { mutableStateOf(false) }
@@ -416,7 +432,9 @@ internal fun AutoConfirmSheetHost(
             }
         }
     }
-    val parsedAmountCents = ((amountState.text.toString().replace(",", "").trim().toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+    val parsedAmountCents = Money.yuanStringToCents(
+        amountState.text.toString().replace(",", "").trim(),
+    ) ?: 0L
     val showInsufficientBalance = (detailType == 0 || detailType == 2) &&
         currentAcc != null &&
         currentAcc.type != 2 &&
@@ -438,8 +456,7 @@ internal fun AutoConfirmSheetHost(
     val dateFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
 
     fun doSave() {
-        val yuan = amountState.text.toString().replace(",", "").trim().toDoubleOrNull() ?: 0.0
-        val cents = (yuan * 100.0).roundToLong()
+        val cents = Money.yuanStringToCents(amountState.text.toString().replace(",", "").trim()) ?: 0L
         if (saving) return
         if (cents <= 0L) {
             Toast.makeText(context, tr("detail.error.invalid_amount"), Toast.LENGTH_SHORT).show()
@@ -449,13 +466,18 @@ internal fun AutoConfirmSheetHost(
         scope.launch {
             try {
                 val book = database.bookDao().getById(selectedBookId)
+                val loadedExisting = if (existingDetailId > 0L) {
+                    existingDetail ?: withContext(Dispatchers.IO) { database.detailDao().getById(existingDetailId) }
+                } else {
+                    null
+                }
                 val form = DetailForm(
                     editId = existingDetailId.takeIf { it > 0L },
                     bookId = selectedBookId,
                     detailType = detailType,
                     source = 1,
                     amountCents = cents,
-                    currencyId = book?.currencyId ?: 0,
+                    currencyId = loadedExisting?.currencyId ?: 0,
                     timeMs = timeMs,
                     bigTypeId = if (detailType in 0..1) (currentBig?.id ?: 0L) else 0L,
                     smallTypeId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
@@ -510,8 +532,8 @@ internal fun AutoConfirmSheetHost(
     }
 
     fun doSaveDraft() {
-        val yuan = amountState.text.toString().replace(",", "").trim().toDoubleOrNull() ?: 0.0
-        val cents = (yuan * 100.0).roundToLong().coerceAtLeast(0L)
+        val cents = (Money.yuanStringToCents(amountState.text.toString().replace(",", "").trim()) ?: 0L)
+            .coerceAtLeast(0L)
         AutoDraftManager.add(
             context,
             AutoDraftEntry(

@@ -331,18 +331,20 @@ object ExternalBillImporter {
                     ?: catPool.firstOrNull { cn.contains(it.name, ignoreCase = true) || it.name.contains(cn, ignoreCase = true) }
             } ?: if (rec.detailType == 1) fallbackIncome else fallbackExpense
 
-            val baseCents = if (bookCurrencyId == 0) rec.amountCents else Money.convert(rec.amountCents, 1.0, bookRate)
-            val accCents = if ((acc?.currencyId ?: 0) == 0) rec.amountCents else Money.convert(rec.amountCents, 1.0, accRate)
+            val cnyRate = currencies[0]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+            val baseCents = if (bookCurrencyId == 0) rec.amountCents else Money.convert(rec.amountCents, cnyRate, bookRate)
+            val accCents = if ((acc?.currencyId ?: 0) == 0) rec.amountCents else Money.convert(rec.amountCents, cnyRate, accRate)
 
             toInsert += DetailEntity(
                 bookId = bookId,
                 detailType = rec.detailType,
                 timeMs = rec.timeMs,
-                amountCents = rec.amountCents,
+                amountCents = baseCents,
+                baseCurrencyId = bookCurrencyId,
                 currencyId = 0,
                 currencyAmountCents = rec.amountCents,
                 accountAmountCents = accCents,
-                accountAmount2Cents = 0L,
+                accountAmount2Cents = accCents,
                 baseCurrencyAmountCents = baseCents,
                 bigTypeId = matchedSmall?.bigTypeId ?: 0L,
                 bigTypeName = matchedSmall?.let { bigNameMap[it.bigTypeId] }.orEmpty(),
