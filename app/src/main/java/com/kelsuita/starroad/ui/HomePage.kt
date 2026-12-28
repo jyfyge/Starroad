@@ -337,17 +337,20 @@ internal fun HomePage(
     val monthSummary = remember(monthActiveDetails) {
         DetailFilterEngine.summarize(monthActiveDetails)
     }
-    val monthExpenseTop = remember(monthActiveDetails) {
-        monthActiveDetails.filter { it.detailType == 0 }
-            .groupBy { it.bigTypeName.orEmpty().ifBlank { it.smallTypeName.orEmpty().ifBlank { tr("common.uncategorized") } } }
-            .map { (name, list) -> name to list.sumOf { it.baseCurrencyAmountCents } }
+    val uncategorizedLabel = tr("common.uncategorized")
+    val monthExpenseTop = remember(monthActiveDetails, uncategorizedLabel) {
+        monthActiveDetails.filter { it.detailType == 0 && it.bx == 0 }
+            .groupBy { it.bigTypeName.orEmpty().ifBlank { it.smallTypeName.orEmpty().ifBlank { uncategorizedLabel } } }
+            .map { (name, list) -> name to list.sumOf { (it.amountCents - it.refundAmountCents).coerceAtLeast(0L) } }
+            .filter { it.second > 0L }
             .sortedByDescending { it.second }
             .take(5)
     }
-    val monthIncomeTop = remember(monthActiveDetails) {
-        monthActiveDetails.filter { it.detailType == 1 }
-            .groupBy { it.bigTypeName.orEmpty().ifBlank { it.smallTypeName.orEmpty().ifBlank { tr("common.uncategorized") } } }
-            .map { (name, list) -> name to list.sumOf { it.baseCurrencyAmountCents } }
+    val monthIncomeTop = remember(monthActiveDetails, uncategorizedLabel) {
+        monthActiveDetails.filter { it.detailType == 1 && it.bx == 0 }
+            .groupBy { it.bigTypeName.orEmpty().ifBlank { it.smallTypeName.orEmpty().ifBlank { uncategorizedLabel } } }
+            .map { (name, list) -> name to list.sumOf { (it.amountCents - it.refundAmountCents).coerceAtLeast(0L) } }
+            .filter { it.second > 0L }
             .sortedByDescending { it.second }
             .take(5)
     }
