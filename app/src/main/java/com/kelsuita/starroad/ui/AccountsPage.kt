@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -685,48 +686,65 @@ private fun AccountsCoverCard(
                     .matchParentSize()
                     .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
                     .clickable(onClick = onCoverClick)
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                Column(
+                Layout(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = tr("accounts.net_assets"),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = fgSub,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
-                            style = MiuixTheme.textStyles.title1.copy(
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = fg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 40.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CoverInlineMetric(
-                            label = tr("accounts.total_assets"),
-                            value = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
-                            fg = fg,
-                            fgSub = fgSub,
-                        )
-                        CoverInlineMetric(
-                            label = tr("accounts.total_liabilities"),
-                            value = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
-                            fg = fg,
-                            fgSub = fgSub,
-                        )
+                    content = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = tr("accounts.net_assets"),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = fgSub,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.title1.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CoverInlineMetric(
+                                label = tr("accounts.total_assets"),
+                                value = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
+                                fg = fg,
+                                fgSub = fgSub,
+                            )
+                            CoverInlineMetric(
+                                label = tr("accounts.total_liabilities"),
+                                value = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
+                                fg = fg,
+                                fgSub = fgSub,
+                            )
+                        }
+                    },
+                ) { measurables, constraints ->
+                    val contentMaxWidth = (constraints.maxWidth - 40.dp.roundToPx()).coerceAtLeast(0)
+                    val childConstraints = constraints.copy(
+                        minWidth = contentMaxWidth,
+                        maxWidth = contentMaxWidth,
+                        minHeight = 0,
+                    )
+                    val primaryPlaceable = measurables[0].measure(childConstraints)
+                    val bottomPlaceable = measurables[1].measure(childConstraints)
+                    val height = constraints.maxHeight
+                    val minGap = 4.dp.roundToPx()
+                    val idealPrimaryY = (height - primaryPlaceable.height) / 2
+                    val maxPrimaryY = (height - bottomPlaceable.height - minGap - primaryPlaceable.height).coerceAtLeast(0)
+                    val primaryY = idealPrimaryY.coerceAtMost(maxPrimaryY)
+                    val bottomY = (height - bottomPlaceable.height).coerceAtLeast(0)
+                    layout(constraints.maxWidth, height) {
+                        primaryPlaceable.placeRelative(0, primaryY)
+                        bottomPlaceable.placeRelative(0, bottomY)
                     }
                 }
                 IconButton(
