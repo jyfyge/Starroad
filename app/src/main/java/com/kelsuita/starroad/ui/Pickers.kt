@@ -34,7 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +76,6 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -189,7 +187,8 @@ internal fun CategoryPickerSheet(
     val canEditCategories = !onlyIcon && masterRepo != null
     val density = LocalDensity.current
     val rawHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val screenHeight = rawHeight.coerceAtLeast(240.dp)
+    val imeBottom = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    val screenHeight = (rawHeight - imeBottom).coerceAtLeast(240.dp)
     val sheetBodyHeight = if (screenHeight < 520.dp) {
         (screenHeight * 0.72f - 44.dp).coerceAtLeast(180.dp)
     } else {
@@ -286,7 +285,6 @@ internal fun CategoryPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .sheetMaxHeight(0.78f)
                 .height(sheetBodyHeight)
                 .padding(
                     top = innerPadding.calculateTopPadding() + 4.dp,

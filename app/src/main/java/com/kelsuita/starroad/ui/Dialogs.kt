@@ -46,8 +46,19 @@ internal fun AppDialog(
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val desiredGlass = blurActive && modalBackdrop != null
-    val useGlass = rememberOverlayGlassSession(show, desiredGlass) && modalBackdrop != null
+    var sessionGlass by remember { mutableStateOf(desiredGlass) }
+    var sessionActive by remember { mutableStateOf(false) }
+    if (!sessionActive) {
+        if (show) {
+            sessionActive = true
+            sessionGlass = desiredGlass
+        } else if (sessionGlass != desiredGlass) {
+            sessionGlass = desiredGlass
+        }
+    }
+    val useGlass = sessionGlass && modalBackdrop != null
     val handleDismissFinished = {
+        sessionActive = false
         onDismissFinished()
     }
     if (useGlass) {
