@@ -294,6 +294,34 @@ internal fun DetailCreatePage(
     var isNotInclude by rememberSaveable { mutableStateOf(false) }
     var refunds by remember { mutableStateOf<List<RefundDraft>>(emptyList()) }
     val remarkState = rememberTextFieldState()
+    var lastBookId by rememberSaveable { mutableLongStateOf(currentBook?.id ?: 0L) }
+    LaunchedEffect(currentBook?.id) {
+        val newId = currentBook?.id ?: return@LaunchedEffect
+        if (lastBookId == 0L) {
+            lastBookId = newId
+            return@LaunchedEffect
+        }
+        if (newId == lastBookId) return@LaunchedEffect
+        lastBookId = newId
+        if (editDetailId == null) {
+            selectedBigId = 0L
+            selectedSmallId = 0L
+            selectedTagIds = emptyList()
+            selectedShopId = 0L
+            selectedMemberId = 0L
+            memberSplits = emptyList()
+            multiAccounts = emptyList()
+            refunds = emptyList()
+            selectedAccount2Id = 0L
+            currencyId = currentBook?.currencyId ?: 0
+            overrideBookAmountCents = null
+            overrideAccountAmountCents = null
+            overrideAccount2AmountCents = null
+            preferentialCents = 0L
+            handlingFeeCents = 0L
+            interestCents = 0L
+        }
+    }
 
     // Picker dialog states
     var showBookPicker by remember { mutableStateOf(false) }
@@ -661,17 +689,22 @@ internal fun DetailCreatePage(
                             preferentialCents = 0L
                             handlingFeeCents = 0L
                             interestCents = 0L
+                            overrideBookAmountCents = null
+                            overrideAccountAmountCents = null
+                            overrideAccount2AmountCents = null
+                            multiAccounts = emptyList()
+                            refunds = emptyList()
                         }
                         if (RestartResetKeys.REMARK in resets) {
                             remarkState.setTextAndPlaceCursorAtEnd("")
                         }
                         if (RestartResetKeys.IMAGE in resets) {
-                            multiAccounts = emptyList()
-                            refunds = emptyList()
                             attachedImagePath = null
                         }
                         if (RestartResetKeys.DATE in resets) {
                             timeMs = System.currentTimeMillis()
+                        } else {
+                            timeMs = timeMs + 1L
                         }
                         if (RestartResetKeys.TAG in resets) {
                             selectedTagIds = emptyList()
