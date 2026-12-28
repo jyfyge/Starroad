@@ -524,6 +524,7 @@ object A11yRuleRepository {
             current.add(0, rule)
         }
         saveRulesInternal(context.applicationContext, current)
+        StarroadAccessibilityService.refreshRunningInstance()
         return current
     }
 
@@ -532,6 +533,7 @@ object A11yRuleRepository {
     fun deleteRule(context: Context, ruleId: String): List<A11yRule> {
         val updated = loadRules(context).filterNot { it.id == ruleId }
         saveRulesInternal(context.applicationContext, updated)
+        StarroadAccessibilityService.refreshRunningInstance()
         return updated
     }
 
@@ -540,6 +542,7 @@ object A11yRuleRepository {
     fun resetToDefaults(context: Context): List<A11yRule> {
         val defaults = getDefaultBuiltInRules()
         saveRulesInternal(context.applicationContext, defaults)
+        StarroadAccessibilityService.refreshRunningInstance()
         return defaults
     }
 
@@ -572,6 +575,7 @@ object A11yRuleRepository {
             parsed.rules
         }
         saveRulesInternal(context.applicationContext, finalList)
+        StarroadAccessibilityService.refreshRunningInstance()
         return ImportResult(
             success = true,
             importedCount = parsed.rules.size,

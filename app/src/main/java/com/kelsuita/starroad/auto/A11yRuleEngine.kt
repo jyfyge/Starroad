@@ -6,6 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.regex.Pattern
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -16,6 +17,16 @@ object A11yRuleEngine {
 
     private const val MAX_CAPTURED_NODES = 260
     private val AMOUNT_CLEAN_REGEX = Pattern.compile("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
+    private val TWO_DECIMAL_PATTERN = Pattern.compile(".*\\.[0-9]{2}$")
+    private val REGEX_CACHE = ConcurrentHashMap<String, Pattern>()
+
+    private fun compileCached(regex: String): Pattern {
+        REGEX_CACHE[regex]?.let { return it }
+        if (REGEX_CACHE.size > 256) REGEX_CACHE.clear()
+        val compiled = Pattern.compile(regex)
+        REGEX_CACHE[regex] = compiled
+        return compiled
+    }
 
     data class MatchResult(
         val rule: A11yRule,
@@ -267,7 +278,7 @@ object A11yRuleEngine {
             FieldSelector.MODE_SMART_TIME -> extractSmartTime(nodes)
             FieldSelector.MODE_REGEX -> {
                 try {
-                    val m = Pattern.compile(selector.value).matcher(fullText)
+                    val m = compileCached(selector.value).matcher(fullText)
                     if (m.find()) {
                         if (m.groupCount() >= 1) (m.group(1) ?: m.group(0) ?: "") else (m.group(0) ?: "")
                     } else ""
@@ -284,7 +295,7 @@ object A11yRuleEngine {
 
         if (raw.isEmpty() || selector.extractRegex.isBlank()) return raw.trim()
         return try {
-            val m = Pattern.compile(selector.extractRegex).matcher(raw)
+            val m = compileCached(selector.extractRegex).matcher(raw)
             if (m.find()) {
                 val extracted = if (m.groupCount() >= 1) (m.group(1) ?: m.group(0)) else m.group(0)
                 extracted?.trim().orEmpty()
@@ -317,18 +328,27 @@ object A11yRuleEngine {
             "M月d日 HH:mm"
         )
         val curYear = Calendar.getInstance().get(Calendar.YEAR)
+        val nowMs = System.currentTimeMillis()
+        val futureToleranceMs = 24L * 60L * 60L * 1000L
         for (p in patterns) {
             try {
-                val (fmtPattern, candidate) = if (p.contains("yyyy")) {
-                    p to clean
-                } else if (p.startsWith("M月")) {
-                    "yyyy年$p" to "${curYear}年$clean"
-                } else {
-                    "yyyy-$p" to "$curYear-$clean"
+                if (p.contains("yyyy")) {
+                    val sdf = SimpleDateFormat(p, Locale.CHINA).apply { isLenient = false }
+                    val d = sdf.parse(clean) ?: continue
+                    return d.time
                 }
-                val sdf = SimpleDateFormat(fmtPattern, Locale.CHINA).apply { isLenient = false }
-                val d = sdf.parse(candidate) ?: continue
-                return d.time
+                val fmtPattern = if (p.startsWith("M月")) "yyyy年$p" else "yyyy-$p"
+                fun parseWithYear(year: Int): Long? {
+                    val candidate = if (p.startsWith("M月")) "${year}年$clean" else "$year-$clean"
+                    val sdf = SimpleDateFormat(fmtPattern, Locale.CHINA).apply { isLenient = false }
+                    return sdf.parse(candidate)?.time
+                }
+                var parsed = parseWithYear(curYear) ?: continue
+                // Yearless timestamps just after New Year belong to the previous year.
+                if (parsed > nowMs + futureToleranceMs) {
+                    parsed = parseWithYear(curYear - 1) ?: parsed
+                }
+                return parsed
             } catch (_: Throwable) {
             }
         }
@@ -463,7 +483,7 @@ object A11yRuleEngine {
 
                 var score = 0
                 if (raw.contains("¥") || raw.contains("￥") || raw.contains("$")) score += 40
-                if (raw.matches(Regex(".*\\.[0-9]{2}$"))) score += 28
+                if (TWO_DECIMAL_PATTERN.matcher(raw).matches()) score += 28
                 else if (raw.contains(".")) score += 12
                 if (raw.startsWith("-") || raw.startsWith("+")) score += 10
                 if (n.hasBounds()) {
