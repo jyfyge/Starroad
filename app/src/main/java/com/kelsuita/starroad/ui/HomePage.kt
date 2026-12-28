@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1063,8 +1064,14 @@ private fun HomeCoverCard(
         insideMargin = PaddingValues(0.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val bannerHeight = maxOf(maxWidth * (403f / 1152f), 110.dp)
-            Box(modifier = Modifier.fillMaxWidth().height(bannerHeight)) {
+            val minBannerHeight = maxOf(maxWidth * (403f / 1152f), 110.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minBannerHeight)
+                    .clickable(onClick = onCoverClick),
+                contentAlignment = Alignment.BottomStart,
+            ) {
                 val bmp = coverBitmap
                 if (bmp != null) {
                     Image(
@@ -1073,6 +1080,11 @@ private fun HomeCoverCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize(),
                     )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(coverMaskColor),
+                    )
                 } else {
                     Box(
                         modifier = Modifier
@@ -1080,63 +1092,55 @@ private fun HomeCoverCard(
                             .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
                     )
                 }
-                Box(
+                Column(
                     modifier = Modifier
-                        .matchParentSize()
-                        .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
-                        .clickable(onClick = onCoverClick)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 56.dp, top = 12.dp, bottom = 12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(end = 40.dp),
+                    Text(
+                        text = primaryLabel,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = fgLabel,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    CoverPrimaryAmount(
+                        text = primaryAmount,
+                        color = fg,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = primaryLabel,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = fgLabel,
+                        HomeCoverInlineMetric(
+                            label = secondLabel,
+                            value = secondAmount,
+                            fg = fg,
+                            fgSub = fgLabel,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        CoverPrimaryAmount(
-                            text = primaryAmount,
-                            color = fg,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            HomeCoverInlineMetric(
-                                label = secondLabel,
-                                value = secondAmount,
-                                fg = fg,
-                                fgSub = fgLabel,
-                            )
-                            HomeCoverInlineMetric(
-                                label = thirdLabel,
-                                value = thirdAmount,
-                                fg = fg,
-                                fgSub = fgLabel,
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = onToggleHidden,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .size(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (amountsHidden) iconHide else iconShow,
-                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                            tint = fg.copy(alpha = 0.9f),
-                            modifier = Modifier.size(20.dp),
+                        HomeCoverInlineMetric(
+                            label = thirdLabel,
+                            value = thirdAmount,
+                            fg = fg,
+                            fgSub = fgLabel,
                         )
                     }
+                }
+                IconButton(
+                    onClick = onToggleHidden,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
+                        .size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (amountsHidden) iconHide else iconShow,
+                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                        tint = fg.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }

@@ -665,8 +665,14 @@ private fun AccountsCoverCard(
         insideMargin = PaddingValues(0.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val bannerHeight = maxOf(maxWidth * (403f / 1152f), 110.dp)
-            Box(modifier = Modifier.fillMaxWidth().height(bannerHeight)) {
+            val minBannerHeight = maxOf(maxWidth * (403f / 1152f), 110.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minBannerHeight)
+                    .clickable(onClick = onCoverClick),
+                contentAlignment = Alignment.BottomStart,
+            ) {
                 val bmp = coverBitmap
                 if (bmp != null) {
                     Image(
@@ -675,6 +681,11 @@ private fun AccountsCoverCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize(),
                     )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(coverMaskColor),
+                    )
                 } else {
                     Box(
                         modifier = Modifier
@@ -682,86 +693,78 @@ private fun AccountsCoverCard(
                             .background(Brush.linearGradient(colors = listOf(Color(0xFF182240), Color(0xFF324D8E)))),
                     )
                 }
-                Box(
+                Column(
                     modifier = Modifier
-                        .matchParentSize()
-                        .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
-                        .clickable(onClick = onCoverClick)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 56.dp, top = 12.dp, bottom = 12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(end = 40.dp),
+                    Text(
+                        text = tr("accounts.net_assets"),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = fg,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    CoverPrimaryAmount(
+                        text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                        color = fg,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = tr("accounts.net_assets"),
+                            text = tr("accounts.total_assets"),
                             style = MiuixTheme.textStyles.footnote2,
                             color = fg,
+                            maxLines = 1,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        CoverPrimaryAmount(
-                            text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.body2.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                            ),
                             color = fg,
-                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = tr("accounts.total_assets"),
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = fg,
-                                maxLines = 1,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body2.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = fg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(20.dp))
-                            Text(
-                                text = tr("accounts.total_liabilities"),
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = fg,
-                                maxLines = 1,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body2.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = fg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = onToggleHidden,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .size(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (amountsHidden) iconHide else iconShow,
-                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                            tint = fg.copy(alpha = 0.9f),
-                            modifier = Modifier.size(20.dp),
+                        Spacer(Modifier.width(20.dp))
+                        Text(
+                            text = tr("accounts.total_liabilities"),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = fg,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.body2.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                IconButton(
+                    onClick = onToggleHidden,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
+                        .size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (amountsHidden) iconHide else iconShow,
+                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                        tint = fg.copy(alpha = 0.9f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
