@@ -701,6 +701,9 @@ interface DetailDao {
     @Update
     suspend fun updateDetail(item: DetailEntity)
 
+    @Update
+    suspend fun updateDetails(items: List<DetailEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDetails(items: List<DetailEntity>)
 

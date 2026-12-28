@@ -17,6 +17,12 @@ object Money {
 
     private val MIN_LONG_BD = BigDecimal.valueOf(Long.MIN_VALUE)
     private val MAX_LONG_BD = BigDecimal.valueOf(Long.MAX_VALUE)
+    private val GROUPED_FORMAT: ThreadLocal<DecimalFormat> = ThreadLocal.withInitial {
+        DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ROOT))
+    }
+    private val PLAIN_FORMAT: ThreadLocal<DecimalFormat> = ThreadLocal.withInitial {
+        DecimalFormat("0.00", DecimalFormatSymbols(Locale.ROOT))
+    }
 
     private fun BigDecimal.toClampedLong(): Long = when {
         this > MAX_LONG_BD -> Long.MAX_VALUE
@@ -86,8 +92,11 @@ object Money {
         hidden: Boolean = false,
     ): String {
         if (hidden) return MASKED
-        val pattern = if (grouping) "#,##0.00" else "0.00"
-        val df = DecimalFormat(pattern, DecimalFormatSymbols(Locale.ROOT))
+        val df: DecimalFormat = if (grouping) {
+            GROUPED_FORMAT.get() ?: DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ROOT))
+        } else {
+            PLAIN_FORMAT.get() ?: DecimalFormat("0.00", DecimalFormatSymbols(Locale.ROOT))
+        }
         val value = BigDecimal.valueOf(abs(cents)).movePointLeft(2)
         val sign = when {
             cents < 0L -> "-"

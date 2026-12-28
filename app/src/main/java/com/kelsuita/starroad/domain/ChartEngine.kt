@@ -313,10 +313,18 @@ object ChartEngine {
         for (d in eligible) {
             val net = netAmountCents(d)
             if (net <= 0L) continue
-            for (i in buckets.indices) {
-                if (buckets[i].second.contains(d.timeMs)) {
-                    if (d.detailType == 0) expenseSums[i] += net else incomeSums[i] += net
-                    break
+            var lo = 0
+            var hi = buckets.lastIndex
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                val range = buckets[mid].second
+                when {
+                    d.timeMs < range.startMs -> hi = mid - 1
+                    d.timeMs >= range.endMs -> lo = mid + 1
+                    else -> {
+                        if (d.detailType == 0) expenseSums[mid] += net else incomeSums[mid] += net
+                        break
+                    }
                 }
             }
         }

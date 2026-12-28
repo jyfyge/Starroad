@@ -149,10 +149,13 @@ object AutoDedupEngine {
         val candidateLinkIds = inMinute.mapNotNull { it.linkId.takeIf { id -> id > 0L } }.distinct()
         if (candidateLinkIds.isNotEmpty()) {
             val linksById = dao.getAllLinks().associateBy { it.id }
+            val groupedMembers = dao.getAllActive()
+                .filter { it.linkId in candidateLinkIds }
+                .groupBy { it.linkId }
             for (linkId in candidateLinkIds) {
                 val link = linksById[linkId]
                 if (link?.name == "报销关联") continue
-                val members = dao.getActiveByLinkId(linkId)
+                val members = groupedMembers[linkId].orEmpty()
                 if (members.size < 2) continue
                 val sumCents = members.sumOf { d ->
                     if (d.refundAmountCents > 0L) d.refundAmountCents else d.amountCents

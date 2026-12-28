@@ -308,18 +308,23 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 val oldRate = database.currencyDao().getById(old.currencyId.toLong())?.rate ?: 1.0
                 val newRate = database.currencyDao().getById(book.currencyId.toLong())?.rate ?: 1.0
                 val details = database.detailDao().getActiveByBook(book.id)
-                for (d in details) {
+                val updated = details.map { d ->
                     val convertedAmt = Money.convert(d.amountCents, oldRate, newRate)
                     val convertedRefund = Money.convert(d.refundAmountCents, oldRate, newRate)
-                    database.detailDao().updateDetail(
-                        d.copy(
-                            baseCurrencyId = book.currencyId,
-                            amountCents = convertedAmt,
-                            baseCurrencyAmountCents = convertedAmt,
-                            refundAmountCents = convertedRefund,
-                            lastUpdateTimeMs = nowMs,
-                        ),
+                    val convertedPreferential = Money.convert(d.preferentialAmountCents, oldRate, newRate)
+                    val convertedBx = Money.convert(d.bxAmountCents, oldRate, newRate)
+                    d.copy(
+                        baseCurrencyId = book.currencyId,
+                        amountCents = convertedAmt,
+                        baseCurrencyAmountCents = convertedAmt,
+                        refundAmountCents = convertedRefund,
+                        preferentialAmountCents = convertedPreferential,
+                        bxAmountCents = convertedBx,
+                        lastUpdateTimeMs = nowMs,
                     )
+                }
+                if (updated.isNotEmpty()) {
+                    database.detailDao().updateDetails(updated)
                 }
             }
             database.bookDao().updateBook(book.copy(name = book.name.trim()))
@@ -956,7 +961,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
             var nextTagOrder = database.tagDao().maxSortOrder(targetBookId) + 1L
             for (tid in tagIds) {
                 val src = database.tagDao().getById(tid) ?: continue
-                val srcGroup = allGroups.firstOrNull { it.id == src.groupId }
+                val srcGroup = allGroups.firstOrNull { it.id == src.groupId && it.isDeleted == 0 }
                 val destGroupId = if (srcGroup != null) {
                     val existingG = targetGroups.firstOrNull { it.name == srcGroup.name }
                     if (existingG != null) {
@@ -969,7 +974,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                         gid
                     }
                 } else {
-                    targetGroups.firstOrNull()?.id ?: 0L
+                    0L
                 }
                 val existingTag = targetTags.firstOrNull { it.name == src.name }
                 if (existingTag != null) {
@@ -1086,7 +1091,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
             var nextShopOrder = database.shopDao().maxSortOrder(targetBookId) + 1L
             for (sid in shopIds) {
                 val src = database.shopDao().getById(sid) ?: continue
-                val srcGroup = allGroups.firstOrNull { it.id == src.groupId }
+                val srcGroup = allGroups.firstOrNull { it.id == src.groupId && it.isDeleted == 0 }
                 val destGroupId = if (srcGroup != null) {
                     val existingG = targetGroups.firstOrNull { it.name == srcGroup.name }
                     if (existingG != null) {
@@ -1099,7 +1104,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                         gid
                     }
                 } else {
-                    targetGroups.firstOrNull()?.id ?: 0L
+                    0L
                 }
                 val existingShop = targetShops.firstOrNull { it.name == src.name }
                 if (existingShop != null) {

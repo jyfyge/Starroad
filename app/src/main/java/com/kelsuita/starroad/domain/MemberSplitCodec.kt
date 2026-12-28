@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Unified parser/encoder for `DetailEntity.memberAmount`.
@@ -19,6 +20,7 @@ import kotlinx.serialization.json.longOrNull
  */
 object MemberSplitCodec {
     private val json = Json { ignoreUnknownKeys = true }
+    private val jsonCache = ConcurrentHashMap<String, List<Entry>>()
 
     data class Entry(
         val memberId: Long,
@@ -29,7 +31,8 @@ object MemberSplitCodec {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return emptyList()
         if (text.startsWith("{") || text.startsWith("[")) {
-            return runCatching {
+            jsonCache[text]?.let { return it }
+            val parsed = runCatching {
                 val arr = when (val root = json.parseToJsonElement(text)) {
                     is JsonArray -> root
                     is JsonObject -> root["data"] as? JsonArray
@@ -45,6 +48,9 @@ object MemberSplitCodec {
                     Entry(mid, amount)
                 }
             }.getOrDefault(emptyList())
+            if (jsonCache.size > 256) jsonCache.clear()
+            jsonCache[text] = parsed
+            return parsed
         }
         val idPart = text.substringBefore(":").trim().toLongOrNull()?.takeIf { it > 0L }
             ?: return emptyList()

@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -771,6 +772,7 @@ private fun NetAssetsTrendLineChart(
     val fillTopArgb = lineColor.copy(alpha = 0.26f).toArgb()
     val fillBottomArgb = lineColor.copy(alpha = 0.0f).toArgb()
     val highlightArgb = lineColor.copy(alpha = 0.45f).toArgb()
+    val onSelectIndexState = rememberUpdatedState(onSelectIndex)
 
     AndroidView(
         modifier = Modifier
@@ -810,20 +812,19 @@ private fun NetAssetsTrendLineChart(
                     setDrawAxisLine(false)
                     setDrawGridLines(false)
                 }
+                setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
+                    override fun onValueSelected(e: Entry?, h: Highlight?) {
+                        val idx = e?.x?.toInt() ?: return
+                        onSelectIndexState.value(idx)
+                    }
+
+                    override fun onNothingSelected() {
+                        onSelectIndexState.value(-1)
+                    }
+                })
             }
         },
         update = { chart ->
-            chart.setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
-                override fun onValueSelected(e: Entry?, h: Highlight?) {
-                    val idx = e?.x?.toInt() ?: return
-                    onSelectIndex(idx)
-                }
-
-                override fun onNothingSelected() {
-                    onSelectIndex(-1)
-                }
-            })
-
             val tagKey = listOf(rawValues, labels, lineColorArgb, amountsHidden)
             if (chart.tag == tagKey) return@AndroidView
             chart.tag = tagKey
