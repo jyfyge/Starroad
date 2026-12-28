@@ -474,26 +474,41 @@ class DetailRepository(private val database: StarroadDatabase) {
         SaveDetailResult.Success(primaryId)
     }
 
+    private fun isCompanionRate(rate: Double): Boolean =
+        kotlin.math.abs(rate - RATE_TRANSFER_FEE) < 0.001 ||
+            kotlin.math.abs(rate - RATE_LOAN_INTEREST) < 0.001
+
     suspend fun softDeleteDetails(ids: Collection<Long>, nowMs: Long = System.currentTimeMillis()) =
         withContext(Dispatchers.IO) {
             if (ids.isEmpty()) return@withContext
             val list = ids.toList()
             database.withTransaction {
-                val rows = database.detailDao().getByIds(list)
-                val companionIds = rows
-                    .filter { (it.detailType == 2 || it.detailType == 3) && it.linkId > 0L }
-                    .flatMap { row ->
-                        val rate = if (row.detailType == 2) RATE_TRANSFER_FEE else RATE_LOAN_INTEREST
+                val rows = database.detailDao().getByIds(list).filter { it.isDeleted == 0 }
+                if (rows.isEmpty()) return@withTransaction
+                val expanded = LinkedHashMap<Long, DetailEntity>()
+                rows.forEach { expanded[it.id] = it }
+                // Select companion rows (transfer fee / loan interest) together with their parent.
+                rows.forEach { row ->
+                    if (row.linkId <= 0L) return@forEach
+                    if (isCompanionRate(row.currencyRate)) {
                         database.detailDao().getActiveByLinkId(row.linkId)
-                            .filter { it.id != row.id && kotlin.math.abs(it.currencyRate - rate) < 0.001 }
-                            .map { it.id }
+                            .filter { it.detailType == 2 || it.detailType == 3 }
+                            .forEach { expanded[it.id] = it }
+                    } else if (row.detailType == 2 || row.detailType == 3) {
+                        database.detailDao().getActiveByLinkId(row.linkId)
+                            .filter { it.id != row.id && isCompanionRate(it.currencyRate) }
+                            .forEach { expanded[it.id] = it }
                     }
-                    .distinct()
-                val allRows = rows + if (companionIds.isEmpty()) emptyList() else database.detailDao().getByIds(companionIds)
-                val preIds = allRows.filter { it.isPre != 0 }.map { it.id }
-                val normalIds = allRows.filter { it.isPre == 0 }.map { it.id }
+                }
+                val allRows = expanded.values.toList()
+                val preIds = allRows.filter { it.isPre != 0 }.mapTo(LinkedHashSet()) { it.id }
+                val companionIdsOfPre = allRows.filter { isCompanionRate(it.currencyRate) && it.linkId > 0L }.filter { companion ->
+                    allRows.any { it.linkId == companion.linkId && it.id in preIds }
+                }.map { it.id }
+                preIds.addAll(companionIdsOfPre)
+                val normalIds = allRows.map { it.id }.filter { it !in preIds }
                 if (preIds.isNotEmpty()) {
-                    database.detailDao().hardDeleteByIds(preIds)
+                    database.detailDao().hardDeleteByIds(preIds.toList())
                 }
                 if (normalIds.isNotEmpty()) {
                     database.detailDao().softDeleteByIds(normalIds, nowMs)

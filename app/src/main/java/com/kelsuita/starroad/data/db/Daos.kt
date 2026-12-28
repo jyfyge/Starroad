@@ -659,6 +659,9 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE link_id = :linkId AND is_deleted = 0 ORDER BY id ASC")
     suspend fun getActiveByLinkId(linkId: Long): List<DetailEntity>
 
+    @Query("SELECT * FROM detail WHERE link_id = :linkId ORDER BY id ASC")
+    suspend fun getAllByLinkId(linkId: Long): List<DetailEntity>
+
     @Query("SELECT * FROM detail WHERE link_id = :linkId AND is_deleted = 0 ORDER BY time_ms DESC, id DESC")
     fun observeActiveByLinkId(linkId: Long): Flow<List<DetailEntity>>
 
@@ -734,6 +737,12 @@ interface DetailDao {
     @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id = :parentId AND currency_rate = -4.0 AND is_deleted = 1")
     suspend fun restoreRefundDiffChildrenForParent(parentId: Long, nowMs: Long)
 
+    @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE link_id = :linkId AND (currency_rate = -1.0 OR currency_rate = -2.0) AND is_deleted = 1")
+    suspend fun restoreCompanionsForLink(linkId: Long, nowMs: Long)
+
+    @Query("DELETE FROM detail WHERE link_id = :linkId AND (currency_rate = -1.0 OR currency_rate = -2.0)")
+    suspend fun deleteCompanionsForLink(linkId: Long)
+
     @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 0")
     suspend fun softDeleteAllByBook(bookId: Long, nowMs: Long)
 
@@ -779,7 +788,13 @@ interface DetailDao {
     @Query("UPDATE detail SET book_id = :targetBookId, last_update_time_ms = :nowMs WHERE id IN (:ids)")
     suspend fun moveBookForIds(ids: List<Long>, targetBookId: Long, nowMs: Long)
 
-    @Query("SELECT * FROM detail WHERE is_deleted = 1 AND NOT (detail_type = 4 AND source = 5) ORDER BY last_update_time_ms DESC, id DESC")
+    @Query(
+        "SELECT * FROM detail WHERE is_deleted = 1 " +
+            "AND NOT (detail_type = 4 AND source = 5) " +
+            "AND NOT (source = 5 AND cycle_id > 0 AND currency_rate = -4.0) " +
+            "AND currency_rate != -1.0 AND currency_rate != -2.0 " +
+            "ORDER BY last_update_time_ms DESC, id DESC",
+    )
     fun observeDeleted(): Flow<List<DetailEntity>>
 
     @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE id = :id")

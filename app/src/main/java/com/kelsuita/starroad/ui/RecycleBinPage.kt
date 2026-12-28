@@ -76,6 +76,7 @@ internal fun RecycleBinPage(
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
     var showHardDeleteConfirm by remember { mutableStateOf(false) }
+    var actionBusy by remember { mutableStateOf(false) }
 
     val localAccountNames = LocalAccountNames.current
     val accountNames = remember(accounts, deletedAccounts, localAccountNames) {
@@ -93,7 +94,10 @@ internal fun RecycleBinPage(
             else -> deletedBooks.map { it.id }.toSet()
         }
     }
-    val allSelected = currentIds.isNotEmpty() && selectedIds.size == currentIds.size
+    val activeSelectedIds = remember(selectedIds, currentIds) {
+        selectedIds.filterTo(LinkedHashSet()) { it in currentIds }
+    }
+    val allSelected = currentIds.isNotEmpty() && currentIds.all { it in selectedIds }
 
     fun exitSelection() {
         selectionMode = false
@@ -101,50 +105,74 @@ internal fun RecycleBinPage(
     }
 
     fun enterSelection(id: Long) {
+        if (actionBusy) return
         selectionMode = true
         selectedIds = setOf(id)
     }
 
     fun toggleSelection(id: Long) {
+        if (actionBusy) return
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
 
     fun handleRowTap(id: Long) {
+        if (actionBusy) return
         if (selectionMode) toggleSelection(id) else enterSelection(id)
     }
 
     fun handleRowLongPress(id: Long) {
+        if (actionBusy) return
         if (selectionMode) toggleSelection(id) else enterSelection(id)
     }
 
-    AppBackHandler(enabled = selectionMode) { exitSelection() }
-    InterceptBack(enabled = selectionMode) { exitSelection() }
+    AppBackHandler(enabled = selectionMode && !actionBusy) { exitSelection() }
+    InterceptBack(enabled = selectionMode && !actionBusy) { exitSelection() }
 
     fun executeRestore(ids: List<Long>) {
-        if (ids.isEmpty()) return
+        if (ids.isEmpty() || actionBusy) return
+        actionBusy = true
         val targetTab = tab
         scope.launch {
-            when (targetTab) {
-                0 -> masterRepo.restoreDetails(ids)
-                1 -> masterRepo.restoreAccounts(ids)
-                else -> masterRepo.restoreBooks(ids)
+            try {
+                runCatching {
+                    when (targetTab) {
+                        0 -> masterRepo.restoreDetails(ids)
+                        1 -> masterRepo.restoreAccounts(ids)
+                        else -> masterRepo.restoreBooks(ids)
+                    }
+                }.onSuccess {
+                    onShowNotice(tr("recycle.restored_count", ids.size))
+                }.onFailure { error ->
+                    onShowNotice(tr("recycle.action_failed", error.message ?: ""))
+                }
+            } finally {
+                actionBusy = false
+                exitSelection()
             }
-            exitSelection()
-            onShowNotice(tr("recycle.restored_count", ids.size))
         }
     }
 
     fun executeHardDelete(ids: List<Long>) {
-        if (ids.isEmpty()) return
+        if (ids.isEmpty() || actionBusy) return
+        actionBusy = true
         val targetTab = tab
         scope.launch {
-            when (targetTab) {
-                0 -> masterRepo.hardDeleteDetails(ids)
-                1 -> masterRepo.hardDeleteAccounts(ids)
-                else -> masterRepo.hardDeleteBooks(ids)
+            try {
+                runCatching {
+                    when (targetTab) {
+                        0 -> masterRepo.hardDeleteDetails(ids)
+                        1 -> masterRepo.hardDeleteAccounts(ids)
+                        else -> masterRepo.hardDeleteBooks(ids)
+                    }
+                }.onSuccess {
+                    onShowNotice(tr("common.deleted_count", ids.size))
+                }.onFailure { error ->
+                    onShowNotice(tr("recycle.action_failed", error.message ?: ""))
+                }
+            } finally {
+                actionBusy = false
+                exitSelection()
             }
-            exitSelection()
-            onShowNotice(tr("common.deleted_count", ids.size))
         }
     }
 
@@ -154,7 +182,7 @@ internal fun RecycleBinPage(
         topBar = {
             if (selectionMode) {
                 StarroadTopAppBar(
-                    title = tr("recycle.selected_count", selectedIds.size),
+                    title = tr("recycle.selected_count", activeSelectedIds.size),
                     expandable = false,
                     glass = blurActive,
                     pageBackground = pageBackground,
@@ -163,7 +191,7 @@ internal fun RecycleBinPage(
                     scrollBehavior = scrollController.scrollBehavior,
                     navigationIcon = {
                         TopBarIconButton(
-                            onClick = { exitSelection() },
+                            onClick = { if (!actionBusy) exitSelection() },
                             icon = iconClose,
                             contentDescription = tr("common.cancel"),
                         )
@@ -171,7 +199,9 @@ internal fun RecycleBinPage(
                     actions = {
                         TopBarIconButton(
                             onClick = {
-                                selectedIds = if (allSelected) emptySet() else currentIds
+                                if (!actionBusy) {
+                                    selectedIds = if (allSelected) emptySet() else currentIds
+                                }
                             },
                             icon = iconSelectAll,
                             contentDescription = tr(if (allSelected) "common.deselect_all" else "common.select_all"),
@@ -193,8 +223,10 @@ internal fun RecycleBinPage(
                         if (currentIds.isNotEmpty()) {
                             TopBarIconButton(
                                 onClick = {
-                                    selectionMode = true
-                                    selectedIds = emptySet()
+                                    if (!actionBusy) {
+                                        selectionMode = true
+                                        selectedIds = emptySet()
+                                    }
                                 },
                                 icon = iconSelectAll,
                                 contentDescription = tr("recycle.multi_select"),
@@ -206,7 +238,7 @@ internal fun RecycleBinPage(
         },
         bottomBar = {
             if (selectionMode) {
-                val hasSelection = selectedIds.isNotEmpty()
+                val hasSelection = activeSelectedIds.isNotEmpty()
                 Surface(
                     color = MiuixTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
@@ -220,8 +252,8 @@ internal fun RecycleBinPage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(
-                            onClick = { showRestoreConfirm = true },
-                            enabled = hasSelection,
+                            onClick = { if (!actionBusy) showRestoreConfirm = true },
+                            enabled = hasSelection && !actionBusy,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColorsPrimary(),
                         ) {
@@ -237,8 +269,8 @@ internal fun RecycleBinPage(
                             )
                         }
                         Button(
-                            onClick = { showHardDeleteConfirm = true },
-                            enabled = hasSelection,
+                            onClick = { if (!actionBusy) showHardDeleteConfirm = true },
+                            enabled = hasSelection && !actionBusy,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 color = MiuixTheme.colorScheme.error,
@@ -292,7 +324,7 @@ internal fun RecycleBinPage(
                             ),
                             selectedIndex = tab,
                             onSelect = { next ->
-                                if (next != tab) {
+                                if (!actionBusy && next != tab) {
                                     tab = next
                                     exitSelection()
                                 }
@@ -391,27 +423,31 @@ internal fun RecycleBinPage(
     AppConfirmDialog(
         show = showRestoreConfirm,
         title = tr("recycle.restore_confirm_title"),
-        summary = tr("recycle.restore_confirm_summary", selectedIds.size),
+        summary = tr("recycle.restore_confirm_summary", activeSelectedIds.size),
         confirmText = tr("recycle.restore"),
         destructive = false,
         onConfirm = {
+            if (actionBusy) return@AppConfirmDialog
+            val ids = activeSelectedIds.toList()
             showRestoreConfirm = false
-            executeRestore(selectedIds.toList())
+            executeRestore(ids)
         },
-        onDismissRequest = { showRestoreConfirm = false },
+        onDismissRequest = { if (!actionBusy) showRestoreConfirm = false },
     )
 
     AppConfirmDialog(
         show = showHardDeleteConfirm,
         title = tr("recycle.hard_delete_title"),
-        summary = tr("recycle.hard_delete_batch_summary", selectedIds.size),
+        summary = tr("recycle.hard_delete_batch_summary", activeSelectedIds.size),
         confirmText = tr("recycle.hard_delete"),
         destructive = true,
         onConfirm = {
+            if (actionBusy) return@AppConfirmDialog
+            val ids = activeSelectedIds.toList()
             showHardDeleteConfirm = false
-            executeHardDelete(selectedIds.toList())
+            executeHardDelete(ids)
         },
-        onDismissRequest = { showHardDeleteConfirm = false },
+        onDismissRequest = { if (!actionBusy) showHardDeleteConfirm = false },
     )
 }
 

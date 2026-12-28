@@ -1998,5 +1998,6 @@
   "detail.split.part_error": "第 %1$d 笔明细：%2$s",
   "account.edit.currency_change_title": "修改币种",
   "account.edit.currency_change_message": "修改币种会重新计算该账户下所有明细的汇率、金额数据，这可能导致您的资产数据发生变化。请确认是否进行修改？",
-  "account.edit.currency_change_confirm": "确定修改"
+  "account.edit.currency_change_confirm": "确定修改",
+  "recycle.action_failed": "操作失败：%1$s"
 }

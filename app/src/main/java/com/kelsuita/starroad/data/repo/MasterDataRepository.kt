@@ -1342,9 +1342,13 @@ class MasterDataRepository(private val database: StarroadDatabase) {
 
     // ---------------------------------------------------------------- Recycle Bin
     private suspend fun restoreDetailInTx(id: Long, nowMs: Long) {
+        val detail = database.detailDao().getById(id)
         database.detailDao().restoreById(id, nowMs)
         database.detailDao().restoreRefundChildrenForParent(id, nowMs)
         database.detailDao().restoreRefundDiffChildrenForParent(id, nowMs)
+        if (detail != null && detail.linkId > 0L) {
+            database.detailDao().restoreCompanionsForLink(detail.linkId, nowMs)
+        }
     }
 
     suspend fun restoreDetails(ids: Collection<Long>, nowMs: Long = System.currentTimeMillis()) =
@@ -1359,13 +1363,20 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     suspend fun restoreDetail(id: Long, nowMs: Long = System.currentTimeMillis()) =
         restoreDetails(listOf(id), nowMs)
 
-    private suspend fun hardDeleteDetailInTx(id: Long) {
-        val detail = database.detailDao().getById(id)
+    private fun isCompanionRate(rate: Double): Boolean =
+        kotlin.math.abs(rate - DetailRepository.RATE_TRANSFER_FEE) < 0.001 ||
+            kotlin.math.abs(rate - DetailRepository.RATE_LOAN_INTEREST) < 0.001
+
+    private suspend fun hardDeleteDetailInTx(id: Long, expandedRows: Map<Long, com.kelsuita.starroad.data.db.DetailEntity>? = null) {
+        val detail = expandedRows?.get(id) ?: database.detailDao().getById(id)
         database.detailDao().deleteAllRefundChildren(id)
         database.detailDao().deleteRefundDiffChildren(id)
         database.categoryVectorDao().deleteByDetailId(id)
         database.detailDao().hardDeleteById(id)
         if (detail != null) {
+            if (detail.linkId > 0L && isCompanionRate(detail.currencyRate)) {
+                database.detailDao().deleteCompanionsForLink(detail.linkId)
+            }
             if (detail.locationId > 0L) {
                 database.detailDao().deleteLocationIfUnused(detail.locationId)
             }
@@ -1379,7 +1390,23 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         if (ids.isEmpty()) return@withContext
         val unique = ids.distinct()
         database.withTransaction {
-            unique.forEach { hardDeleteDetailInTx(it) }
+            val expanded = LinkedHashMap<Long, com.kelsuita.starroad.data.db.DetailEntity>()
+            val rows = database.detailDao().getByIds(unique)
+            rows.forEach { expanded[it.id] = it }
+            // Include linked companion rows (transfer fee / loan interest) with their parent row.
+            rows.forEach { row ->
+                if (row.linkId <= 0L) return@forEach
+                if (isCompanionRate(row.currencyRate)) {
+                    database.detailDao().getAllByLinkId(row.linkId)
+                        .filter { it.detailType == 2 || it.detailType == 3 }
+                        .forEach { expanded[it.id] = it }
+                } else if (row.detailType == 2 || row.detailType == 3) {
+                    database.detailDao().getAllByLinkId(row.linkId)
+                        .filter { isCompanionRate(it.currencyRate) }
+                        .forEach { expanded[it.id] = it }
+                }
+            }
+            expanded.keys.forEach { id -> hardDeleteDetailInTx(id, expanded) }
         }
     }
 
