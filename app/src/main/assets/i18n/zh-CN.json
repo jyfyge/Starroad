@@ -1990,5 +1990,10 @@
   "book.manage.clear_details_confirm": "确定将「%1$s」中的全部明细移入回收站吗？",
   "book.manage.clear_details_done": "已清空账本明细",
   "detail.list.move_book_success": "已迁移 %1$d 笔明细",
-  "detail.list.move_book_partial": "已迁移 %1$d 笔明细，%2$d 笔因账户不适用于目标账本未迁移"
+  "detail.list.move_book_partial": "已迁移 %1$d 笔明细，%2$d 笔因账户不适用于目标账本未迁移",
+  "detail.error.detail_not_found": "明细不存在或已被删除",
+  "detail.split.error_min_parts": "至少需要拆分为 2 笔明细",
+  "detail.split.error_sum_mismatch": "拆分金额合计与原净额不一致",
+  "detail.split.error_sum_mismatch_detail": "拆分金额合计（%1$s）与原净额（%2$s）不一致",
+  "detail.split.part_error": "第 %1$d 笔明细：%2$s"
 }

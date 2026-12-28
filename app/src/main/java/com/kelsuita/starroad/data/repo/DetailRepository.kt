@@ -34,6 +34,11 @@ data class MoveDetailsResult(
     val failed: Int,
 )
 
+sealed interface SplitDetailResult {
+    data class Success(val ids: List<Long>) : SplitDetailResult
+    data class Failed(val messageKey: String, val partIndex: Int = 0) : SplitDetailResult
+}
+
 /**
  * Transactional repository for creating, updating, moving, and soft-deleting details,
  * keeping refund child records (`detail_type=4, source=5, cycle_id=parentId`) in strict sync.
@@ -1294,59 +1299,174 @@ class DetailRepository(private val database: StarroadDatabase) {
     }
 
     /**
-     * Splits an existing detail into 2+ parts (updating the original to part[0] and inserting
-     * the remaining parts linked together in a shared [DetailLinkEntity] group).
+     * Splits an existing expense/income detail into 2+ parts, matching Xiaoxing `DetailSplitViewModel`:
+     * - each part is validated independently;
+     * - the sum of part amounts must equal the original net amount (amount minus refund);
+     * - refunds and refund children are cleared, preferential stays on part 1 only;
+     * - new parts share the original link group or a new `"交易拆分"` link;
+     * - the original row and its refund children are removed (soft-deleted, or hard-deleted if pre-recorded).
      */
     suspend fun splitDetail(
         detailId: Long,
-        parts: List<Pair<Long, String>>, // (amountCents, remark)
+        parts: List<Pair<Long, String>>, // (amountCents in detail currency, remark)
         nowMs: Long = System.currentTimeMillis(),
-    ): Boolean = withContext(Dispatchers.IO) {
-        val valid = parts.filter { it.first > 0L }
-        if (valid.size < 2) return@withContext false
+    ): SplitDetailResult = withContext(Dispatchers.IO) {
+        if (parts.size < 2) return@withContext SplitDetailResult.Failed("detail.split.error_min_parts")
+        if (parts.any { it.first <= 0L || it.first > DetailValidator.MAX_AMOUNT_CENTS }) {
+            return@withContext SplitDetailResult.Failed("detail.error.invalid_amount")
+        }
         database.withTransaction {
-            val orig = database.detailDao().getById(detailId) ?: return@withTransaction false
-            val linkId = if (orig.linkId > 0L) {
+            val orig = database.detailDao().getById(detailId)?.takeIf { it.isDeleted == 0 }
+                ?: return@withTransaction SplitDetailResult.Failed("detail.error.detail_not_found")
+            if (orig.detailType != 0 && orig.detailType != 1) {
+                return@withTransaction SplitDetailResult.Failed("detail.error.category_mismatch")
+            }
+            val book = database.bookDao().getById(orig.bookId)
+                ?: return@withTransaction SplitDetailResult.Failed("detail.error.missing_book")
+            val baseCurrencyId = book.currencyId
+            val baseRate = database.currencyDao().getById(baseCurrencyId.toLong())?.rate
+                ?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+            val inputRate = database.currencyDao().getById(orig.currencyId.toLong())?.rate
+                ?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+            val acc1 = database.accountDao().getById(orig.accountId)
+            val acc1Rate = acc1?.let {
+                database.currencyDao().getById(it.currencyId.toLong())?.rate
+                    ?.takeIf { r -> r.isFinite() && r > 0.0 }
+            } ?: 1.0
+            val acc2Rate = if (orig.detailType == 2 || orig.detailType == 3) {
+                database.accountDao().getById(orig.account2Id)?.let {
+                    database.currencyDao().getById(it.currencyId.toLong())?.rate
+                        ?.takeIf { r -> r.isFinite() && r > 0.0 }
+                } ?: 1.0
+            } else {
+                acc1Rate
+            }
+
+            val inputTotal = orig.currencyAmountCents.takeIf { it != 0L } ?: orig.amountCents
+            val refundInput = orig.refundCurrencyAmountCents.takeIf { it != 0L } ?: orig.refundAmountCents
+            val netInput = (inputTotal - refundInput).coerceAtLeast(0L)
+            if (netInput <= 0L) return@withTransaction SplitDetailResult.Failed("detail.error.invalid_amount")
+            if (parts.sumOf { it.first } != netInput) {
+                return@withTransaction SplitDetailResult.Failed("detail.split.error_sum_mismatch")
+            }
+
+            val activeAccountIds = database.accountDao().getActiveAccounts().mapTo(HashSet()) { it.id }
+            val small = database.categoryDao().getSmallById(orig.smallTypeId)
+            for ((index, part) in parts.withIndex()) {
+                val form = DetailForm(
+                    bookId = orig.bookId,
+                    detailType = orig.detailType,
+                    source = orig.source,
+                    amountCents = part.first,
+                    currencyId = orig.currencyId,
+                    timeMs = orig.timeMs,
+                    bigTypeId = orig.bigTypeId,
+                    smallTypeId = orig.smallTypeId,
+                    smallTypeDetailType = small?.detailType,
+                    accountId = orig.accountId,
+                    account2Id = orig.account2Id,
+                    isPre = orig.isPre != 0,
+                    bx = orig.bx,
+                    isReimbursement = orig.isReimbursement != 0,
+                    isNotInclude = orig.isNotInclude != 0,
+                    activeAccountIds = activeAccountIds,
+                )
+                val error = DetailValidator.validate(form)
+                if (error != null) {
+                    return@withTransaction SplitDetailResult.Failed(error.messageKey, partIndex = index + 1)
+                }
+            }
+
+            val linkId = if (orig.linkId > 0L && database.detailDao().getLinkById(orig.linkId) != null) {
                 orig.linkId
             } else {
-                database.detailDao().insertLink(DetailLinkEntity(name = "拆分明细"))
+                database.detailDao().insertLink(DetailLinkEntity(name = "交易拆分"))
             }
-            val origTotal = orig.amountCents.coerceAtLeast(1L)
-            fun scaled(base: Long, partAmt: Long): Long =
-                if (orig.amountCents <= 0L) partAmt else Math.round(base.toDouble() * partAmt / origTotal)
 
-            val first = valid.first()
-            database.detailDao().updateDetail(
-                orig.copy(
-                    amountCents = first.first,
-                    currencyAmountCents = scaled(orig.currencyAmountCents, first.first),
-                    accountAmountCents = scaled(orig.accountAmountCents, first.first),
-                    accountAmount2Cents = scaled(orig.accountAmount2Cents, first.first),
-                    baseCurrencyAmountCents = first.first,
-                    remark = first.second.trim().ifBlank { orig.remark },
-                    linkId = linkId,
-                    lastUpdateTimeMs = nowMs,
-                ),
-            )
-            valid.drop(1).forEach { (amt, rmk) ->
-                database.detailDao().insertDetail(
+            fun allocate(total: Long): List<Long> {
+                if (total <= 0L) return List(parts.size) { 0L }
+                var allocated = 0L
+                return parts.mapIndexed { index, (partAmt, _) ->
+                    if (index == parts.lastIndex) {
+                        (total - allocated).coerceAtLeast(0L)
+                    } else {
+                        val share = Math.round(total.toDouble() * partAmt.toDouble() / netInput.toDouble())
+                        allocated += share
+                        share.coerceAtLeast(0L)
+                    }
+                }
+            }
+
+            val bxBookParts = allocate(orig.bxAmountCents)
+            val bxCurrencyParts = allocate(orig.bxCurrencyAmountCents)
+            val memberEntries = MemberSplitCodec.parseEntries(orig.memberAmount)
+
+            database.categoryVectorDao().deleteByDetailId(orig.id)
+            database.detailDao().deleteActiveRefundChildren(orig.id)
+            database.detailDao().deleteRefundDiffChildren(orig.id)
+            if (orig.isPre != 0) {
+                database.detailDao().hardDeleteById(orig.id)
+            } else {
+                database.detailDao().softDeleteByIds(listOf(orig.id), nowMs)
+                database.detailDao().softDeleteRefundChildrenForParents(listOf(orig.id), nowMs)
+            }
+            if (orig.linkId > 0L && orig.linkId != linkId) {
+                database.detailDao().deleteLinkIfUnused(orig.linkId)
+            }
+
+            val newIds = ArrayList<Long>(parts.size)
+            parts.forEachIndexed { index, (partAmt, remark) ->
+                val bookAmt = Money.convert(partAmt, inputRate, baseRate)
+                val accAmt = Money.convert(partAmt, inputRate, acc1Rate)
+                val acc2Amt = if (orig.detailType == 2 || orig.detailType == 3) {
+                    Money.convert(partAmt, inputRate, acc2Rate)
+                } else {
+                    accAmt
+                }
+                val partMemberAmount = when {
+                    memberEntries.isEmpty() -> null
+                    memberEntries.size == 1 -> {
+                        val newMemberId = memberEntries.first().memberId
+                        MemberSplitCodec.encodeSingle(newMemberId, bookAmt)
+                    }
+                    else -> {
+                        val denom = orig.amountCents.takeIf { it > 0L } ?: 1L
+                        val ratio = bookAmt.toDouble() / denom.toDouble()
+                        MemberSplitCodec.encodeEntries(
+                            memberEntries.map { entry ->
+                                entry.copy(
+                                    amountYuan = entry.amountYuan.multiply(java.math.BigDecimal.valueOf(ratio)),
+                                )
+                            },
+                        )
+                    }
+                }
+                val newId = database.detailDao().insertDetail(
                     orig.copy(
                         id = 0L,
-                        amountCents = amt,
-                        currencyAmountCents = scaled(orig.currencyAmountCents, amt),
-                        accountAmountCents = scaled(orig.accountAmountCents, amt),
-                        accountAmount2Cents = scaled(orig.accountAmount2Cents, amt),
-                        baseCurrencyAmountCents = amt,
-                        remark = rmk.trim().ifBlank { orig.remark },
-                        linkId = linkId,
+                        amountCents = bookAmt,
+                        baseCurrencyId = baseCurrencyId,
+                        currencyAmountCents = partAmt,
+                        accountAmountCents = accAmt,
+                        accountAmount2Cents = acc2Amt,
+                        baseCurrencyAmountCents = bookAmt,
                         refundAmountCents = 0L,
                         refundCurrencyAmountCents = 0L,
+                        refundAccountId = 0L,
+                        preferentialAmountCents = if (index == 0) orig.preferentialAmountCents else 0L,
+                        bxAmountCents = bxBookParts[index],
+                        bxCurrencyAmountCents = bxCurrencyParts[index],
+                        memberAmount = partMemberAmount,
+                        remark = remark.trim().ifEmpty { null },
+                        linkId = linkId,
                         lastUpdateTimeMs = nowMs,
                         createdAtMs = nowMs,
                     ),
                 )
+                newIds += newId
             }
-            true
+            if (orig.smallTypeId > 0L) database.categoryDao().incrementUseCount(orig.smallTypeId)
+            SplitDetailResult.Success(newIds)
         }
     }
 

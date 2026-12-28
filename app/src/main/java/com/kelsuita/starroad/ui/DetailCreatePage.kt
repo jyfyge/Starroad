@@ -88,6 +88,7 @@ import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.repo.SaveDetailResult
+import com.kelsuita.starroad.data.repo.SplitDetailResult
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountAllocation
@@ -219,6 +220,8 @@ internal fun DetailCreatePage(
     var showEditMoreSheet by remember { mutableStateOf(false) }
     var showLocationMenu by remember { mutableStateOf(false) }
     var showSplitDialog by remember { mutableStateOf(false) }
+    var splitTargetCents by remember { mutableLongStateOf(0L) }
+    var splitSubmitting by remember { mutableStateOf(false) }
     val splitRows = remember { List(6) { TextFieldState("") to TextFieldState("") } }
     var splitRowCount by remember { mutableIntStateOf(2) }
     var showInstallmentSheet by remember { mutableStateOf(false) }
@@ -1906,7 +1909,15 @@ internal fun DetailCreatePage(
                     },
                     onClick = {
                         showEditMoreSheet = false
-                        val total = calcState.amountCentsOrNull() ?: 0L
+                        val inputRate = selectedCurrency?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+                        val refundInInput = refunds.sumOf { r ->
+                            val rRate = currencies[r.currencyId]?.rate
+                                ?.takeIf { it.isFinite() && it > 0.0 } ?: inputRate
+                            Money.convert(r.amountCents, rRate, inputRate)
+                        }
+                        val total = ((calcState.amountCentsOrNull() ?: 0L) - refundInInput).coerceAtLeast(0L)
+                        splitTargetCents = total
+                        splitSubmitting = false
                         val half = total / 2L
                         splitRowCount = 2
                         splitRows[0].first.setTextAndPlaceCursorAtEnd(Money.format(half, showSymbol = false, grouping = false))
@@ -1976,23 +1987,52 @@ internal fun DetailCreatePage(
                 )
             }
             DialogActionRow(
-                onDismiss = { showSplitDialog = false },
+                onDismiss = { if (!splitSubmitting) showSplitDialog = false },
+                confirmEnabled = !splitSubmitting,
                 onConfirm = {
+                    if (splitSubmitting) return@DialogActionRow
                     val id = editDetailId ?: return@DialogActionRow
                     val parts = (0 until splitRowCount).map { i ->
                         val amt = Money.yuanStringToCents(splitRows[i].first.text.toString()) ?: 0L
                         amt to splitRows[i].second.text.toString()
                     }
+                    if (parts.size < 2) {
+                        onShowNotice(tr("detail.split.error_min_parts"))
+                        return@DialogActionRow
+                    }
                     if (parts.any { it.first <= 0L }) {
                         onShowNotice(tr("detail.error.invalid_amount"))
                         return@DialogActionRow
                     }
+                    val sum = parts.sumOf { it.first }
+                    if (sum != splitTargetCents) {
+                        onShowNotice(
+                            tr(
+                                "detail.split.error_sum_mismatch_detail",
+                                Money.format(sum, showSymbol = false, grouping = false),
+                                Money.format(splitTargetCents, showSymbol = false, grouping = false),
+                            ),
+                        )
+                        return@DialogActionRow
+                    }
+                    splitSubmitting = true
                     scope.launch {
-                        val ok = detailRepository.splitDetail(detailId = id, parts = parts)
-                        showSplitDialog = false
-                        if (ok) {
-                            onShowNotice(tr("detail.split.done", parts.size))
-                            onBack()
+                        when (val res = detailRepository.splitDetail(detailId = id, parts = parts)) {
+                            is SplitDetailResult.Success -> {
+                                splitSubmitting = false
+                                showSplitDialog = false
+                                onShowNotice(tr("detail.split.done", parts.size))
+                                onBack()
+                            }
+                            is SplitDetailResult.Failed -> {
+                                splitSubmitting = false
+                                val message = if (res.partIndex > 0) {
+                                    tr("detail.split.part_error", res.partIndex, tr(res.messageKey))
+                                } else {
+                                    tr(res.messageKey)
+                                }
+                                onShowNotice(message)
+                            }
                         }
                     }
                 },
