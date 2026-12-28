@@ -201,6 +201,8 @@ internal fun AccountEditPage(
     }
     var showBooksDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showCurrencyConfirm by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     val activeBooks = remember(books) { books.filter { it.isDeleted == 0 } }
     val booksDisplayLabel = remember(selectedBookIds, activeBooks) {
@@ -236,7 +238,8 @@ internal fun AccountEditPage(
         }
     }
 
-    fun save() {
+    fun performSave() {
+        if (saving) return
         val name = nameState.text.toString().trim()
         if (name.isEmpty()) {
             onShowNotice(tr("account.edit.name_required"))
@@ -283,23 +286,55 @@ internal fun AccountEditPage(
         } else {
             if (existing == null) 0L else currentBalanceCents
         }
+        saving = true
         scope.launch {
-            val savedId = masterRepo.saveAccount(
-                account = entity,
-                initialBalanceCents = if (existing == null) targetBalanceCents else 0L,
-                currentBookId = currentBookId,
-            )
-            if (existing != null && targetBalanceCents != currentBalanceCents) {
-                masterRepo.adjustAccountBalance(
-                    accountId = savedId,
-                    currencyId = selectedCurId,
-                    targetCents = targetBalanceCents,
-                    currentCents = currentBalanceCents,
-                    bookId = currentBookId,
+            try {
+                masterRepo.saveAccount(
+                    account = entity,
+                    initialBalanceCents = if (existing == null) targetBalanceCents else 0L,
+                    currentBookId = currentBookId,
+                    balanceAdjustment = if (existing != null) {
+                        MasterDataRepository.AccountBalanceAdjustment(
+                            currentBalanceCents = currentBalanceCents,
+                            targetBalanceCents = targetBalanceCents,
+                            balanceFieldEdited = targetBalanceCents != currentBalanceCents,
+                        )
+                    } else {
+                        null
+                    },
                 )
+                onShowNotice(tr("common.saved"))
+                onSaved()
+            } catch (e: Exception) {
+                onShowNotice(e.message ?: tr("common.save"))
+            } finally {
+                saving = false
             }
-            onShowNotice(tr("common.saved"))
-            onSaved()
+        }
+    }
+
+    fun save() {
+        if (saving) return
+        val name = nameState.text.toString().trim()
+        if (name.isEmpty()) {
+            onShowNotice(tr("account.edit.name_required"))
+            return
+        }
+        val currencyChanged = existing != null && existing.currencyId != selectedCurId
+        if (currencyChanged) {
+            val accountId = existing?.id ?: return
+            saving = true
+            scope.launch {
+                val hasDetails = runCatching { masterRepo.accountHasDetails(accountId) }.getOrDefault(false)
+                saving = false
+                if (hasDetails) {
+                    showCurrencyConfirm = true
+                } else {
+                    performSave()
+                }
+            }
+        } else {
+            performSave()
         }
     }
 
@@ -668,6 +703,7 @@ internal fun AccountEditPage(
                     item(key = "save_button") {
                         Button(
                             onClick = ::save,
+                            enabled = !saving,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColorsPrimary(),
                         ) {
@@ -864,5 +900,17 @@ internal fun AccountEditPage(
             }
         },
         onDismissRequest = { showDeleteConfirm = false },
+    )
+
+    AppConfirmDialog(
+        show = showCurrencyConfirm,
+        title = tr("account.edit.currency_change_title"),
+        summary = tr("account.edit.currency_change_message"),
+        confirmText = tr("account.edit.currency_change_confirm"),
+        onConfirm = {
+            showCurrencyConfirm = false
+            performSave()
+        },
+        onDismissRequest = { showCurrencyConfirm = false },
     )
 }

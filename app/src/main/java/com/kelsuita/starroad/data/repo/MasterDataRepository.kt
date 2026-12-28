@@ -17,6 +17,8 @@ import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountCurrencyRules
+import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.RecycleBinRules
@@ -382,13 +384,25 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     }
 
     // ---------------------------------------------------------------- Accounts
+    suspend fun accountHasDetails(accountId: Long): Boolean = withContext(Dispatchers.IO) {
+        accountId > 0L && database.detailDao().countByAccount(accountId) > 0
+    }
+
+    data class AccountBalanceAdjustment(
+        val currentBalanceCents: Long,
+        val targetBalanceCents: Long,
+        val balanceFieldEdited: Boolean,
+    )
+
     suspend fun saveAccount(
         account: AccountEntity,
         initialBalanceCents: Long = 0L,
         currentBookId: Long = 1L,
         nowMs: Long = System.currentTimeMillis(),
+        balanceAdjustment: AccountBalanceAdjustment? = null,
     ): Long = withContext(Dispatchers.IO) {
         database.withTransaction {
+            val old = if (account.id == 0L) null else database.accountDao().getById(account.id)
             val savedId = if (account.id == 0L) {
                 val nextOrder = database.accountDao().maxAccountSortOrder() + 1L
                 database.accountDao().insertAccount(account.copy(name = account.name.trim(), sortOrder = nextOrder))
@@ -406,6 +420,73 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                     remark = tr("account.initial_balance"),
                     nowMs = nowMs,
                 )
+            }
+            val currencyChanged = old != null && old.currencyId != account.currencyId
+            var currenciesByInt: Map<Int, com.kelsuita.starroad.data.db.CurrencyEntity> = emptyMap()
+            if (old != null && (currencyChanged || balanceAdjustment != null)) {
+                currenciesByInt = database.currencyDao().getAll().associateBy { it.id.toInt() }
+            }
+            if (old != null && currencyChanged) {
+                val rates = currenciesByInt.mapValues { (_, c) -> c.rate }
+                val affectedDetails = database.detailDao().getAllByAccount(savedId)
+                for (detail in affectedDetails) {
+                    var next = detail
+                    if (detail.accountId == savedId) {
+                        next = next.copy(
+                            accountAmountCents = AccountCurrencyRules.convertAccountAmountToCurrency(
+                                detail,
+                                account.currencyId,
+                                rates,
+                            ),
+                        )
+                    }
+                    if (detail.account2Id == savedId) {
+                        next = next.copy(
+                            accountAmount2Cents = AccountCurrencyRules.convertAccountAmountToCurrency(
+                                detail,
+                                account.currencyId,
+                                rates,
+                            ),
+                        )
+                    }
+                    if (next != detail) {
+                        database.detailDao().updateDetail(next)
+                    }
+                }
+            }
+            if (old != null && balanceAdjustment != null) {
+                when {
+                    currencyChanged && !balanceAdjustment.balanceFieldEdited -> Unit
+                    else -> {
+                        val effectiveCurrent = if (currencyChanged) {
+                            val updatedAccount = account.copy(id = savedId, name = account.name.trim())
+                            val balances = BalanceCalculator.computeBalances(
+                                accounts = listOf(updatedAccount),
+                                details = database.detailDao().getAllActive(),
+                                cyclePlans = database.cyclePlanDao().getActive(),
+                                currencies = currenciesByInt,
+                            )
+                            balances[savedId] ?: 0L
+                        } else {
+                            balanceAdjustment.currentBalanceCents
+                        }
+                        val delta = MasterDataRules.balanceAdjustmentDelta(
+                            balanceAdjustment.targetBalanceCents,
+                            effectiveCurrent,
+                        )
+                        if (delta != 0L) {
+                            insertBalanceAdjustment(
+                                accountId = savedId,
+                                currencyId = account.currencyId,
+                                deltaCents = delta,
+                                bookId = currentBookId,
+                                source = 0,
+                                remark = tr("account.balance_adjust_remark"),
+                                nowMs = nowMs,
+                            )
+                        }
+                    }
+                }
             }
             savedId
         }
