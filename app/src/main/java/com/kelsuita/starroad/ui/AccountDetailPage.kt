@@ -203,12 +203,14 @@ internal fun AccountDetailPage(
                         contentDescription = tr("account.detail.balance_trend"),
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
+                    Spacer(Modifier.width(8.dp))
                     TopBarIconButton(
                         onClick = { reconcileMode = !reconcileMode },
                         icon = iconOk,
                         contentDescription = tr("account.detail.reconcile_mode"),
                         tint = if (reconcileMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     )
+                    Spacer(Modifier.width(8.dp))
                     TopBarIconButton(onClick = { onEditAccount(account.id) }, icon = iconEdit, contentDescription = tr("account.title_edit"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )

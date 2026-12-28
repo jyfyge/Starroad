@@ -761,26 +761,31 @@ internal fun DetailCreatePage(
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    if (editDetailId == null && templateRepository != null) {
-                        TopBarIconButton(
-                            onClick = { showTemplateSheet = true },
-                            icon = iconNotes,
-                            contentDescription = tr("template.title"),
-                        )
-                    }
-                    if (editDetailId == null && books.size > 1) {
-                        TopBarIconButton(
-                            onClick = { showBookPicker = true },
-                            icon = iconBook,
-                            contentDescription = tr("picker.book.title"),
-                        )
-                    }
-                    if (editDetailId != null) {
+                    if (editDetailId == null) {
+                        var hasAction = false
+                        if (templateRepository != null) {
+                            TopBarIconButton(
+                                onClick = { showTemplateSheet = true },
+                                icon = iconNotes,
+                                contentDescription = tr("template.title"),
+                            )
+                            hasAction = true
+                        }
+                        if (books.size > 1) {
+                            if (hasAction) Spacer(Modifier.width(8.dp))
+                            TopBarIconButton(
+                                onClick = { showBookPicker = true },
+                                icon = iconBook,
+                                contentDescription = tr("picker.book.title"),
+                            )
+                        }
+                    } else {
                         TopBarIconButton(
                             onClick = { showEditMoreSheet = true },
                             icon = iconMore,
                             contentDescription = tr("detail.create.more_actions"),
                         )
+                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { showDeleteConfirm = true },
                             icon = iconDelete,

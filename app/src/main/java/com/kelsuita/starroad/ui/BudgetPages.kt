@@ -173,6 +173,7 @@ internal fun BudgetListPage(
                         contentDescription = tr("budget.group_manage"),
                     )
                     if (filtered.size >= 2) {
+                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { showTransferSheet = true },
                             icon = iconRefresh,
@@ -708,6 +709,7 @@ internal fun BudgetEditPage(
                             contentDescription = tr("common.delete"),
                             tint = MiuixTheme.colorScheme.error,
                         )
+                        Spacer(Modifier.width(8.dp))
                     }
                     TopBarIconButton(
                         onClick = ::submit,

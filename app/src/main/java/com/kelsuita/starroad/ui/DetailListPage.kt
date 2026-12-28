@@ -276,6 +276,7 @@ internal fun DetailListPage(
                     },
                     actions = {
                         TopBarIconButton(onClick = onOpenSearch, icon = iconSearch, contentDescription = tr("common.search"))
+                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { showFilterSheet = true },
                             icon = iconFilter,

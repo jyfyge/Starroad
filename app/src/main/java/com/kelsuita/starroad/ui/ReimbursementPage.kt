@@ -205,6 +205,7 @@ internal fun ReimbursementPage(
                             icon = iconBook,
                             contentDescription = tr("picker.book.title"),
                         )
+                        Spacer(Modifier.width(8.dp))
                     }
                     TopBarIconButton(
                         onClick = { showFilterSheet = true },
@@ -213,6 +214,7 @@ internal fun ReimbursementPage(
                         tint = if (hasActiveFilter) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     )
                     if (selectedTab == 0 && pending.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = {
                                 selectedIds = if (selectedIds.size == pending.size) emptySet()
@@ -222,6 +224,7 @@ internal fun ReimbursementPage(
                             contentDescription = tr("reimburse.select_all"),
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
                     TopBarIconButton(onClick = onOpenSettings, icon = iconSettings, contentDescription = tr("settings.reimburse"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
