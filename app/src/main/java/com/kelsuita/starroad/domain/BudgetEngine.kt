@@ -71,6 +71,8 @@ data class BudgetProgress(
     val progress: Float,
     val isOverspent: Boolean,
     val isActiveToday: Boolean = true,
+    /** Linear time progress through the current period, used as the ideal-progress marker on the budget bar. */
+    val timeProgress: Float = 0f,
 )
 
 /**
@@ -236,6 +238,29 @@ object BudgetEngine {
             else -> 0f
         }
         val isOverspent = item.detailType == DETAIL_EXPENSE && remaining < 0L
+        val spanMs = (range.endMs - range.startMs).toFloat().coerceAtLeast(1f)
+        val timeProgress = if (filterDays) {
+            val startDate = Instant.ofEpochMilli(range.startMs).atZone(zoneId).toLocalDate()
+            var total = 0
+            var elapsed = 0f
+            var cur = startDate
+            while (cur.isBefore(endDate)) {
+                if (matchesDayFilter(cur, item.type)) {
+                    total++
+                    if (cur.isBefore(today)) {
+                        elapsed += 1f
+                    } else if (cur == today) {
+                        val dayStart = cur.atStartOfDay(zoneId).toInstant().toEpochMilli()
+                        val dayEnd = cur.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+                        elapsed += ((nowMs - dayStart).toFloat() / (dayEnd - dayStart).toFloat()).coerceIn(0f, 1f)
+                    }
+                }
+                cur = cur.plusDays(1)
+            }
+            if (total > 0) (elapsed / total.toFloat()).coerceIn(0f, 1f) else 0f
+        } else {
+            ((nowMs - range.startMs).toFloat() / spanMs).coerceIn(0f, 1f)
+        }
         return BudgetProgress(
             item = item,
             filters = filters,
@@ -249,6 +274,7 @@ object BudgetEngine {
             progress = progress,
             isOverspent = isOverspent,
             isActiveToday = activeToday,
+            timeProgress = timeProgress,
         )
     }
 

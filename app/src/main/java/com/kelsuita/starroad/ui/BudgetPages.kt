@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.state.ToggleableState
@@ -471,19 +475,39 @@ internal fun BudgetProgressRow(
             }
         }
 
-        Box(
+        val trackColor = MiuixTheme.colorScheme.surfaceContainerHigh
+        val dotColor = MiuixTheme.colorScheme.onSurfaceVariantActions
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                .height(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress.progress.coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(barColor),
+            val barHeight = 6.dp.toPx()
+            val barTop = (size.height - barHeight) / 2f
+            val corner = CornerRadius(barHeight / 2f, barHeight / 2f)
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(0f, barTop),
+                size = Size(size.width, barHeight),
+                cornerRadius = corner,
+            )
+            val filled = progress.progress.coerceIn(0f, 1f)
+            if (filled > 0f) {
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = Offset(0f, barTop),
+                    size = Size(size.width * filled, barHeight),
+                    cornerRadius = corner,
+                )
+            }
+            // Ideal-progress marker: where usage would sit if spent evenly across the period.
+            val dotRadius = 4.dp.toPx()
+            val idealX = (size.width * progress.timeProgress.coerceIn(0f, 1f))
+                .coerceIn(dotRadius, (size.width - dotRadius).coerceAtLeast(dotRadius))
+            drawCircle(
+                color = dotColor,
+                radius = dotRadius,
+                center = Offset(idealX, size.height / 2f),
             )
         }
 
