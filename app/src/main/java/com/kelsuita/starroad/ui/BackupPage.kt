@@ -38,11 +38,13 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.ImportLogEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.sync.bill.BillExportWriter
 import com.kelsuita.starroad.sync.bill.ExternalAccountMapStore
 import com.kelsuita.starroad.sync.bill.ExternalBillImporter
 import com.kelsuita.starroad.sync.bill.ExternalBillSource
 import com.kelsuita.starroad.sync.bill.ParsedExternalBill
 import com.kelsuita.starroad.sync.lch.LchImportException
+import com.kelsuita.starroad.sync.lch.LchImageImporter
 import com.kelsuita.starroad.sync.lch.LchImportRepository
 import com.kelsuita.starroad.sync.lch.LchImportStage
 import java.io.File
@@ -109,6 +111,9 @@ internal fun BackupPage(
     // External CSV bill import (WeChat / Alipay / CSV) with Xiaoxing-style account linking
     var parsedBill by remember { mutableStateOf<ParsedExternalBill?>(null) }
     var showExternalLinkSheet by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
+    var exportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showImageSourceSheet by remember { mutableStateOf(false) }
     var pickingExtAccountName by remember { mutableStateOf<String?>(null) }
     val externalAccountMap = remember { mutableStateMapOf<String, Long>() }
     val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 } }
@@ -143,6 +148,86 @@ internal fun BackupPage(
             externalAccountMap.putAll(suggested)
             parsedBill = parsed
             showExternalLinkSheet = true
+        }
+    }
+
+    val exportXlsxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ) { uri ->
+        val bytes = exportBytes
+        exportBytes = null
+        if (uri != null && bytes != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: error("Cannot open output stream")
+                    }.isSuccess
+                }
+                onShowNotice(tr(if (ok) "backup.export_done" else "backup.export_failed"))
+            }
+        }
+    }
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        val bytes = exportBytes
+        exportBytes = null
+        if (uri != null && bytes != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: error("Cannot open output stream")
+                    }.isSuccess
+                }
+                onShowNotice(tr(if (ok) "backup.export_done" else "backup.export_failed"))
+            }
+        }
+    }
+
+    val imageTreePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        val db = database
+        if (uri == null || db == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importing = true
+            progressText = tr("backup.import_images_progress")
+            val res = withContext(Dispatchers.IO) {
+                runCatching { LchImageImporter.importFromTree(context, db, uri) }.getOrNull()
+            }
+            importing = false
+            if (res != null) {
+                onImported()
+                onShowNotice(tr("backup.import_images_done", res.copiedFiles, res.updatedDetails, res.updatedIcons))
+            } else {
+                onShowNotice(tr("backup.import_images_failed"))
+            }
+        }
+    }
+    val imageZipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val db = database
+        if (uri == null || db == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importing = true
+            progressText = tr("backup.import_images_progress")
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: return@runCatching null
+                    LchImageImporter.importFromZip(context, db, bytes)
+                }.getOrNull()
+            }
+            importing = false
+            if (res != null) {
+                onImported()
+                onShowNotice(tr("backup.import_images_done", res.copiedFiles, res.updatedDetails, res.updatedIcons))
+            } else {
+                onShowNotice(tr("backup.import_images_failed"))
+            }
         }
     }
 
@@ -236,6 +321,35 @@ internal fun BackupPage(
     }
 
     val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+
+    fun startBillExport(xlsx: Boolean) {
+        val db = database ?: return
+        scope.launch {
+            importing = true
+            progressText = tr("backup.export_progress")
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    val details = db.detailDao().getAllActive().filter { it.bookId == currentBookId }
+                    val bookNames = db.bookDao().getActive().associate { it.id to it.name }
+                    val accountNames = db.accountDao().getActiveAccounts().associate { it.id to it.name }
+                    val curMap = db.currencyDao().getAll().associateBy { it.id.toInt() }
+                    val tagNames = db.tagDao().getAll().associate { it.id to it.name }
+                    val rows = BillExportWriter.buildRows(details, bookNames, accountNames, curMap, tagNames)
+                    if (xlsx) BillExportWriter.writeXlsx(rows) else BillExportWriter.writeCsv(rows)
+                }.getOrNull()
+            }
+            importing = false
+            if (bytes == null) {
+                onShowNotice(tr("backup.export_failed"))
+                return@launch
+            }
+            exportBytes = bytes
+            showExportSheet = false
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.ROOT).format(Date())
+            if (xlsx) exportXlsxLauncher.launch("starroad_$stamp.xlsx")
+            else exportCsvLauncher.launch("starroad_$stamp.csv")
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -361,6 +475,32 @@ internal fun BackupPage(
                                         )
                                     },
                                     onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "*/*")) },
+                                )
+                                ArrowPreference(
+                                    title = tr("backup.export_bills_title"),
+                                    summary = tr("backup.export_bills_summary"),
+                                    startAction = {
+                                        Icon(
+                                            imageVector = iconImport,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 16.dp),
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                    },
+                                    onClick = { showExportSheet = true },
+                                )
+                                ArrowPreference(
+                                    title = tr("backup.import_lch_images_title"),
+                                    summary = tr("backup.import_lch_images_summary"),
+                                    startAction = {
+                                        Icon(
+                                            imageVector = iconImport,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 16.dp),
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                    },
+                                    onClick = { showImageSourceSheet = true },
                                 )
                             }
                         }
@@ -592,6 +732,74 @@ internal fun BackupPage(
                         },
                     )
                 }
+            }
+        }
+    }
+    AppBottomSheet(
+        show = showExportSheet,
+        title = tr("backup.export_bills_title"),
+        onDismissRequest = { showExportSheet = false },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = tr("backup.export_summary"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = tr("backup.export_xlsx_title"),
+                    summary = tr("backup.export_xlsx_summary"),
+                    onClick = { startBillExport(true) },
+                )
+                BasicComponent(
+                    title = tr("backup.export_csv_title"),
+                    summary = tr("backup.export_csv_summary"),
+                    onClick = { startBillExport(false) },
+                )
+            }
+        }
+    }
+    AppBottomSheet(
+        show = showImageSourceSheet,
+        title = tr("backup.import_lch_images_title"),
+        onDismissRequest = { showImageSourceSheet = false },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = tr("backup.import_lch_images_sheet_summary"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = tr("backup.import_lch_images_folder_title"),
+                    summary = tr("backup.import_lch_images_folder_summary"),
+                    onClick = {
+                        showImageSourceSheet = false
+                        imageTreePicker.launch(null)
+                    },
+                )
+                BasicComponent(
+                    title = tr("backup.import_lch_images_zip_title"),
+                    summary = tr("backup.import_lch_images_zip_summary"),
+                    onClick = {
+                        showImageSourceSheet = false
+                        imageZipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    },
+                )
             }
         }
     }

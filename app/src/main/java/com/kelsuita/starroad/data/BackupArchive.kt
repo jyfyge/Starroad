@@ -314,8 +314,10 @@ object BackupArchive {
                 .filter { it.key.startsWith("book_cover_") && it.value.isNotBlank() }
                 .forEach { relPaths += it.value.trim() }
             snapshot.details
-                .mapNotNull { it.img?.takeIf(String::isNotBlank) }
-                .forEach { relPaths += it.trim() }
+                .forEach { d ->
+                    val img = d.img?.takeIf(String::isNotBlank) ?: return@forEach
+                    com.kelsuita.starroad.domain.DetailImageCodec.parse(img).forEach { relPaths += it }
+                }
             fun addCustomIcon(dir: String, raw: String?) {
                 val clean = raw?.trim().orEmpty()
                 val lower = clean.lowercase()
