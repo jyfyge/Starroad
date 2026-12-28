@@ -648,98 +648,119 @@ class DetailRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             val selected = database.detailDao().getByIds(selectedIds)
                 .filter { it.isDeleted == 0 && it.isPre == 0 && it.detailType == 0 && it.bx == 1 }
-            val plan = ReimbursementEngine.planSettlement(selected, actualAmountCents, complete, nowMs)
-                ?: return@withTransaction false
-            val first = selected.first()
-            val book = database.bookDao().getById(first.bookId)
-            val baseCurrencyId = book?.currencyId ?: 0
-            val baseRate = database.currencyDao().getById(baseCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+            if (selected.isEmpty()) return@withTransaction false
             val targetAcc = database.accountDao().getById(targetAccountId) ?: return@withTransaction false
             val targetRate = database.currencyDao().getById(targetAcc.currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+            val totalRemaining = selected.sumOf { ReimbursementEngine.remainingCents(it) }
+            if (totalRemaining <= 0L) return@withTransaction false
 
-            val existingLinkId = first.linkId
-            val existingLink = if (existingLinkId > 0L) {
-                database.detailDao().getAllLinks().firstOrNull { it.id == existingLinkId }
-            } else null
-            val linkId = if (existingLink != null && existingLink.name == "报销关联") {
-                existingLink.id
-            } else {
-                database.detailDao().insertLink(DetailLinkEntity(name = "报销关联"))
-            }
-
-            for (updated in plan.updatedExpenses) {
-                database.detailDao().updateDetail(updated.copy(linkId = linkId))
-            }
-
-            val reimburseSmall = ensureSmallCategory(first.bookId, "收入", "报销款", 1, 5)
-            if (plan.receiptAmountCents > 0L) {
-                val accAmt = Money.convert(plan.receiptAmountCents, baseRate, targetRate)
-                database.detailDao().insertDetail(
-                    DetailEntity(
-                        bookId = first.bookId,
-                        timeMs = confirmTimeMs,
-                        detailType = 1,
-                        source = 0,
-                        amountCents = plan.receiptAmountCents,
-                        baseCurrencyId = baseCurrencyId,
-                        currencyId = baseCurrencyId,
-                        currencyAmountCents = plan.receiptAmountCents,
-                        accountAmountCents = accAmt,
-                        accountAmount2Cents = accAmt,
-                        baseCurrencyAmountCents = plan.receiptAmountCents,
-                        bx = 2,
-                        bigTypeId = reimburseSmall.bigTypeId,
-                        bigTypeName = "收入",
-                        smallTypeId = reimburseSmall.id,
-                        smallTypeName = reimburseSmall.name,
-                        shopId = first.shopId,
-                        shopName = first.shopName,
-                        accountId = targetAccountId,
-                        cycleId = if (selected.size == 1) first.id else 0L,
-                        linkId = linkId,
-                        remark = customRemark?.trim()?.takeIf { it.isNotEmpty() } ?: plan.receiptRemark,
-                        lastUpdateTimeMs = nowMs,
-                        createdAtMs = nowMs,
-                    ),
-                )
-            }
-
-            val diffType = plan.diffDetailType
-            if (diffType != null && plan.diffAmountCents > 0L) {
-                val diffSmall = if (diffType == 1) {
-                    reimburseSmall
+            val groups = selected.groupBy { it.bookId }.values.toList()
+            var settledAny = false
+            var allocatedActual = 0L
+            groups.forEachIndexed { groupIdx, groupRows ->
+                val groupRemaining = groupRows.sumOf { ReimbursementEngine.remainingCents(it) }
+                if (groupRemaining <= 0L) return@forEachIndexed
+                val groupActual = if (groups.size == 1) {
+                    actualAmountCents
+                } else if (groupIdx == groups.lastIndex) {
+                    (actualAmountCents - allocatedActual).coerceAtLeast(0L)
                 } else {
-                    ensureSmallCategory(first.bookId, "人情", "代付款", 0, 4)
+                    ((actualAmountCents.toDouble() * groupRemaining.toDouble()) / totalRemaining.toDouble()).toLong()
                 }
-                val diffAccAmt = Money.convert(plan.diffAmountCents, baseRate, targetRate)
-                database.detailDao().insertDetail(
-                    DetailEntity(
-                        bookId = first.bookId,
-                        timeMs = confirmTimeMs + 1L,
-                        detailType = diffType,
-                        source = 0,
-                        amountCents = plan.diffAmountCents,
-                        baseCurrencyId = baseCurrencyId,
-                        currencyId = baseCurrencyId,
-                        currencyAmountCents = plan.diffAmountCents,
-                        accountAmountCents = diffAccAmt,
-                        accountAmount2Cents = diffAccAmt,
-                        baseCurrencyAmountCents = plan.diffAmountCents,
-                        bx = 0,
-                        bigTypeId = diffSmall.bigTypeId,
-                        bigTypeName = if (diffType == 1) "收入" else "人情",
-                        smallTypeId = diffSmall.id,
-                        smallTypeName = diffSmall.name,
-                        shopId = first.shopId,
-                        shopName = first.shopName,
-                        accountId = targetAccountId,
-                        linkId = linkId,
-                        remark = plan.diffRemark,
-                        lastUpdateTimeMs = nowMs,
-                        createdAtMs = nowMs,
-                    ),
-                )
+                allocatedActual += groupActual
+                val plan = ReimbursementEngine.planSettlement(groupRows, groupActual, complete, nowMs)
+                    ?: return@forEachIndexed
+                val first = groupRows.first()
+                val book = database.bookDao().getById(first.bookId)
+                val baseCurrencyId = book?.currencyId ?: 0
+                val baseRate = database.currencyDao().getById(baseCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+
+                val existingLinkId = first.linkId
+                val existingLink = if (existingLinkId > 0L) {
+                    database.detailDao().getAllLinks().firstOrNull { it.id == existingLinkId }
+                } else null
+                val linkId = if (existingLink != null && existingLink.name == "报销关联") {
+                    existingLink.id
+                } else {
+                    database.detailDao().insertLink(DetailLinkEntity(name = "报销关联"))
+                }
+
+                for (updated in plan.updatedExpenses) {
+                    database.detailDao().updateDetail(updated.copy(linkId = linkId))
+                }
+
+                val reimburseSmall = ensureSmallCategory(first.bookId, "收入", "报销款", 1, 5)
+                if (plan.receiptAmountCents > 0L) {
+                    val accAmt = Money.convert(plan.receiptAmountCents, baseRate, targetRate)
+                    database.detailDao().insertDetail(
+                        DetailEntity(
+                            bookId = first.bookId,
+                            timeMs = confirmTimeMs,
+                            detailType = 1,
+                            source = 0,
+                            amountCents = plan.receiptAmountCents,
+                            baseCurrencyId = baseCurrencyId,
+                            currencyId = baseCurrencyId,
+                            currencyAmountCents = plan.receiptAmountCents,
+                            accountAmountCents = accAmt,
+                            accountAmount2Cents = accAmt,
+                            baseCurrencyAmountCents = plan.receiptAmountCents,
+                            bx = 2,
+                            bigTypeId = reimburseSmall.bigTypeId,
+                            bigTypeName = "收入",
+                            smallTypeId = reimburseSmall.id,
+                            smallTypeName = reimburseSmall.name,
+                            shopId = first.shopId,
+                            shopName = first.shopName,
+                            accountId = targetAccountId,
+                            cycleId = if (groupRows.size == 1) first.id else 0L,
+                            linkId = linkId,
+                            remark = customRemark?.trim()?.takeIf { it.isNotEmpty() } ?: plan.receiptRemark,
+                            lastUpdateTimeMs = nowMs,
+                            createdAtMs = nowMs,
+                        ),
+                    )
+                }
+
+                val diffType = plan.diffDetailType
+                if (diffType != null && plan.diffAmountCents > 0L) {
+                    val diffSmall = if (diffType == 1) {
+                        reimburseSmall
+                    } else {
+                        ensureSmallCategory(first.bookId, "人情", "代付款", 0, 4)
+                    }
+                    val diffAccAmt = Money.convert(plan.diffAmountCents, baseRate, targetRate)
+                    database.detailDao().insertDetail(
+                        DetailEntity(
+                            bookId = first.bookId,
+                            timeMs = confirmTimeMs + 1L,
+                            detailType = diffType,
+                            source = 0,
+                            amountCents = plan.diffAmountCents,
+                            baseCurrencyId = baseCurrencyId,
+                            currencyId = baseCurrencyId,
+                            currencyAmountCents = plan.diffAmountCents,
+                            accountAmountCents = diffAccAmt,
+                            accountAmount2Cents = diffAccAmt,
+                            baseCurrencyAmountCents = plan.diffAmountCents,
+                            bx = 0,
+                            bigTypeId = diffSmall.bigTypeId,
+                            bigTypeName = if (diffType == 1) "收入" else "人情",
+                            smallTypeId = diffSmall.id,
+                            smallTypeName = diffSmall.name,
+                            shopId = first.shopId,
+                            shopName = first.shopName,
+                            accountId = targetAccountId,
+                            linkId = linkId,
+                            remark = plan.diffRemark,
+                            lastUpdateTimeMs = nowMs,
+                            createdAtMs = nowMs,
+                        ),
+                    )
+                }
+                settledAny = true
             }
+            if (!settledAny) return@withTransaction false
             database.accountDao().updateRecentUse(targetAccountId, nowMs)
             true
         }
@@ -758,31 +779,38 @@ class DetailRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             val selected = database.detailDao().getByIds(selectedIds)
                 .filter { it.isDeleted == 0 && it.isPre == 1 }
-            val plan = ReceivablePayableEngine.planConfirmation(
-                selected = selected,
-                targetAccountId = targetAccountId,
-                confirmTimeMs = confirmTimeMs,
-                actualAmountCents = actualAmountCents,
-                merge = merge,
-                noteSuffix = noteSuffix,
-            ) ?: return@withTransaction false
-
+            if (selected.isEmpty()) return@withTransaction false
             val targetAcc = database.accountDao().getById(targetAccountId) ?: return@withTransaction false
             val targetRate = database.currencyDao().getById(targetAcc.currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
-            val book = database.bookDao().getById(selected.first().bookId)
-            val baseRate = database.currencyDao().getById((book?.currencyId ?: 0).toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+            val groups = selected.groupBy { it.bookId }.values.toList()
+            var confirmedAny = false
+            groups.forEachIndexed { groupIdx, groupRows ->
+                val groupActual = if (groups.size == 1) actualAmountCents else null
+                val plan = ReceivablePayableEngine.planConfirmation(
+                    selected = groupRows,
+                    targetAccountId = targetAccountId,
+                    confirmTimeMs = confirmTimeMs + groupIdx,
+                    actualAmountCents = groupActual,
+                    merge = merge,
+                    noteSuffix = noteSuffix,
+                ) ?: return@forEachIndexed
+                val book = database.bookDao().getById(groupRows.first().bookId)
+                val baseRate = database.currencyDao().getById((book?.currencyId ?: 0).toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
 
-            for (row in plan.toUpdate) {
-                val accAmt = Money.convert(row.amountCents, baseRate, targetRate)
-                database.detailDao().updateDetail(row.copy(accountAmountCents = accAmt, accountAmount2Cents = accAmt))
+                for (row in plan.toUpdate) {
+                    val accAmt = Money.convert(row.amountCents, baseRate, targetRate)
+                    database.detailDao().updateDetail(row.copy(accountAmountCents = accAmt, accountAmount2Cents = accAmt))
+                }
+                for (row in plan.toInsert) {
+                    val accAmt = Money.convert(row.amountCents, baseRate, targetRate)
+                    database.detailDao().insertDetail(row.copy(accountAmountCents = accAmt, accountAmount2Cents = accAmt))
+                }
+                if (plan.toHardDeleteIds.isNotEmpty()) {
+                    database.detailDao().hardDeleteByIds(plan.toHardDeleteIds)
+                }
+                confirmedAny = true
             }
-            for (row in plan.toInsert) {
-                val accAmt = Money.convert(row.amountCents, baseRate, targetRate)
-                database.detailDao().insertDetail(row.copy(accountAmountCents = accAmt, accountAmount2Cents = accAmt))
-            }
-            if (plan.toHardDeleteIds.isNotEmpty()) {
-                database.detailDao().hardDeleteByIds(plan.toHardDeleteIds)
-            }
+            if (!confirmedAny) return@withTransaction false
             database.accountDao().updateRecentUse(targetAccountId, nowMs)
             true
         }
