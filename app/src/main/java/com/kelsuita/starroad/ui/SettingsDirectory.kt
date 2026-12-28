@@ -349,6 +349,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 flashKey = "theme.short_date",
             ),
             SettingsItemSpec(
+                key = "theme.settings_icons",
+                titleKey = "theme.settings_icons",
+                keywords = listOf("设置页图标", "图标", "icon"),
+                flashKey = "theme.settings_icons",
+            ),
+            SettingsItemSpec(
                 key = "theme.nav_order",
                 titleKey = "theme.nav_order",
                 keywords = listOf("导航顺序", "底栏顺序", "首页", "账户", "图表"),

@@ -95,6 +95,7 @@ data class DataDisplayConfig(
     val hideSystemDetails: Boolean = true,
     val showRecordTime: Boolean = true,
     val shortDate: Boolean = true,
+    val showSettingsIcons: Boolean = true,
     val calendarWeekStart: Int = 1, // 1=Mon .. 7=Sun
     val navOrderPreset: Int = 0, // 0: home-accounts-chart, 1: home-chart-accounts, 2: accounts-home-chart
 )

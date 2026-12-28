@@ -69,6 +69,7 @@ internal fun LazyListScope.settingsDirectoryItems(
     developerMode: Boolean,
     features: FeatureSwitches,
     selectedRoot: StarroadRoute? = null,
+    showIcons: Boolean = true,
     onSelectRoot: (StarroadRoute) -> Unit,
 ) {
     val groups = settingsDirectoryCardGroups(developerMode, features)
@@ -89,7 +90,11 @@ internal fun LazyListScope.settingsDirectoryItems(
                         } else {
                             Modifier
                         },
-                        icon = { SettingsEntryIcon(accent, iconVec) },
+                        icon = if (showIcons) {
+                            { SettingsEntryIcon(accent, iconVec) }
+                        } else {
+                            null
+                        },
                         summary = summary,
                         endText = endText,
                         selected = selectedRoot == node.route,
@@ -113,6 +118,7 @@ internal fun SettingsSearchOverlay(
     blurActive: Boolean,
     quickJumpEntries: List<SettingsSearchEntry<StarroadRoute>> = emptyList(),
     wideLayout: Boolean = false,
+    showIcons: Boolean = true,
     onSelect: (SettingsSearchEntry<StarroadRoute>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -198,6 +204,7 @@ internal fun SettingsSearchOverlay(
                                             entry = entry,
                                             query = "",
                                             showIcon = true,
+                                            showIcons = showIcons,
                                             onClick = {
                                                 focusManager.clearFocus()
                                                 keyboardController?.hide()
@@ -258,6 +265,7 @@ internal fun SettingsSearchOverlay(
                                         entry = entry,
                                         query = trimmed,
                                         showIcon = idx == 0,
+                                        showIcons = showIcons,
                                         onClick = {
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
@@ -296,6 +304,7 @@ private fun SettingsSearchResultRow(
     entry: SettingsSearchEntry<StarroadRoute>,
     query: String,
     showIcon: Boolean,
+    showIcons: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
@@ -305,11 +314,13 @@ private fun SettingsSearchResultRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showIcon) {
-            SettingsSearchGroupIcon(root)
-            Spacer(Modifier.width(14.dp))
-        } else {
-            Spacer(Modifier.width(42.dp))
+        if (showIcons) {
+            if (showIcon) {
+                SettingsSearchGroupIcon(root)
+                Spacer(Modifier.width(14.dp))
+            } else {
+                Spacer(Modifier.width(42.dp))
+            }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -383,6 +394,7 @@ internal fun SettingsHomeScreen(
     onSearchExpandedChange: (Boolean) -> Unit,
     onOpenRoute: (StarroadRoute) -> Unit,
     onSelectSearchEntry: (SettingsSearchEntry<StarroadRoute>) -> Unit,
+    showIcons: Boolean = true,
     showBackButton: Boolean = false,
     onBack: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -464,6 +476,7 @@ internal fun SettingsHomeScreen(
                             developerMode = developerMode,
                             features = features,
                             selectedRoot = null,
+                            showIcons = showIcons,
                             onSelectRoot = onOpenRoute,
                         )
                     }
@@ -481,6 +494,7 @@ internal fun SettingsHomeScreen(
             quickJumpEntries = quickJumpEntries,
             blurActive = blurActive,
             wideLayout = wideLayout,
+            showIcons = showIcons,
             onSelect = { entry ->
                 onSearchExpandedChange(false)
                 onSelectSearchEntry(entry)

@@ -1024,6 +1024,7 @@ internal fun StarroadApp(
                                             openSettingsEntry(entry.route)
                                             entry.flashKey?.let(PreferenceFlash::trigger)
                                         },
+                                        showIcons = displaySettings.dataDisplay.showSettingsIcons,
                                         showBackButton = false,
                                         contentPadding = shellPadding,
                                     )
@@ -1636,6 +1637,7 @@ internal fun StarroadApp(
                                 currentBookName = currentBook?.name ?: tr("common.default_book"),
                                 developerMode = developerMode,
                                 features = displaySettings.features,
+                                showIcons = displaySettings.dataDisplay.showSettingsIcons,
                                 paneStack = settingsPaneStack,
                                 swipeBackEnabled = appearance.swipeBackEnabled,
                                 searchExpanded = settingsSearchExpanded,
@@ -1670,6 +1672,7 @@ internal fun StarroadApp(
                                     pushSettingsTarget(entry.route)
                                     entry.flashKey?.let(PreferenceFlash::trigger)
                                 },
+                                showIcons = displaySettings.dataDisplay.showSettingsIcons,
                                 showBackButton = true,
                                 onBack = { backStack.removeLastOrNull() },
                             )

@@ -63,6 +63,7 @@ internal fun TabletSettingsScreen(
     currentBookName: String,
     developerMode: Boolean,
     features: FeatureSwitches,
+    showIcons: Boolean = true,
     paneStack: NavBackStack,
     swipeBackEnabled: Boolean,
     searchExpanded: Boolean,
@@ -211,6 +212,7 @@ internal fun TabletSettingsScreen(
                                     developerMode = developerMode,
                                     features = features,
                                     selectedRoot = activeRoot,
+                                    showIcons = showIcons,
                                     onSelectRoot = { root ->
                                         if (paneStack.size != 1 || paneStack.firstOrNull() != root) {
                                             replacePaneStack(listOf(root))
@@ -281,6 +283,7 @@ internal fun TabletSettingsScreen(
             quickJumpEntries = quickJumpEntries,
             blurActive = blurActive,
             wideLayout = true,
+            showIcons = showIcons,
             onSelect = { entry ->
                 if (!isSettingsDetailRoute(entry.route)) {
                     onSearchExpandedChange(false)

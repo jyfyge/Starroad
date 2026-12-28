@@ -282,6 +282,14 @@ internal fun ThemeSettingsPage(
                                     onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(shortDate = it)))
                                 },
                             )
+                            SwitchPreference(
+                                title = tr("theme.settings_icons"),
+                                modifier = Modifier.preferenceFlashTarget("theme.settings_icons"),
+                                checked = displaySettings.dataDisplay.showSettingsIcons,
+                                onCheckedChange = {
+                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showSettingsIcons = it)))
+                                },
+                            )
                         }
                     }
 
