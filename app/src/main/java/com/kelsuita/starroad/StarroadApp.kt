@@ -868,6 +868,8 @@ internal fun StarroadApp(
                                         onOpenDetailList = { pushRoute(StarroadRoute.DetailList()) },
                                         onOpenReimbursement = { pushRoute(StarroadRoute.Reimbursement) },
                                         onOpenReceivablePayable = { pushRoute(StarroadRoute.ReceivablePayable()) },
+                                        onOpenDrafts = { pushRoute(StarroadRoute.AutoAccounting) },
+                                        onOpenShops = { pushRoute(StarroadRoute.ShopManage) },
                                         onOpenBudgetList = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
                                         onOpenCyclePlans = { pushRoute(StarroadRoute.CycleList) },

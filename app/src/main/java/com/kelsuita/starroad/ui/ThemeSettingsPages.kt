@@ -715,6 +715,8 @@ internal fun CustomHomeSettingsPage(
                                             HomeQuickEntryIds.CYCLE -> tr("home.quick.cycle")
                                             HomeQuickEntryIds.REIMBURSE -> tr("home.quick.reimburse")
                                             HomeQuickEntryIds.PRE -> tr("home.quick.pre")
+                                            HomeQuickEntryIds.DRAFT -> tr("home.quick.draft")
+                                            HomeQuickEntryIds.SHOP -> tr("home.quick.shop")
                                             HomeQuickEntryIds.SEARCH -> tr("home.quick.search")
                                             HomeQuickEntryIds.CALENDAR -> tr("home.quick.calendar")
                                             HomeQuickEntryIds.DETAIL_LIST -> tr("home.quick.detail_list")

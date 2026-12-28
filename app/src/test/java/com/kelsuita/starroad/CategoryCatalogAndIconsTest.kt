@@ -73,7 +73,6 @@ class CategoryCatalogAndIconsTest {
                 HomeModuleIds.TODAY_CALENDAR,
                 HomeModuleIds.QUICK_ENTRY,
                 HomeModuleIds.BUDGET,
-                HomeModuleIds.OTHER,
                 HomeModuleIds.EXPENSE_CHART,
                 HomeModuleIds.INCOME_CHART,
                 HomeModuleIds.COMPARE_CHART,

@@ -17,7 +17,6 @@ object HomeModuleIds {
         TODAY_CALENDAR,
         QUICK_ENTRY,
         BUDGET,
-        OTHER,
         EXPENSE_CHART,
         INCOME_CHART,
         COMPARE_CHART,
@@ -42,10 +41,14 @@ object HomeQuickEntryIds {
     const val ADD_DETAIL = "add_detail"
     const val RECYCLE = "recycle"
     const val SETTINGS = "settings"
+    const val DRAFT = "draft"
+    const val SHOP = "shop"
 
-    val defaultEntries: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE)
+    /** Old default list used before pending-reimburse / receivable entries were merged into quick entries. */
+    val legacyDefaultEntries: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE)
+    val defaultEntries: List<String> = listOf(REIMBURSE, PRE, DRAFT, SHOP)
     val all: List<String> = listOf(
-        BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE, SEARCH, CALENDAR,
+        REIMBURSE, PRE, DRAFT, SHOP, BUDGET, TEMPLATE, CYCLE, SEARCH, CALENDAR,
         DETAIL_LIST, ACCOUNT_CHART, BACKUP, ADD_DETAIL, RECYCLE, SETTINGS,
     )
 }
@@ -58,7 +61,7 @@ data class HomeCustomConfig(
     val metric3Id: Int = 3, // MONTH_EXPENSE
     val recentCount: Int = 4, // 4, 5, 6
     val pullRefreshAction: Int = 0, // 0 refresh, 1 backup, 2 auto backup, 3 create, 4 detail list
-    val showQuickEntry: Boolean = false,
+    val showQuickEntry: Boolean = true,
     val showBudgetCard: Boolean = true,
     val showExpenseChart: Boolean = false,
     val showIncomeChart: Boolean = false,

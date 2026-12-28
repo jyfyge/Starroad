@@ -159,6 +159,8 @@ internal fun HomePage(
     onOpenDetailList: () -> Unit,
     onOpenReimbursement: () -> Unit = {},
     onOpenReceivablePayable: () -> Unit = {},
+    onOpenDrafts: () -> Unit = {},
+    onOpenShops: () -> Unit = {},
     onOpenBudgetList: () -> Unit = {},
     onOpenTemplateList: () -> Unit = {},
     onOpenCyclePlans: () -> Unit = {},
@@ -241,6 +243,8 @@ internal fun HomePage(
             HomeQuickEntryIds.CYCLE -> onOpenCyclePlans()
             HomeQuickEntryIds.REIMBURSE -> onOpenReimbursement()
             HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
+            HomeQuickEntryIds.DRAFT -> onOpenDrafts()
+            HomeQuickEntryIds.SHOP -> onOpenShops()
             HomeQuickEntryIds.SEARCH -> onOpenSearch()
             HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
             HomeQuickEntryIds.DETAIL_LIST -> onOpenDetailList()
@@ -604,6 +608,8 @@ internal fun HomePage(
                                     item(key = "home_quick_entry") {
                                         HomeQuickEntryCard(
                                             entries = homeConfig.quickEntries,
+                                            pendingBxCount = pendingBxItems.size,
+                                            receivableCount = preReceivables.size,
                                             onSelect = openQuickEntry,
                                             onOpenAll = { showAllQuickEntriesSheet = true },
                                         )
@@ -977,7 +983,7 @@ internal fun HomePage(
                 ),
         ) {
             HomeQuickEntryIds.all.forEach { entryId ->
-                val (label, icon, accent) = homeQuickEntryMeta(entryId)
+                val (label, icon, accent) = homeQuickEntryMeta(entryId, pendingBxItems.size, preReceivables.size)
                 val pinned = entryId in homeConfig.quickEntries
                 BasicComponent(
                     title = label,
@@ -1205,68 +1211,100 @@ private fun homeQuickEntryMeta(
 @Composable
 private fun HomeQuickEntryCard(
     entries: List<String>,
+    pendingBxCount: Int = 0,
+    receivableCount: Int = 0,
     onSelect: (String) -> Unit,
     onOpenAll: () -> Unit,
 ) {
+    val allLabel = tr("common.all")
+    val fitsInOneRow = entries.size <= 4
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
-        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            entries.forEach { entryId ->
-                val (label, icon, accent) = homeQuickEntryMeta(entryId)
-                Column(
-                    modifier = Modifier
-                        .squircleClip(12.dp)
-                        .clickable { onSelect(entryId) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    ColoredSymbolBadge(
+        if (fitsInOneRow) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                entries.forEach { entryId ->
+                    val (label, icon, accent) = homeQuickEntryMeta(entryId, pendingBxCount, receivableCount)
+                    QuickEntryTile(
+                        label = label,
                         icon = icon,
-                        color = accent,
-                        sizeDp = 36,
-                        iconSizeDp = 18,
-                        cornerDp = 11,
-                    )
-                    Text(
-                        text = label,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        accent = accent,
+                        onClick = { onSelect(entryId) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
-            }
-            Column(
-                modifier = Modifier
-                    .squircleClip(12.dp)
-                    .clickable(onClick = onOpenAll)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ColoredSymbolBadge(
+                QuickEntryTile(
+                    label = allLabel,
                     icon = iconGridView,
-                    color = SettingsAccents.Gray,
-                    sizeDp = 36,
-                    iconSizeDp = 18,
-                    cornerDp = 11,
+                    accent = SettingsAccents.Gray,
+                    onClick = onOpenAll,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = tr("common.all"),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                entries.forEach { entryId ->
+                    val (label, icon, accent) = homeQuickEntryMeta(entryId, pendingBxCount, receivableCount)
+                    QuickEntryTile(
+                        label = label,
+                        icon = icon,
+                        accent = accent,
+                        onClick = { onSelect(entryId) },
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+                QuickEntryTile(
+                    label = allLabel,
+                    icon = iconGridView,
+                    accent = SettingsAccents.Gray,
+                    onClick = onOpenAll,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun QuickEntryTile(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .squircleClip(12.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ColoredSymbolBadge(
+            icon = icon,
+            color = accent,
+            sizeDp = 36,
+            iconSizeDp = 18,
+            cornerDp = 11,
+        )
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

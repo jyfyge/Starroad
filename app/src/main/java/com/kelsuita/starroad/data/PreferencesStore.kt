@@ -89,8 +89,20 @@ class PreferencesStore(context: Context) {
 
     fun displaySettings(): DisplaySettings {
         val raw = prefs.getString("display_settings_json", null) ?: return DisplaySettings()
-        return runCatching { json.decodeFromString<DisplaySettings>(raw) }
+        val decoded = runCatching { json.decodeFromString<DisplaySettings>(raw) }
             .getOrDefault(DisplaySettings())
+        // Migrate users still on the legacy quick-entry defaults so the merged pending-reimburse /
+        // receivable status entries appear on the home page automatically.
+        return if (decoded.home.quickEntries == HomeQuickEntryIds.legacyDefaultEntries) {
+            decoded.copy(
+                home = decoded.home.copy(
+                    showQuickEntry = true,
+                    quickEntries = HomeQuickEntryIds.defaultEntries,
+                ),
+            )
+        } else {
+            decoded
+        }
     }
 
     fun setDisplaySettings(settings: DisplaySettings) {
