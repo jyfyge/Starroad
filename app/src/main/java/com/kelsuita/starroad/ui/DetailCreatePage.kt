@@ -546,6 +546,14 @@ internal fun DetailCreatePage(
     val selectedAcc1 = accounts.firstOrNull { it.id == selectedAccountId }
     val selectedAcc2 = accounts.firstOrNull { it.id == selectedAccount2Id }
     val selectedCurrency = currencies[currencyId]
+    fun refundInInputCents(): Long {
+        val inputRate = selectedCurrency?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+        return refunds.sumOf { r ->
+            val rRate = currencies[r.currencyId]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: inputRate
+            Money.convert(r.amountCents, rRate, inputRate)
+        }
+    }
+    fun netInputAmountCents(): Long = ((calcState.amountCentsOrNull() ?: 0L) - refundInInputCents()).coerceAtLeast(0L)
     val baseCurrency = currencies[currentBook?.currencyId ?: 0]
     val dateFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
     val dateOnlyFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
@@ -611,6 +619,8 @@ internal fun DetailCreatePage(
             borrowDateMs = borrowDateMs,
             refunds = refunds,
             activeAccountIds = accounts.filter { it.isDeleted == 0 }.map { it.id }.toSet(),
+            memberSplitSumCents = if (memberSplits.size >= 2) memberSplits.sumOf { it.second } else null,
+            smallTypeName = selectedSmall?.name,
         )
         scope.launch {
             when (val res = detailRepository.saveDetail(form)) {
@@ -1624,7 +1634,7 @@ internal fun DetailCreatePage(
         members = members,
         selectedMemberId = selectedMemberId,
         memberSplits = memberSplits,
-        totalCents = calcState.amountCentsOrNull() ?: 0L,
+        totalCents = netInputAmountCents(),
         currencyCode = selectedCurrency?.code ?: "CNY",
         onSelectSingle = { mid ->
             selectedMemberId = mid
@@ -1909,13 +1919,7 @@ internal fun DetailCreatePage(
                     },
                     onClick = {
                         showEditMoreSheet = false
-                        val inputRate = selectedCurrency?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-                        val refundInInput = refunds.sumOf { r ->
-                            val rRate = currencies[r.currencyId]?.rate
-                                ?.takeIf { it.isFinite() && it > 0.0 } ?: inputRate
-                            Money.convert(r.amountCents, rRate, inputRate)
-                        }
-                        val total = ((calcState.amountCentsOrNull() ?: 0L) - refundInInput).coerceAtLeast(0L)
+                        val total = netInputAmountCents()
                         splitTargetCents = total
                         splitSubmitting = false
                         val half = total / 2L

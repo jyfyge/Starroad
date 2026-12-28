@@ -8,7 +8,12 @@ import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.DetailLinkEntity
 import com.kelsuita.starroad.data.db.LocationEntity
+import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.ShopGroupEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DetailForm
 import com.kelsuita.starroad.domain.DetailValidationError
@@ -18,6 +23,7 @@ import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.ReceivablePayableEngine
 import com.kelsuita.starroad.domain.ReimbursementEngine
 import com.kelsuita.starroad.domain.TagCodec
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -121,10 +127,7 @@ class DetailRepository(private val database: StarroadDatabase) {
         form: DetailForm,
         nowMs: Long = System.currentTimeMillis(),
     ): SaveDetailResult = withContext(Dispatchers.IO) {
-        val error = DetailValidator.validate(form)
-        if (error != null) return@withContext SaveDetailResult.ValidationFailed(error)
-
-        val primaryId = database.withTransaction {
+        database.withTransaction {
             val book = database.bookDao().getById(form.bookId)
             val baseCurrencyId = book?.currencyId ?: 0
             val baseCurrency = database.currencyDao().getById(baseCurrencyId.toLong())
@@ -147,6 +150,20 @@ class DetailRepository(private val database: StarroadDatabase) {
                 .joinToString(",")
                 .ifEmpty { null }
             val shop = if (form.shopId > 0L) database.shopDao().getById(form.shopId) else null
+
+            val validationAccounts = database.accountDao().getActiveAccounts()
+            val validationCurrencies = database.currencyDao().getAll()
+            val validationForm = form.copy(
+                smallTypeName = small?.name,
+                smallTypeDetailType = small?.detailType ?: form.smallTypeDetailType,
+                activeAccountIds = validationAccounts.mapTo(HashSet()) { it.id },
+                accountBooks = validationAccounts.associate { it.id to it.books },
+                accountTypes = validationAccounts.associate { it.id to it.type },
+                currencyRates = validationCurrencies.associate { it.id.toInt() to it.rate },
+                shopBookId = shop?.bookId,
+            )
+            val error = DetailValidator.validate(validationForm)
+            if (error != null) return@withTransaction SaveDetailResult.ValidationFailed(error)
 
             val bookAmount = Money.convert(form.amountCents, inputRate, baseRate)
             var refundCurrencyTotal = 0L
@@ -252,7 +269,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     database.detailDao().softDeleteRefundDiffChildrenForParents(listOf(existing.id), nowMs)
                 }
                 if (form.smallTypeId > 0L) database.categoryDao().incrementUseCount(form.smallTypeId)
-                return@withTransaction firstId
+                return@withTransaction SaveDetailResult.Success(firstId)
             }
 
             // Collapsing an existing multi-account split back to a single account
@@ -570,10 +587,8 @@ class DetailRepository(private val database: StarroadDatabase) {
 
             if (form.accountId > 0L) database.accountDao().updateRecentUse(form.accountId, nowMs)
             if (form.smallTypeId > 0L) database.categoryDao().incrementUseCount(form.smallTypeId)
-            savedId
+            SaveDetailResult.Success(savedId)
         }
-
-        SaveDetailResult.Success(primaryId)
     }
 
     private fun isCompanionRate(rate: Double): Boolean =
@@ -835,25 +850,160 @@ class DetailRepository(private val database: StarroadDatabase) {
                 .filter { it.bookId == targetBookId && it.isDeleted == 0 }
                 .toMutableList()
             val targetTagsByName = database.tagDao().getActiveByBook(targetBookId)
-                .associateBy { it.name }
+                .associateBy { it.name }.toMutableMap()
             val targetShopsByName = database.shopDao().getActiveByBook(targetBookId)
-                .associateBy { it.name }
+                .associateBy { it.name }.toMutableMap()
             val targetMembersByName = database.memberDao().getActiveByBook(targetBookId)
-                .associateBy { it.name }
+                .associateBy { it.name }.toMutableMap()
+            val targetTagGroups = database.tagDao().getActiveGroups(targetBookId).toMutableList()
+            val targetShopGroups = database.shopDao().getActiveGroups(targetBookId).toMutableList()
 
             val allSourceTagsById = database.tagDao().getAll().associateBy { it.id }
             val allSourceShopsById = database.shopDao().getAll().associateBy { it.id }
             val allSourceMembersById = database.memberDao().getAll().associateBy { it.id }
+            val allSourceTagGroupsById = database.tagDao().getAllGroups().associateBy { it.id }
+            val allSourceShopGroupsById = database.shopDao().getAllGroups().associateBy { it.id }
             val allSourceBigsById = database.categoryDao().getAllBig().associateBy { it.id }
             val allSourceSmallsById = database.categoryDao().getAllSmall().associateBy { it.id }
             val allDetailsSnapshot = database.detailDao().getAllDetails()
 
-            val memberIdMap: Map<Long, Long> = buildMap {
-                for ((sourceId, source) in allSourceMembersById) {
-                    if (source.isDeleted != 0) continue
-                    val target = targetMembersByName[source.name] ?: continue
-                    put(sourceId, target.id)
+            var nextTagGroupOrder = database.tagDao().maxGroupSortOrder(targetBookId) + 1L
+            var nextTagOrder = database.tagDao().maxSortOrder(targetBookId) + 1L
+            var nextShopGroupOrder = database.shopDao().maxGroupSortOrder(targetBookId) + 1L
+            var nextShopOrder = database.shopDao().maxSortOrder(targetBookId) + 1L
+            var nextMemberOrder = database.memberDao().maxSortOrder(targetBookId) + 1L
+
+            val memberIdMap = LinkedHashMap<Long, Long>()
+            for ((sourceId, source) in allSourceMembersById) {
+                if (source.isDeleted != 0) continue
+                val target = targetMembersByName[source.name] ?: continue
+                memberIdMap[sourceId] = target.id
+            }
+
+            suspend fun ensureTargetTagByName(name: String, source: TagEntity?): TagEntity {
+                targetTagsByName[name]?.let { return it }
+                var destGroupId = 0L
+                val srcGroup = source?.let { allSourceTagGroupsById[it.groupId] }?.takeIf { it.isDeleted == 0 }
+                if (srcGroup != null) {
+                    val existingGroup = targetTagGroups.firstOrNull { it.name == srcGroup.name }
+                    destGroupId = if (existingGroup != null) {
+                        existingGroup.id
+                    } else {
+                        val gid = database.tagDao().insertGroup(
+                            TagGroupEntity(
+                                bookId = targetBookId,
+                                name = srcGroup.name,
+                                sortOrder = nextTagGroupOrder++,
+                            ),
+                        )
+                        targetTagGroups += TagGroupEntity(
+                            id = gid,
+                            bookId = targetBookId,
+                            name = srcGroup.name,
+                            sortOrder = nextTagGroupOrder - 1L,
+                        )
+                        gid
+                    }
                 }
+                val order = nextTagOrder++
+                val id = database.tagDao().insertTag(
+                    TagEntity(
+                        bookId = targetBookId,
+                        groupId = destGroupId,
+                        name = name,
+                        color = source?.color ?: 0,
+                        isMark = source?.isMark ?: 0,
+                        markOrder = source?.markOrder ?: 0L,
+                        sortOrder = order,
+                        isDeleted = 0,
+                    ),
+                )
+                val created = TagEntity(
+                    id = id,
+                    bookId = targetBookId,
+                    groupId = destGroupId,
+                    name = name,
+                    color = source?.color ?: 0,
+                    isMark = source?.isMark ?: 0,
+                    markOrder = source?.markOrder ?: 0L,
+                    sortOrder = order,
+                )
+                targetTagsByName[name] = created
+                return created
+            }
+
+            suspend fun ensureTargetShopByName(name: String, source: ShopEntity?): ShopEntity {
+                targetShopsByName[name]?.let { return it }
+                var destGroupId = 0L
+                val srcGroup = source?.let { allSourceShopGroupsById[it.groupId] }?.takeIf { it.isDeleted == 0 }
+                if (srcGroup != null) {
+                    val existingGroup = targetShopGroups.firstOrNull { it.name == srcGroup.name }
+                    destGroupId = if (existingGroup != null) {
+                        existingGroup.id
+                    } else {
+                        val gid = database.shopDao().insertGroup(
+                            ShopGroupEntity(
+                                bookId = targetBookId,
+                                name = srcGroup.name,
+                                sortOrder = nextShopGroupOrder++,
+                            ),
+                        )
+                        targetShopGroups += ShopGroupEntity(
+                            id = gid,
+                            bookId = targetBookId,
+                            name = srcGroup.name,
+                            sortOrder = nextShopGroupOrder - 1L,
+                        )
+                        gid
+                    }
+                }
+                val order = nextShopOrder++
+                val id = database.shopDao().insertShop(
+                    ShopEntity(
+                        bookId = targetBookId,
+                        groupId = destGroupId,
+                        name = name,
+                        icon = source?.icon,
+                        sortOrder = order,
+                        isDeleted = 0,
+                    ),
+                )
+                val created = ShopEntity(
+                    id = id,
+                    bookId = targetBookId,
+                    groupId = destGroupId,
+                    name = name,
+                    icon = source?.icon,
+                    sortOrder = order,
+                )
+                targetShopsByName[name] = created
+                return created
+            }
+
+            suspend fun ensureTargetMemberByName(name: String, source: MemberEntity?): MemberEntity? {
+                if (name.isBlank()) return null
+                targetMembersByName[name]?.let { return it }
+                val order = nextMemberOrder++
+                val id = database.memberDao().insertMember(
+                    MemberEntity(
+                        bookId = targetBookId,
+                        name = name,
+                        icon = source?.icon,
+                        isDefault = 0,
+                        sortOrder = order,
+                        isDeleted = 0,
+                    ),
+                )
+                val created = MemberEntity(
+                    id = id,
+                    bookId = targetBookId,
+                    name = name,
+                    icon = source?.icon,
+                    isDefault = 0,
+                    sortOrder = order,
+                )
+                targetMembersByName[name] = created
+                return created
             }
 
             var nextBigOrder = database.categoryDao().maxBigSortOrder(targetBookId) + 1L
@@ -972,12 +1122,13 @@ class DetailRepository(private val database: StarroadDatabase) {
                 val sourceTagIds = TagCodec.detailTagIds(row)
                 if (sourceTagIds.isNotEmpty()) {
                     for (tid in sourceTagIds) {
-                        val name = allSourceTagsById[tid]?.name?.takeIf { it.isNotBlank() } ?: continue
-                        targetTagsByName[name]?.let { mappedTagIds += it.id }
+                        val sourceTag = allSourceTagsById[tid]?.takeIf { it.isDeleted == 0 } ?: continue
+                        val name = sourceTag.name.takeIf { it.isNotBlank() } ?: continue
+                        mappedTagIds += ensureTargetTagByName(name, sourceTag).id
                     }
                 } else if (!row.tagName.isNullOrBlank()) {
                     for (name in TagCodec.splitTagNames(row.tagName)) {
-                        targetTagsByName[name]?.let { mappedTagIds += it.id }
+                        mappedTagIds += ensureTargetTagByName(name, null).id
                     }
                 }
                 val mappedTagIdList = mappedTagIds.toList()
@@ -989,10 +1140,21 @@ class DetailRepository(private val database: StarroadDatabase) {
 
                 val sourceShopName = row.shopName?.takeIf { it.isNotBlank() }
                     ?: allSourceShopsById[row.shopId]?.name?.takeIf { it.isNotBlank() }
-                val targetShop = sourceShopName?.let { targetShopsByName[it] }
+                val targetShop = sourceShopName?.let { name ->
+                    val sourceShop = allSourceShopsById[row.shopId]?.takeIf { it.isDeleted == 0 }
+                        ?: allSourceShopsById.values.firstOrNull { it.name == name && it.isDeleted == 0 }
+                    ensureTargetShopByName(name, sourceShop)
+                }
                 val mappedShopId = targetShop?.id ?: 0L
                 val mappedShopName = targetShop?.name ?: sourceShopName
 
+                val sourceMemberEntries = MemberSplitCodec.parseEntries(row.memberAmount)
+                for (entry in sourceMemberEntries) {
+                    if (entry.memberId in memberIdMap) continue
+                    val sourceMember = allSourceMembersById[entry.memberId]?.takeIf { it.isDeleted == 0 } ?: continue
+                    val targetMember = ensureTargetMemberByName(sourceMember.name, sourceMember) ?: continue
+                    memberIdMap[entry.memberId] = targetMember.id
+                }
                 val mappedMemberAmount = MemberSplitCodec.remap(row.memberAmount, memberIdMap) { cents ->
                     conv(cents)
                 }
@@ -1503,8 +1665,12 @@ class DetailRepository(private val database: StarroadDatabase) {
                 return@withTransaction SplitDetailResult.Failed("detail.split.error_sum_mismatch")
             }
 
-            val activeAccountIds = database.accountDao().getActiveAccounts().mapTo(HashSet()) { it.id }
+            val activeAccounts = database.accountDao().getActiveAccounts()
+            val activeAccountIds = activeAccounts.mapTo(HashSet()) { it.id }
+            val validationCurrencies = database.currencyDao().getAll()
+            val validationCurrencyRates = validationCurrencies.associate { it.id.toInt() to it.rate }
             val small = database.categoryDao().getSmallById(orig.smallTypeId)
+            val shopBookId = if (orig.shopId > 0L) database.shopDao().getById(orig.shopId)?.bookId else null
             for ((index, part) in parts.withIndex()) {
                 val form = DetailForm(
                     bookId = orig.bookId,
@@ -1516,6 +1682,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     bigTypeId = orig.bigTypeId,
                     smallTypeId = orig.smallTypeId,
                     smallTypeDetailType = small?.detailType,
+                    smallTypeName = small?.name,
                     accountId = orig.accountId,
                     account2Id = orig.account2Id,
                     isPre = orig.isPre != 0,
@@ -1523,6 +1690,10 @@ class DetailRepository(private val database: StarroadDatabase) {
                     isReimbursement = orig.isReimbursement != 0,
                     isNotInclude = orig.isNotInclude != 0,
                     activeAccountIds = activeAccountIds,
+                    accountBooks = activeAccounts.associate { it.id to it.books },
+                    accountTypes = activeAccounts.associate { it.id to it.type },
+                    currencyRates = validationCurrencyRates,
+                    shopBookId = shopBookId,
                 )
                 val error = DetailValidator.validate(form)
                 if (error != null) {
@@ -1580,15 +1751,15 @@ class DetailRepository(private val database: StarroadDatabase) {
                     memberEntries.isEmpty() -> null
                     memberEntries.size == 1 -> {
                         val newMemberId = memberEntries.first().memberId
-                        MemberSplitCodec.encodeSingle(newMemberId, bookAmt)
+                        MemberSplitCodec.encodeSingle(newMemberId, partAmt)
                     }
                     else -> {
-                        val denom = orig.amountCents.takeIf { it > 0L } ?: 1L
-                        val ratio = bookAmt.toDouble() / denom.toDouble()
+                        val denom = inputTotal.takeIf { it > 0L } ?: 1L
+                        val ratio = BigDecimal.valueOf(partAmt.toDouble() / denom.toDouble())
                         MemberSplitCodec.encodeEntries(
                             memberEntries.map { entry ->
                                 entry.copy(
-                                    amountYuan = entry.amountYuan.multiply(java.math.BigDecimal.valueOf(ratio)),
+                                    amountYuan = entry.amountYuan.multiply(ratio),
                                 )
                             },
                         )

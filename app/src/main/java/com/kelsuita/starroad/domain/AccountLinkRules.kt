@@ -119,9 +119,12 @@ object AccountLinkRules {
      * Returns whether [account] is applicable to [bookId].
      * Unrestricted accounts (`books == null` / empty) apply to all books.
      */
-    fun isApplicableToBook(account: AccountEntity, bookId: Long?): Boolean {
+    fun isApplicableToBook(account: AccountEntity, bookId: Long?): Boolean =
+        isApplicableToBook(account.books, bookId)
+
+    fun isApplicableToBook(booksRaw: String?, bookId: Long?): Boolean {
         if (bookId == null || bookId <= 0L) return true
-        val allowed = parseApplicableBookIds(account.books)
+        val allowed = parseApplicableBookIds(booksRaw)
         return allowed.isEmpty() || bookId in allowed
     }
 

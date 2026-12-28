@@ -55,6 +55,11 @@ data class DetailForm(
     val refunds: List<RefundDraft> = emptyList(),
     val activeAccountIds: Set<Long> = emptySet(),
     val memberSplitSumCents: Long? = null,
+    val smallTypeName: String? = null,
+    val accountBooks: Map<Long, String?> = emptyMap(),
+    val accountTypes: Map<Long, Int> = emptyMap(),
+    val currencyRates: Map<Int, Double> = emptyMap(),
+    val shopBookId: Long? = null,
 )
 
 enum class DetailValidationError(val messageKey: String) {
@@ -68,6 +73,9 @@ enum class DetailValidationError(val messageKey: String) {
     MULTI_ACCOUNT_INVALID("detail.error.multi_invalid"),
     MISSING_ACCOUNT("detail.error.missing_account"),
     ACCOUNT_INACTIVE("detail.error.account_inactive"),
+    ACCOUNT_BOOK_MISMATCH("detail.error.account_book_mismatch"),
+    SHOP_BOOK_MISMATCH("detail.error.shop_book_mismatch"),
+    BORROW_ACCOUNT_TYPE_MISMATCH("detail.error.borrow_account_type"),
     PRE_WITH_REFUND("detail.error.pre_with_refund"),
     PRE_WITH_REIMBURSE("detail.error.pre_with_reimburse"),
     REIMBURSE_EXPENSE_ONLY("detail.error.reimburse_expense_only"),
@@ -81,6 +89,9 @@ enum class DetailValidationError(val messageKey: String) {
 object DetailValidator {
     /** Max allowed single amount: 10^10 yuan = 10_000_000_000_00 cents. */
     const val MAX_AMOUNT_CENTS = 10_000_000_000_00L
+
+    private fun rate(rates: Map<Int, Double>, currencyId: Int): Double =
+        rates[currencyId]?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
 
     fun validate(form: DetailForm): DetailValidationError? {
         // Rule 1: Positive amount required for non-system entries
@@ -98,16 +109,31 @@ object DetailValidator {
             if (form.smallTypeDetailType != null && form.smallTypeDetailType != form.detailType) {
                 return DetailValidationError.CATEGORY_TYPE_MISMATCH
             }
+            if (form.shopId > 0L && form.shopBookId != null && form.shopBookId > 0L && form.shopBookId != form.bookId) {
+                return DetailValidationError.SHOP_BOOK_MISMATCH
+            }
+        }
+
+        fun accountApplicable(accountId: Long): Boolean {
+            val books = form.accountBooks[accountId] ?: return true
+            return AccountLinkRules.isApplicableToBook(books, form.bookId)
         }
 
         // Rule 4: Multi-account split validation (when active)
         if (form.multiAccounts.isNotEmpty()) {
             if (form.multiAccounts.size < 2) return DetailValidationError.MULTI_ACCOUNT_TOO_FEW
-            if (form.multiAccounts.any { it.accountId <= 0L || it.amountCents <= 0L || (form.activeAccountIds.isNotEmpty() && it.accountId !in form.activeAccountIds) }) {
+            if (form.multiAccounts.any {
+                    it.accountId <= 0L || it.amountCents <= 0L ||
+                        (form.activeAccountIds.isNotEmpty() && it.accountId !in form.activeAccountIds)
+                }
+            ) {
                 return DetailValidationError.MULTI_ACCOUNT_INVALID
             }
             if (form.multiAccounts.map { it.accountId }.distinct().size != form.multiAccounts.size) {
                 return DetailValidationError.MULTI_ACCOUNT_INVALID
+            }
+            if (form.multiAccounts.any { !accountApplicable(it.accountId) }) {
+                return DetailValidationError.ACCOUNT_BOOK_MISMATCH
             }
             if (form.multiAccounts.sumOf { it.amountCents } != form.amountCents) {
                 return DetailValidationError.MULTI_ACCOUNT_SUM_MISMATCH
@@ -117,6 +143,9 @@ object DetailValidator {
             if (form.accountId <= 0L) return DetailValidationError.MISSING_ACCOUNT
             if (form.activeAccountIds.isNotEmpty() && form.accountId !in form.activeAccountIds) {
                 return DetailValidationError.ACCOUNT_INACTIVE
+            }
+            if (!accountApplicable(form.accountId)) {
+                return DetailValidationError.ACCOUNT_BOOK_MISMATCH
             }
         }
 
@@ -131,21 +160,60 @@ object DetailValidator {
             return DetailValidationError.PRE_WITH_REFUND
         }
 
-        // Rule 7: Member split sum check (when provided)
-        val refundTotal = form.refunds.sumOf { it.amountCents }
-        if (form.memberSplitSumCents != null) {
-            if (form.memberSplitSumCents != form.amountCents - refundTotal) {
+        // Rule 7: Member split sum check (net of refunds in detail input currency)
+        val inputRate = rate(form.currencyRates, form.currencyId)
+        val refundTotal = form.refunds.sumOf { r ->
+            val rRate = rate(form.currencyRates, r.currencyId)
+            if (form.currencyRates.isEmpty() || r.currencyId == form.currencyId) {
+                r.amountCents
+            } else {
+                Money.convert(r.amountCents, rRate, inputRate)
+            }
+        }
+        val memberSplitSum = when {
+            form.memberSplits.size >= 2 -> {
+                if (form.memberSplits.any { it.first <= 0L || it.second < 0L } ||
+                    form.memberSplits.map { it.first }.distinct().size != form.memberSplits.size
+                ) {
+                    return DetailValidationError.MEMBER_SPLIT_MISMATCH
+                }
+                form.memberSplits.sumOf { it.second }
+            }
+            else -> form.memberSplitSumCents
+        }
+        if (memberSplitSum != null) {
+            if (memberSplitSum != form.amountCents - refundTotal) {
                 return DetailValidationError.MEMBER_SPLIT_MISMATCH
             }
         }
 
-        // Rule 8: Transfer / Borrow require two distinct active accounts (+ borrow date for type 3)
+        // Rule 8: Transfer / Borrow require two distinct active accounts (+ borrow account types)
         if (form.detailType == 2 || form.detailType == 3) {
             if (form.account2Id <= 0L) return DetailValidationError.MISSING_ACCOUNT
             if (form.activeAccountIds.isNotEmpty() && form.account2Id !in form.activeAccountIds) {
                 return DetailValidationError.ACCOUNT_INACTIVE
             }
+            if (!accountApplicable(form.account2Id)) {
+                return DetailValidationError.ACCOUNT_BOOK_MISMATCH
+            }
             if (form.accountId == form.account2Id) return DetailValidationError.SAME_TRANSFER_ACCOUNT
+            if (form.detailType == 3) {
+                val smallName = form.smallTypeName.orEmpty()
+                val borrowIn = smallName == "借入" || smallName == "收款"
+                val borrowOut = smallName == "借出" || smallName == "还款"
+                if (borrowIn) {
+                    val accType = form.accountTypes[form.accountId]
+                    if (accType != null && accType != 7) {
+                        return DetailValidationError.BORROW_ACCOUNT_TYPE_MISMATCH
+                    }
+                }
+                if (borrowOut) {
+                    val accType2 = form.accountTypes[form.account2Id]
+                    if (accType2 != null && accType2 != 7) {
+                        return DetailValidationError.BORROW_ACCOUNT_TYPE_MISMATCH
+                    }
+                }
+            }
         }
 
         // Rule 9: Refunds (only 0/1; reject over-refund explicitly instead of truncating silently)

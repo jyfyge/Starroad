@@ -126,4 +126,65 @@ class DetailValidatorTest {
             ),
         )
     }
+
+    @Test
+    fun validatesAccountBookShopRetrieverAndMemberSplits() {
+        assertEquals(
+            DetailValidationError.ACCOUNT_BOOK_MISMATCH,
+            DetailValidator.validate(validExpense().copy(accountBooks = mapOf(1L to "[2]#[3]"))),
+        )
+        assertEquals(
+            DetailValidationError.SHOP_BOOK_MISMATCH,
+            DetailValidator.validate(validExpense().copy(shopId = 5L, shopBookId = 2L)),
+        )
+        assertEquals(
+            DetailValidationError.MEMBER_SPLIT_MISMATCH,
+            DetailValidator.validate(
+                validExpense().copy(memberSplits = listOf(1L to 1000L, 2L to 200L)),
+            ),
+        )
+        assertNull(
+            DetailValidator.validate(
+                validExpense().copy(
+                    refunds = listOf(RefundDraft(234L, 1L, 1_700_000_000_000L)),
+                    memberSplits = listOf(1L to 800L, 2L to 200L),
+                ),
+            ),
+        )
+        val borrowBase = validExpense().copy(
+            detailType = 3,
+            bigTypeId = 0L,
+            smallTypeId = 0L,
+            smallTypeDetailType = null,
+            accountId = 1L,
+            account2Id = 2L,
+            activeAccountIds = setOf(1L, 2L),
+        )
+        assertEquals(
+            DetailValidationError.BORROW_ACCOUNT_TYPE_MISMATCH,
+            DetailValidator.validate(
+                borrowBase.copy(
+                    smallTypeName = "借入",
+                    accountTypes = mapOf(1L to 0, 2L to 7),
+                ),
+            ),
+        )
+        assertNull(
+            DetailValidator.validate(
+                borrowBase.copy(
+                    smallTypeName = "借入",
+                    accountTypes = mapOf(1L to 7, 2L to 0),
+                ),
+            ),
+        )
+        assertEquals(
+            DetailValidationError.BORROW_ACCOUNT_TYPE_MISMATCH,
+            DetailValidator.validate(
+                borrowBase.copy(
+                    smallTypeName = "还款",
+                    accountTypes = mapOf(1L to 7, 2L to 0),
+                ),
+            ),
+        )
+    }
 }
