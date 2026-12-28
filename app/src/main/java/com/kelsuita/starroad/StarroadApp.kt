@@ -568,12 +568,22 @@ internal fun StarroadApp(
         BalanceCalculator.computeBalances(accounts, allDetails, cyclePlans, currencies)
     }
     val pendingReimburseItems = remember(allDetails) { ReimbursementEngine.pendingItems(allDetails) }
-    val pendingReimburseTotal = remember(pendingReimburseItems) {
-        pendingReimburseItems.sumOf { ReimbursementEngine.remainingCents(it) }
+    val currentBaseCurrencyId = currentBook?.currencyId ?: 0
+    val pendingReimburseTotal = remember(pendingReimburseItems, currencies, currentBaseCurrencyId) {
+        ReimbursementEngine.pendingTotalCents(
+            details = pendingReimburseItems,
+            currencies = currencies,
+            baseCurrencyId = currentBaseCurrencyId,
+        )
     }
-    val pendingReimburseAssets = remember(allDetails, accounts, accountingSettings.reimburseIncludeInNetAssets) {
+    val pendingReimburseAssets = remember(allDetails, accounts, accountingSettings.reimburseIncludeInNetAssets, currencies, currentBaseCurrencyId) {
         if (accountingSettings.reimburseIncludeInNetAssets) {
-            ReimbursementEngine.pendingNetAssetsBonusCents(allDetails, accounts)
+            ReimbursementEngine.pendingNetAssetsBonusCents(
+                details = allDetails,
+                accounts = accounts,
+                currencies = currencies,
+                baseCurrencyId = currentBaseCurrencyId,
+            )
         } else {
             0L
         }

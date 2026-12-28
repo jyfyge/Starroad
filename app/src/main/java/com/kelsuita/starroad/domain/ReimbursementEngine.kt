@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.domain
 
 import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,13 +82,35 @@ object ReimbursementEngine {
     fun pendingNetAssetsBonusCents(
         details: List<DetailEntity>,
         accounts: List<AccountEntity>,
+        currencies: Map<Int, CurrencyEntity> = emptyMap(),
+        baseCurrencyId: Int = 0,
     ): Long {
         val netAccountIds = accounts
             .filter { it.isDeleted == 0 && it.isRecordNetAssets != 0 }
             .mapTo(HashSet()) { it.id }
         return pendingItems(details)
             .filter { it.accountId in netAccountIds }
-            .sumOf { remainingCents(it) }
+            .sumOf { convertBookBaseCents(it.baseCurrencyId, remainingCents(it), currencies, baseCurrencyId) }
+    }
+
+    fun pendingTotalCents(
+        details: List<DetailEntity>,
+        currencies: Map<Int, CurrencyEntity> = emptyMap(),
+        baseCurrencyId: Int = 0,
+        bookId: Long? = null,
+    ): Long = pendingItems(details, bookId)
+        .sumOf { convertBookBaseCents(it.baseCurrencyId, remainingCents(it), currencies, baseCurrencyId) }
+
+    private fun convertBookBaseCents(
+        sourceBaseCurrencyId: Int,
+        cents: Long,
+        currencies: Map<Int, CurrencyEntity>,
+        targetBaseCurrencyId: Int,
+    ): Long {
+        if (cents == 0L || currencies.isEmpty() || sourceBaseCurrencyId == targetBaseCurrencyId) return cents
+        val fromRate = currencies[sourceBaseCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val toRate = currencies[targetBaseCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        return Money.convert(cents, fromRate, toRate)
     }
 
     fun planSettlement(

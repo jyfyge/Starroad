@@ -104,7 +104,7 @@ object AutoKeepAliveHelper {
         val prefs = PreferencesStore(context)
         val accounting = prefs.accountingSettings()
         val pendingBx = if (accounting.reimburseIncludeInNetAssets) {
-            ReimbursementEngine.pendingNetAssetsBonusCents(allDetails, accounts)
+            ReimbursementEngine.pendingNetAssetsBonusCents(allDetails, accounts, currencies, baseCurrencyId)
         } else {
             0L
         }
