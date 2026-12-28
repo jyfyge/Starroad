@@ -310,6 +310,7 @@ internal fun StarroadApp(
     onLockNow: () -> Unit,
     onSetDeveloperMode: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
+    onBookThemeChange: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -520,6 +521,9 @@ internal fun StarroadApp(
         books.firstOrNull { it.id == currentBookId } ?: books.firstOrNull()
     }
     val effectiveBookId = currentBook?.id ?: 1L
+    LaunchedEffect(currentBook?.id, currentBook?.theme) {
+        onBookThemeChange(currentBook?.theme ?: 0)
+    }
     val monthStart = (configMap[DatabaseSeeder.KEY_MONTH_START]?.toIntOrNull() ?: 1).coerceIn(1, 28)
     val weekStart = (configMap[DatabaseSeeder.KEY_WEEK_START]?.toIntOrNull() ?: 1).coerceIn(1, 7)
     val defaultAccountId = configMap[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID]?.toLongOrNull() ?: 0L

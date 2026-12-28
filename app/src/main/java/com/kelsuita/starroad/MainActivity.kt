@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
             var reminderSettings by remember { mutableStateOf(prefs.reminderSettings()) }
             var extensionSettings by remember { mutableStateOf(prefs.extensionSettings()) }
             var developerMode by remember { mutableStateOf(prefs.developerMode()) }
+            var bookThemeIndex by remember { mutableIntStateOf(0) }
 
             val blockCapture = appLocked || !lockSettings.allowScreenshots
             LaunchedEffect(blockCapture) {
@@ -139,6 +140,7 @@ class MainActivity : ComponentActivity() {
                 appearance = appearance,
                 forceBlurOff = false,
                 monetSeedTick = resumeTick,
+                bookThemeIndex = bookThemeIndex,
             ) { dark, monetAvailable ->
                 LaunchedEffect(dark) {
                     WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -249,6 +251,7 @@ class MainActivity : ComponentActivity() {
                                 onLanguageChange = { lang ->
                                     prefs.setLanguage(lang)
                                 },
+                                onBookThemeChange = { bookThemeIndex = it },
                             )
                     }
 
