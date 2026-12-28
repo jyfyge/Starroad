@@ -12,8 +12,10 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.sync.lch.LchImportRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 class StarroadApplication : Application() {
@@ -34,6 +36,8 @@ class StarroadApplication : Application() {
         private set
     lateinit var masterDataRepository: MasterDataRepository
         private set
+    lateinit var seedDeferred: Deferred<Unit>
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -48,7 +52,7 @@ class StarroadApplication : Application() {
         budgetRepository = BudgetRepository(database)
         templateRepository = TemplateRepository(database)
         masterDataRepository = MasterDataRepository(database)
-        appScope.launch {
+        seedDeferred = appScope.async {
             DatabaseSeeder.seedIfNeeded(database)
         }
     }

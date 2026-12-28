@@ -110,6 +110,11 @@ class MainActivity : ComponentActivity() {
         refreshAppLock(initial = savedInstanceState == null)
 
         setContent {
+            var seeded by remember { mutableStateOf(app.seedDeferred.isCompleted) }
+            LaunchedEffect(Unit) {
+                app.seedDeferred.await()
+                seeded = true
+            }
             var appearance by remember { mutableStateOf(prefs.appearance()) }
             var accountingSettings by remember { mutableStateOf(prefs.accountingSettings()) }
             var displaySettings by remember { mutableStateOf(prefs.displaySettings()) }
@@ -142,6 +147,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Box(Modifier.fillMaxSize()) {
+                    if (seeded) {
                             StarroadApp(
                                 activity = this@MainActivity,
                                 database = app.database,
@@ -244,6 +250,7 @@ class MainActivity : ComponentActivity() {
                                     prefs.setLanguage(lang)
                                 },
                             )
+                    }
 
                             AnimatedVisibility(
                                 visible = appLocked,
@@ -393,6 +400,7 @@ class MainActivity : ComponentActivity() {
     private fun triggerForegroundSync(app: StarroadApplication) {
         val prefs = app.preferences
         app.appScope.launch {
+            runCatching { app.seedDeferred.await() }
             if (orphanCleanupDone.compareAndSet(false, true)) {
                 try {
                     ImageStorageCleaner.cleanupOrphans(this@MainActivity, app.database)

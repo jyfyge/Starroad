@@ -22,6 +22,7 @@ object DatabaseSeeder {
     const val KEY_BUDGET_USE_FILTER = "budget_use_filter"
     const val KEY_SEARCH_HISTORY = "search_history_json"
     const val KEY_CATEGORY_DEFAULTS = "category_defaults_json"
+    const val KEY_DEFAULT_BOOK_SEEDED = "default_book_seeded"
 
     fun defaultConfigEntries(): List<AppConfigEntity> = listOf(
         AppConfigEntity(KEY_SCHEMA_VERSION, "1"),
@@ -57,7 +58,8 @@ object DatabaseSeeder {
             db.currencyDao().insertIgnoreAllPreservingIds(builtInCurrencies())
 
             val existingBook = db.bookDao().getById(1L)
-            if (existingBook == null) {
+            val defaultBookSeeded = db.appConfigDao().get(KEY_DEFAULT_BOOK_SEEDED) == "1"
+            if (existingBook == null && !defaultBookSeeded) {
                 db.bookDao().insertIgnore(
                     BookEntity(
                         id = 1L,
@@ -68,8 +70,12 @@ object DatabaseSeeder {
                     ),
                 )
             }
+            if (!defaultBookSeeded) {
+                db.appConfigDao().put(AppConfigEntity(KEY_DEFAULT_BOOK_SEEDED, "1"))
+            }
 
-            if (db.memberDao().countForBook(1L) == 0) {
+            val bookOneExists = existingBook != null || !defaultBookSeeded
+            if (bookOneExists && db.memberDao().countForBook(1L) == 0) {
                 db.memberDao().insertIgnore(
                     MemberEntity(
                         id = 1L,
@@ -81,16 +87,18 @@ object DatabaseSeeder {
                 )
             }
 
-            val bigCount = db.categoryDao().countBigForBook(1L)
-            val shouldUpgradeLegacySeed = bigCount in 1..7 && db.detailDao().countAll() == 0
-            if (bigCount == 0 || shouldUpgradeLegacySeed) {
-                if (shouldUpgradeLegacySeed) {
-                    db.categoryDao().deleteSmallByBook(1L)
-                    db.categoryDao().deleteBigByBook(1L)
+            if (bookOneExists) {
+                val bigCount = db.categoryDao().countBigForBook(1L)
+                val shouldUpgradeLegacySeed = bigCount in 1..7 && db.detailDao().countAll() == 0
+                if (bigCount == 0 || shouldUpgradeLegacySeed) {
+                    if (shouldUpgradeLegacySeed) {
+                        db.categoryDao().deleteSmallByBook(1L)
+                        db.categoryDao().deleteBigByBook(1L)
+                    }
+                    val (bigList, smallList) = defaultCategoriesForBook(bookId = 1L)
+                    db.categoryDao().insertBigAll(bigList)
+                    db.categoryDao().insertSmallAll(smallList)
                 }
-                val (bigList, smallList) = defaultCategoriesForBook(bookId = 1L)
-                db.categoryDao().insertBigAll(bigList)
-                db.categoryDao().insertSmallAll(smallList)
             }
         }
     }
