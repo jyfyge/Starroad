@@ -205,7 +205,7 @@ internal fun AccountEditPage(
     var saving by remember { mutableStateOf(false) }
 
     val activeBooks = remember(books) { books.filter { it.isDeleted == 0 } }
-    val booksDisplayLabel = remember(selectedBookIds, activeBooks) {
+    val booksDisplayLabel = remember(selectedBookIds, activeBooks, Languages.current) {
         val matched = activeBooks.filter { it.id in selectedBookIds }
         when {
             matched.isEmpty() -> tr("account.edit.books_all")
@@ -221,7 +221,7 @@ internal fun AccountEditPage(
     val shareCandidates = remember(existing?.id, accounts) {
         AccountLinkRules.creditShareCandidates(existing?.id, accounts)
     }
-    val shareDisplayLabel = remember(shareId, isSharedByOthers, accounts) {
+    val shareDisplayLabel = remember(shareId, isSharedByOthers, accounts, Languages.current) {
         when {
             shareId > 0L -> accounts.firstOrNull { it.id == shareId && it.isDeleted == 0 }?.name
                 ?: tr("account.edit.credit_share_none")

@@ -46,7 +46,7 @@
 
         <meta-data
             android:name="android.vivo_nightmode_support"
-            android:value="true" />
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"

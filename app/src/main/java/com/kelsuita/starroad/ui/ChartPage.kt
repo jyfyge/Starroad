@@ -276,7 +276,7 @@ internal fun ChartPage(
     }
     val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
-    val defaultMemberName = remember(members) {
+    val defaultMemberName = remember(members, com.kelsuita.starroad.data.Languages.current) {
         members.firstOrNull { it.isDefault != 0 }?.name ?: tr("common.default_member")
     }
     val activeRange = remember(periodMode, anchorDate, monthStart, weekStart, customRange) {

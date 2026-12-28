@@ -185,11 +185,6 @@ internal fun DetailListPage(
         selectionMode = false
         selectedIds = emptySet()
     }
-    InterceptBack(enabled = selectionMode) {
-        selectionMode = false
-        selectedIds = emptySet()
-    }
-
     LaunchedEffect(viewMode, anchorDate, customRange) {
         if (selectionMode) {
             selectionMode = false
@@ -1045,9 +1040,9 @@ private fun BatchEditSheet(
         if (show) remarkState.setTextAndPlaceCursorAtEnd("")
     }
 
-    val accountItems = remember(accounts) { listOf(tr("detail.batch.no_change")) + accounts.map { it.name } }
-    val tagItems = remember(tags) { listOf(tr("detail.batch.no_change"), tr("detail.batch.clear")) + tags.map { it.name } }
-    val shopItems = remember(shops) { listOf(tr("detail.batch.no_change"), tr("detail.batch.clear")) + shops.map { it.name } }
+    val accountItems = remember(accounts, com.kelsuita.starroad.data.Languages.current) { listOf(tr("detail.batch.no_change")) + accounts.map { it.name } }
+    val tagItems = remember(tags, com.kelsuita.starroad.data.Languages.current) { listOf(tr("detail.batch.no_change"), tr("detail.batch.clear")) + tags.map { it.name } }
+    val shopItems = remember(shops, com.kelsuita.starroad.data.Languages.current) { listOf(tr("detail.batch.no_change"), tr("detail.batch.clear")) + shops.map { it.name } }
     val includeItems = listOf(
         tr("detail.batch.not_include_keep"),
         tr("detail.batch.not_include_yes"),

@@ -126,7 +126,6 @@ internal fun RecycleBinPage(
     }
 
     AppBackHandler(enabled = selectionMode && !actionBusy) { exitSelection() }
-    InterceptBack(enabled = selectionMode && !actionBusy) { exitSelection() }
 
     fun executeRestore(ids: List<Long>) {
         if (ids.isEmpty() || actionBusy) return

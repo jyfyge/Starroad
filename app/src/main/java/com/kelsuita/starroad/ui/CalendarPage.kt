@@ -134,7 +134,7 @@ internal fun CalendarPage(
         monthDetailsByDay[selectedDate].orEmpty().sortedByDescending { it.timeMs }
     }
 
-    val weekLabels = remember(weekStart) {
+    val weekLabels = remember(weekStart, com.kelsuita.starroad.data.Languages.current) {
         val base = listOf(
             tr("detail.calendar.week_mon"),
             tr("detail.calendar.week_tue"),
@@ -156,7 +156,7 @@ internal fun CalendarPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
-                    Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(iconBack, tr("detail.calendar.prev_month"), tint = MiuixTheme.colorScheme.onSurface)
                 }
                 Row(
                     modifier = Modifier
@@ -177,7 +177,7 @@ internal fun CalendarPage(
                     )
                 }
                 IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
-                    Icon(iconChevronForward, tr("common.confirm"), tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(iconChevronForward, tr("detail.calendar.next_month"), tint = MiuixTheme.colorScheme.onSurface)
                 }
             }
             SegmentedTypeRow(

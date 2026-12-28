@@ -661,7 +661,7 @@ internal fun AccountPickerSheet(
     val query = searchState.text.toString().trim().lowercase()
     val effectiveStyle = if (query.isNotEmpty()) 0 else layoutStyle
 
-    val grouped = remember(accounts, accountGroups, query) {
+    val grouped = remember(accounts, accountGroups, query, com.kelsuita.starroad.data.Languages.current) {
         val filtered = accounts.filter { acc ->
             acc.isDeleted == 0 && (
                 query.isEmpty() ||

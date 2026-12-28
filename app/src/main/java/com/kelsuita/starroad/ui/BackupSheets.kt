@@ -154,7 +154,7 @@ internal fun BackupPasswordDialog(
         IconButton(onClick = { visible = !visible }, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = if (visible) iconHide else iconShow,
-                contentDescription = tr(if (visible) "common.hide_amount" else "common.show_amount"),
+                contentDescription = tr(if (visible) "common.hide_password" else "common.show_password"),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(18.dp),
             )

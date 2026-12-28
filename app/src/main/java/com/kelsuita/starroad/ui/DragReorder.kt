@@ -32,8 +32,13 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.tr
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -143,6 +148,8 @@ internal fun <T : Any> DragReorderCard(
 
     val latestEffectiveKeys by rememberUpdatedState(effectiveKeys)
     val latestItemMap by rememberUpdatedState(itemMap)
+    val moveUpLabel = tr("common.move_up")
+    val moveDownLabel = tr("common.move_down")
 
     val body: @Composable () -> Unit = {
         val animatedTops = remember { HashMap<Any, Animatable<Float, *>>() }
@@ -334,6 +341,41 @@ internal fun <T : Any> DragReorderCard(
                             label = "dragRowBorder",
                         )
 
+                        val orderNow = effectiveKeys
+                        val indexNow = orderNow.indexOf(k)
+                        val accessibilityActions = buildList {
+                            if (indexNow > 0) {
+                                add(CustomAccessibilityAction(moveUpLabel) {
+                                    val order = latestEffectiveKeys.toMutableList()
+                                    val from = order.indexOf(k)
+                                    if (from > 0) {
+                                        order.removeAt(from)
+                                        order.add(from - 1, k)
+                                        workingKeys = order
+                                        val map = latestItemMap
+                                        val reordered = order.mapNotNull { map[it] }
+                                        if (reordered.size == order.size) latestOnReorder(reordered)
+                                    }
+                                    true
+                                })
+                            }
+                            if (indexNow in 0 until orderNow.lastIndex) {
+                                add(CustomAccessibilityAction(moveDownLabel) {
+                                    val order = latestEffectiveKeys.toMutableList()
+                                    val from = order.indexOf(k)
+                                    if (from in 0 until order.lastIndex) {
+                                        order.removeAt(from)
+                                        order.add(from + 1, k)
+                                        workingKeys = order
+                                        val map = latestItemMap
+                                        val reordered = order.mapNotNull { map[it] }
+                                        if (reordered.size == order.size) latestOnReorder(reordered)
+                                    }
+                                    true
+                                })
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -342,7 +384,13 @@ internal fun <T : Any> DragReorderCard(
                                     scaleY = scale
                                 }
                                 .squircleBackground(liftBg, 14.dp)
-                                .squircleBorder(1.dp, liftBorder, 14.dp),
+                                .squircleBorder(1.dp, liftBorder, 14.dp)
+                                .onSizeChanged { size ->
+                                    if (rowHeights[k] != size.height) rowHeights[k] = size.height
+                                }
+                                .semantics {
+                                    if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+                                },
                         ) {
                             if (item != null) {
                                 rowContent(item, isDragging)
@@ -359,9 +407,6 @@ internal fun <T : Any> DragReorderCard(
             activeKeys.forEachIndexed { idx, k ->
                 val h = placeables[idx].height
                 measuredByKey[k] = h
-                if (rowHeights[k] != h) {
-                    rowHeights[k] = h
-                }
                 totalH += h
             }
 

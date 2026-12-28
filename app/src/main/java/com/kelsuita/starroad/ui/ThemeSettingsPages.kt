@@ -73,6 +73,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -102,7 +103,7 @@ internal fun ThemeSettingsPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     val predictiveBackAvailable = Build.VERSION.SDK_INT >= 33
-    val blurCapable = Build.VERSION.SDK_INT >= 33
+    val blurCapable = Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -82,6 +83,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -420,17 +422,18 @@ private fun <T> RadioSheet(
                 .fillMaxWidth()
                 .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
         ) {
-            items.forEachIndexed { idx, (value, label) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(value) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(label, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
-                    RadioButton(selected = value == selected, onClick = { onSelect(value) })
+            SheetCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                items.forEach { (value, label) ->
+                    RadioButtonPreference(
+                        title = label,
+                        selected = value == selected,
+                        onClick = { onSelect(value) },
+                    )
                 }
             }
         }
@@ -449,7 +452,9 @@ private fun PasswordSetupDialog(
     val currentState = remember { TextFieldState("") }
     val newState = remember { TextFieldState("") }
     val confirmState = remember { TextFieldState("") }
-    var visible by remember { mutableStateOf(false) }
+    var currentVisible by remember { mutableStateOf(false) }
+    var newVisible by remember { mutableStateOf(false) }
+    var confirmVisible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -458,7 +463,9 @@ private fun PasswordSetupDialog(
             currentState.setTextAndPlaceCursorAtEnd("")
             newState.setTextAndPlaceCursorAtEnd("")
             confirmState.setTextAndPlaceCursorAtEnd("")
-            visible = false
+            currentVisible = false
+            newVisible = false
+            confirmVisible = false
             error = ""
             busy = false
         }
@@ -500,10 +507,10 @@ private fun PasswordSetupDialog(
     val body: @Composable (Boolean) -> Unit = { glass ->
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (requireCurrent) {
-                PasswordField(currentState, tr("app_lock.current_password"), visible, glass) { visible = !visible }
+                PasswordField(currentState, tr("app_lock.current_password"), currentVisible, glass) { currentVisible = !currentVisible }
             }
-            PasswordField(newState, tr("app_lock.new_password"), visible, glass) { visible = !visible }
-            PasswordField(confirmState, tr("app_lock.confirm_password"), visible, glass) { visible = !visible }
+            PasswordField(newState, tr("app_lock.new_password"), newVisible, glass) { newVisible = !newVisible }
+            PasswordField(confirmState, tr("app_lock.confirm_password"), confirmVisible, glass) { confirmVisible = !confirmVisible }
             if (error.isNotEmpty()) {
                 Text(error, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
             }
@@ -612,7 +619,7 @@ private fun PasswordField(
         IconButton(onClick = onToggleVisible, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = if (visible) iconHide else iconShow,
-                contentDescription = tr(if (visible) "common.hide_amount" else "common.show_amount"),
+                contentDescription = tr(if (visible) "common.hide_password" else "common.show_password"),
                 modifier = Modifier.size(18.dp),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -841,7 +848,7 @@ internal fun AppLockGate(
                 ) {
                     val gateFieldModifier = Modifier
                         .fillMaxWidth()
-                        .offset(x = shake.value.dp)
+                        .graphicsLayer { translationX = shake.value.dp.toPx() }
                         .focusRequester(focusRequester)
                     val gateTrailingIcon: @Composable () -> Unit = {
                         IconButton(
@@ -851,7 +858,7 @@ internal fun AppLockGate(
                         ) {
                             Icon(
                                 imageVector = if (passwordVisible) iconHide else iconShow,
-                                contentDescription = tr(if (passwordVisible) "common.hide_amount" else "common.show_amount"),
+                                contentDescription = tr(if (passwordVisible) "common.hide_password" else "common.show_password"),
                                 modifier = Modifier.size(18.dp),
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )

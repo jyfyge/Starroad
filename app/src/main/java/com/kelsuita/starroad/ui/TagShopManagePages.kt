@@ -93,7 +93,7 @@ internal fun TagManagePage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
 
-    val effectiveGroups = remember(tagGroups, tags, bookId) {
+    val effectiveGroups = remember(tagGroups, tags, bookId, com.kelsuita.starroad.data.Languages.current) {
         if (tagGroups.isNotEmpty()) tagGroups
         else listOf(TagGroupEntity(id = 0L, bookId = bookId, name = tr("master.group.default_name")))
     }
@@ -942,7 +942,7 @@ internal fun ShopManagePage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
 
-    val effectiveGroups = remember(shopGroups, shops, bookId) {
+    val effectiveGroups = remember(shopGroups, shops, bookId, com.kelsuita.starroad.data.Languages.current) {
         if (shopGroups.isNotEmpty()) shopGroups
         else listOf(ShopGroupEntity(id = 0L, bookId = bookId, name = tr("master.group.default_name")))
     }

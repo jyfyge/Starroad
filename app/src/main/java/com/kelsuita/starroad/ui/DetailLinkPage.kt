@@ -110,10 +110,6 @@ internal fun DetailLinkPage(
         selectionMode = false
         selectedIds = emptySet()
     }
-    InterceptBack(enabled = selectionMode) {
-        selectionMode = false
-        selectedIds = emptySet()
-    }
 
     val linkName = linkEntity?.name?.takeIf { it.isNotBlank() } ?: tr("detail.link.title")
     val isRefundLink = linkName == "退款关联"
@@ -121,7 +117,7 @@ internal fun DetailLinkPage(
 
     val summary = remember(linkedDetails) { DetailFilterEngine.summarize(linkedDetails) }
     // Mirrors Xiaoxing DetailLinkEntity.a(): refund link sums refund amounts, others sum net amount.
-    val linkHeaderSubtitle = remember(linkedDetails, isRefundLink, isReimburseLink, baseCode, amountsHidden) {
+    val linkHeaderSubtitle = remember(linkedDetails, isRefundLink, isReimburseLink, baseCode, amountsHidden, com.kelsuita.starroad.data.Languages.current) {
         if (linkedDetails.size < 2 || isReimburseLink) {
             null
         } else if (isRefundLink) {

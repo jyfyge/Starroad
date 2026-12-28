@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -116,10 +117,10 @@ internal fun AboutPage(
         return ((progress - start) / (end - start)).coerceIn(0f, 1f)
     }
 
-    val titleAlpha = run {
+    fun titleAlphaNow(): Float {
         val startPx = with(density) { 144.dp.toPx() }
         val spanPx = with(density) { 48.dp.toPx() }
-        ((scrollState.value - startPx) / spanPx).coerceIn(0f, 1f)
+        return ((scrollState.value - startPx) / spanPx).coerceIn(0f, 1f)
     }
 
     val isDarkScheme = scheme.surface.luminance() < 0.5f
@@ -139,7 +140,12 @@ internal fun AboutPage(
         }
     }
     val titleColors = BlurDefaults.blurColors(blendColors = titleBlend)
-    val gradientGone = fadeDistance > 0 && scrollState.value >= fadeDistance
+    val gradientGone by remember(fadeDistance) {
+        derivedStateOf { fadeDistance > 0 && scrollState.value >= fadeDistance }
+    }
+    val titleVisible by remember {
+        derivedStateOf { titleAlphaNow() > 0.05f }
+    }
     val topBarBackground = if (gradientGone) pageBackground else Color.Transparent
 
     Scaffold(
@@ -152,8 +158,8 @@ internal fun AboutPage(
                 glass = blurActive,
                 pageBackground = topBarBackground,
                 backdrop = pageBackdrop,
-                isContentScrolled = titleAlpha > 0.05f,
-                titleAlpha = { titleAlpha },
+                isContentScrolled = titleVisible,
+                titleAlpha = { titleAlphaNow() },
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },

@@ -53,7 +53,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.kelsuita.starroad.InterceptBack
 import com.kelsuita.starroad.data.AppLanguage
 import com.kelsuita.starroad.data.Appearance
 import com.kelsuita.starroad.data.CustomFontManager
@@ -381,7 +380,6 @@ private fun FontPreferenceContent(
         if (!mounted.value) expanded = false
     }
     AppBackHandler(enabled = expanded) { expanded = false }
-    InterceptBack(enabled = expanded) { expanded = false }
 
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
     BasicComponent(

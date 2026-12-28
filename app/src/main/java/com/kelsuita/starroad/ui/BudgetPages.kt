@@ -979,7 +979,7 @@ internal fun BudgetEditPage(
         if (sheetKind != null) lastFilterKind = sheetKind
     }
     val activeKind = sheetKind ?: lastFilterKind
-    val activeOptions = remember(activeKind, smallCategories, accounts, tags, shops, detailType) {
+    val activeOptions = remember(activeKind, smallCategories, accounts, tags, shops, detailType, com.kelsuita.starroad.data.Languages.current) {
         when (activeKind) {
             BudgetEngine.KIND_SMALL_CATEGORY -> smallCategories
                 .filter { it.isDeleted == 0 && (detailType == 2 || it.detailType == detailType) }
