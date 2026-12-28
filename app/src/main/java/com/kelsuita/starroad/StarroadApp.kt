@@ -543,10 +543,13 @@ internal fun StarroadApp(
         database.templateDao().observeByBook(effectiveBookId)
     }.collectAsState(emptyList())
 
+    val currencies = remember(currenciesList) { currenciesList.associateBy { it.id.toInt() } }
+    val bookDetails = remember(allDetails, effectiveBookId) { allDetails.filter { it.bookId == effectiveBookId } }
     val budgetNowMs = remember(allDetails.size, allBudgetItems.size, monthStart, weekStart, resumeTick) {
         System.currentTimeMillis()
     }
-    val bookBudgetProgresses = remember(allBudgetItems, allBudgetFilters, allDetails, effectiveBookId, monthStart, weekStart, budgetNowMs) {
+    val budgetMonthStart = currentBook?.monthStart?.takeIf { it in 1..28 } ?: monthStart
+    val bookBudgetProgresses = remember(allBudgetItems, allBudgetFilters, bookDetails, effectiveBookId, budgetMonthStart, weekStart, budgetNowMs) {
         val filterMap = allBudgetFilters.groupBy { it.budgetItemId }
         allBudgetItems
             .filter { it.bookId == effectiveBookId && it.isHide == 0 }
@@ -554,16 +557,13 @@ internal fun StarroadApp(
                 BudgetEngine.evaluate(
                     item = item,
                     filters = BudgetFilterSpec.fromEntities(filterMap[item.id].orEmpty()),
-                    details = allDetails,
+                    details = bookDetails,
                     nowMs = budgetNowMs,
-                    monthStart = monthStart,
+                    monthStart = budgetMonthStart,
                     weekStart = weekStart,
                 )
             }
     }
-
-    val currencies = remember(currenciesList) { currenciesList.associateBy { it.id.toInt() } }
-    val bookDetails = remember(allDetails, effectiveBookId) { allDetails.filter { it.bookId == effectiveBookId } }
     val balances = remember(accounts, allDetails, cyclePlans, currencies) {
         BalanceCalculator.computeBalances(accounts, allDetails, cyclePlans, currencies)
     }
@@ -1229,7 +1229,7 @@ internal fun StarroadApp(
                             budgets = bookBudgetProgresses,
                             budgetGroups = bookBudgetGroups,
                             currencies = currencies,
-                            monthStart = monthStart,
+                            monthStart = budgetMonthStart,
                             weekStart = weekStart,
                             amountsHidden = appearance.amountsHidden,
                             budgetRepository = budgetRepository,
@@ -1247,6 +1247,8 @@ internal fun StarroadApp(
                                         accountIds = bp.filters.accountIds.toList(),
                                         tagIds = bp.filters.tagIds.toList(),
                                         shopIds = bp.filters.shopIds.toList(),
+                                        memberIds = bp.filters.memberIds.toList(),
+                                        bookIds = listOf(bp.item.bookId),
                                         excludeBx = true,
                                         excludeReimbursement = true,
                                     ),
@@ -1270,7 +1272,7 @@ internal fun StarroadApp(
                             accounts = accounts,
                             tags = tags,
                             shops = shops,
-                            monthStart = monthStart,
+                            monthStart = budgetMonthStart,
                             weekStart = weekStart,
                             budgetRepository = budgetRepository,
                             onBack = { backStack.removeLastOrNull() },

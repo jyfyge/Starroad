@@ -25,9 +25,10 @@ class BudgetRepository(private val database: StarroadDatabase) {
             if (item.isDefault != 0) {
                 database.budgetDao().clearDefaultInBook(item.bookId, item.detailType)
             }
+            val bookMonthStart = database.bookDao().getById(item.bookId)?.monthStart?.takeIf { it in 1..28 } ?: monthStart
             val nextCarry = if (item.isRepeat != 0 && item.isCarryOver != 0) {
                 if (item.nextCarryOverTimeMs > nowMs) item.nextCarryOverTimeMs
-                else BudgetEngine.currentRange(item, nowMs, monthStart, weekStart).endMs
+                else BudgetEngine.currentRange(item, nowMs, bookMonthStart, weekStart).endMs
             } else {
                 0L
             }
@@ -104,12 +105,13 @@ class BudgetRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             val from = database.budgetDao().getItemById(fromId) ?: return@withTransaction false
             val to = database.budgetDao().getItemById(toId) ?: return@withTransaction false
+            val bookMonthStart = database.bookDao().getById(from.bookId)?.monthStart?.takeIf { it in 1..28 } ?: monthStart
             val (nextFrom, nextTo) = BudgetEngine.planTransfer(
                 from = from,
                 to = to,
                 amountCents = amountCents,
                 nowMs = nowMs,
-                monthStart = monthStart,
+                monthStart = bookMonthStart,
                 weekStart = weekStart,
             ) ?: return@withTransaction false
             database.budgetDao().updateItem(nextFrom)

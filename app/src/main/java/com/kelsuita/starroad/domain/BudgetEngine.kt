@@ -191,11 +191,7 @@ object BudgetEngine {
             if (!matchNoTag && ids.none { it in filters.tagIds }) return false
         }
         if (filters.memberIds.isNotEmpty()) {
-            val raw = d.memberAmount.orEmpty()
-            val detailMemberIds = Regex("\"memberId\"\\s*:\\s*(\\d+)")
-                .findAll(raw)
-                .mapNotNull { it.groupValues.getOrNull(1)?.toLongOrNull() }
-                .toSet()
+            val detailMemberIds = MemberSplitCodec.memberIds(d.memberAmount)
             val matchNoMember = 0L in filters.memberIds && detailMemberIds.isEmpty()
             if (!matchNoMember && detailMemberIds.none { it in filters.memberIds }) return false
         }
@@ -216,8 +212,9 @@ object BudgetEngine {
         val used = usedCents(item, filters, details, range, zoneId)
         val remaining = available - used
         val today = DatePeriods.localDateOf(nowMs, zoneId)
+        val inRange = nowMs >= range.startMs && nowMs < range.endMs
         val filterDays = item.isRepeat != 0 && dayFilterOf(item.type) != DAY_FILTER_ALL
-        val activeToday = !filterDays || matchesDayFilter(today, item.type)
+        val activeToday = inRange && (!filterDays || matchesDayFilter(today, item.type))
         val todayUsed = if (activeToday) usedCents(item, filters, details, DatePeriods.dayRange(nowMs, zoneId), zoneId) else 0L
         val endDate = Instant.ofEpochMilli(range.endMs).atZone(zoneId).toLocalDate()
         val remainingDays = if (filterDays) {
