@@ -200,6 +200,8 @@ internal sealed interface StarroadRoute : NavKey {
         val accountIds: List<Long> = emptyList(),
         val tagIds: List<Long> = emptyList(),
         val shopIds: List<Long> = emptyList(),
+        val memberIds: List<Long> = emptyList(),
+        val bookIds: List<Long> = emptyList(),
         val allBooks: Boolean = false,
     ) : StarroadRoute
     @Serializable data object ChartSettings : StarroadRoute
@@ -996,26 +998,28 @@ internal fun StarroadApp(
                                             }
                                         },
                                         onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
-                                        onDrillDown = { req ->
-                                            pushRoute(
-                                                StarroadRoute.DetailList(
-                                                    drillTitle = req.title,
-                                                    startMs = req.range?.startMs,
-                                                    endMs = req.range?.endMs,
-                                                    detailType = req.detailType,
-                                                    smallTypeId = req.smallTypeId,
-                                                    bigTypeId = req.bigTypeId,
-                                                    tagId = req.tagId,
-                                                    shopId = req.shopId,
-                                                    accountId = req.accountId,
-                                                    onlyNoTag = req.onlyNoTag,
-                                                    onlyNoShop = req.onlyNoShop,
-                                                    excludeNotInclude = true,
-                                                    excludeBx = true,
-                                                    allBooks = req.allBooks,
-                                                ),
-                                            )
-                                        },
+                            onDrillDown = { req ->
+                                pushRoute(
+                                    StarroadRoute.DetailList(
+                                        drillTitle = req.title,
+                                        startMs = req.range?.startMs,
+                                        endMs = req.range?.endMs,
+                                        detailType = req.detailType,
+                                        smallTypeId = req.smallTypeId,
+                                        bigTypeId = req.bigTypeId,
+                                        tagId = req.tagId,
+                                        shopId = req.shopId,
+                                        accountId = req.accountId,
+                                        memberId = req.memberId,
+                                        onlyNoTag = req.onlyNoTag,
+                                        onlyNoShop = req.onlyNoShop,
+                                        excludeNotInclude = true,
+                                        excludeBx = true,
+                                        allBooks = req.allBooks,
+                                        bookIds = req.bookIds.toList(),
+                                    ),
+                                )
+                            },
                                         onOpenRank = { mode, title, dimId, range, label, allBooks, bookIds ->
                                             pushRoute(
                                                 StarroadRoute.ChartRank(
@@ -1330,7 +1334,11 @@ internal fun StarroadApp(
                     entry<StarroadRoute.DetailList>(
                         swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
                     ) { route ->
-                        val drillDetails = if (route.allBooks) allDetails else bookDetails
+                        val drillDetails = when {
+                            route.bookIds.isNotEmpty() -> allDetails.filter { it.bookId in route.bookIds }
+                            route.allBooks -> allDetails
+                            else -> bookDetails
+                        }
                         val range = if (route.startMs != null && route.endMs != null) {
                             PeriodRange(route.startMs, route.endMs)
                         } else {
@@ -1353,7 +1361,10 @@ internal fun StarroadApp(
                                         if (route.shopId > 0L) add(route.shopId)
                                         addAll(route.shopIds)
                                     },
-                                    memberIds = if (route.memberId > 0L) setOf(route.memberId) else emptySet(),
+                                    memberIds = buildSet {
+                                        if (route.memberId > 0L) add(route.memberId)
+                                        addAll(route.memberIds.filter { it > 0L })
+                                    },
                                     defaultMemberId = members.firstOrNull { it.isDeleted == 0 && it.isDefault != 0 }?.id ?: 0L,
                                     accountIds = buildSet {
                                         if (route.accountId > 0L) add(route.accountId)
@@ -1429,11 +1440,13 @@ internal fun StarroadApp(
                                         tagId = req.tagId,
                                         shopId = req.shopId,
                                         accountId = req.accountId,
+                                        memberId = req.memberId,
                                         onlyNoTag = req.onlyNoTag,
                                         onlyNoShop = req.onlyNoShop,
                                         excludeNotInclude = true,
                                         excludeBx = true,
                                         allBooks = req.allBooks || req.bookIds.isNotEmpty(),
+                                        bookIds = req.bookIds.toList(),
                                     ),
                                 )
                             },
