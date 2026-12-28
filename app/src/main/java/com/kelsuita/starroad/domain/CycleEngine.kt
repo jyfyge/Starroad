@@ -26,8 +26,8 @@ data class PlannedCycleExecution(
 )
 
 data class InstallmentOverride(
-    val principalCents: Long,
-    val feeCents: Long,
+    val principalCents: Long? = null,
+    val feeCents: Long? = null,
 )
 
 /**
@@ -117,9 +117,10 @@ object CycleEngine {
 
     fun isInstallment(cycleType: Int): Boolean = cycleType == CYCLE_CONSUME_INSTALLMENT || cycleType == CYCLE_BILL_INSTALLMENT
 
-    fun isFinished(plan: CyclePlanEntity): Boolean = when (plan.endMode) {
-        END_BY_DATE -> plan.endTimeMs > 0L && plan.nextRunTimeMs > plan.endTimeMs
-        END_BY_COUNT -> plan.totalCount > 0 && plan.executedCount >= plan.totalCount
+    fun isFinished(plan: CyclePlanEntity): Boolean = when {
+        isInstallment(plan.cycleType) && plan.totalCount > 0 && plan.executedCount >= plan.totalCount -> true
+        plan.endMode == END_BY_DATE -> plan.endTimeMs > 0L && plan.nextRunTimeMs > plan.endTimeMs
+        plan.endMode == END_BY_COUNT -> plan.totalCount > 0 && plan.executedCount >= plan.totalCount
         else -> false
     }
 
@@ -198,8 +199,8 @@ object CycleEngine {
             val fee = (obj["feeCents"] as? JsonPrimitive)?.longOrNull
             if (principal == null && fee == null) continue
             out[index] = InstallmentOverride(
-                principalCents = (principal ?: 0L).coerceAtLeast(0L),
-                feeCents = (fee ?: 0L).coerceAtLeast(0L),
+                principalCents = principal?.coerceAtLeast(0L),
+                feeCents = fee?.coerceAtLeast(0L),
             )
         }
         return out
@@ -271,6 +272,9 @@ object CycleEngine {
         var iterations = 0
 
         while (isDue(cursor, nowMs) && iterations < maxCatchUp) {
+            if (isInstallment(cursor.cycleType) && cursor.executedCount >= cursor.totalCount.coerceAtLeast(1)) {
+                break
+            }
             if (cursor.isPaused == 0) {
                 if (isInstallment(cursor.cycleType)) {
                     val idx = cursor.executedCount
@@ -326,7 +330,9 @@ object CycleEngine {
                 feeCents = plan.handlingFeeCents,
             )
         }
-        val nextMs = advanceNextRun(plan, plan.nextRunTimeMs.takeIf { it > 0L } ?: nowMs, zoneId)
+        val nextBaseMs = maxOf(plan.nextRunTimeMs.takeIf { it > 0L } ?: nowMs, nowMs)
+        var nextMs = advanceNextRun(plan, nextBaseMs, zoneId)
+        if (nextMs <= nowMs) nextMs = advanceNextRun(plan, nowMs + 1L, zoneId)
         val updated = plan.copy(
             executedCount = plan.executedCount + 1,
             nextRunTimeMs = nextMs,

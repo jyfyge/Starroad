@@ -533,7 +533,13 @@ internal fun CycleListPage(
                             prefix = "[",
                             postfix = "]",
                         ) { (idx, ov) ->
-                            "{\"index\":$idx,\"principalCents\":${ov.principalCents},\"feeCents\":${ov.feeCents}}"
+                            buildString {
+                                append("{\"index\":")
+                                append(idx)
+                                ov.principalCents?.let { append(",\"principalCents\":").append(it) }
+                                ov.feeCents?.let { append(",\"feeCents\":").append(it) }
+                                append("}")
+                            }
                         }
                         editPeriodPlan = null
                         scope.launch {

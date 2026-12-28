@@ -362,6 +362,11 @@ class CycleRepository(private val database: StarroadDatabase) {
                             accountId = plan.accountId,
                             cycleId = plan.id,
                             installment = plan.totalCount,
+                            isReimbursement = plan.isReimbursement,
+                            bx = plan.bx,
+                            isNotInclude = plan.isNotInclude,
+                            isPre = plan.isPre,
+                            outIncludeHandlingFee = plan.outIncludeHandlingFee,
                             linkId = linkId,
                             remark = if (isBill) "[分期提前结清] 账单分期手续费入账" else "[分期提前结清] 消费分期手续费入账",
                             lastUpdateTimeMs = nowMs,
@@ -373,6 +378,7 @@ class CycleRepository(private val database: StarroadDatabase) {
                 database.cyclePlanDao().update(
                     plan.copy(
                         executedCount = plan.totalCount,
+                        nextRunTimeMs = maxOf(plan.nextRunTimeMs, nowMs),
                         updatedAtMs = nowMs,
                     ),
                 )
