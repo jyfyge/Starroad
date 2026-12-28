@@ -53,7 +53,6 @@ import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 // Cached variable symbols materialized once so recompositions do not rebuild vector paths.
@@ -68,7 +67,7 @@ internal val iconWallet: ImageVector by lazy { MiuixIcons.Symbol.Wallet.toImageV
 internal val iconChart: ImageVector by lazy { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }
 internal val iconMore: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVector() }
 internal val iconMoreSettings: ImageVector by lazy { MiuixIcons.Symbol.MoreSettings.toImageVector() }
-internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Max) }
+internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
 internal val iconAppSettings: ImageVector by lazy { MiuixIcons.Symbol.AppSettings.toImageVector() }
 internal val iconShow: ImageVector by lazy { MiuixIcons.Symbol.Show.toImageVector() }
 internal val iconHide: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
