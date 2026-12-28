@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,9 +24,12 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +48,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -352,10 +357,20 @@ internal fun ColoredSymbolBadge(
     tint: Color = Color.White,
     modifier: Modifier = Modifier,
 ) {
+    val brush = remember(color) {
+        Brush.linearGradient(
+            listOf(
+                lerp(color, Color.White, 0.16f),
+                color,
+                lerp(color, Color.Black, 0.12f),
+            ),
+        )
+    }
     Box(
         modifier = modifier
             .size(sizeDp.dp)
-            .squircleSurface(color = color, cornerRadius = cornerDp.dp),
+            .squircleClip(cornerDp.dp)
+            .background(brush),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

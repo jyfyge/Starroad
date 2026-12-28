@@ -3,6 +3,7 @@ package com.kelsuita.starroad.ui
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -12,9 +13,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -26,7 +30,26 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.symbol.BankCard
+import top.yukonga.miuix.kmp.icon.symbol.BankCards
+import top.yukonga.miuix.kmp.icon.symbol.Battery
+import top.yukonga.miuix.kmp.icon.symbol.Card12
+import top.yukonga.miuix.kmp.icon.symbol.Card22
+import top.yukonga.miuix.kmp.icon.symbol.Car
+import top.yukonga.miuix.kmp.icon.symbol.CreditSelection
+import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.ECard
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.IdCard
+import top.yukonga.miuix.kmp.icon.symbol.InsuranceFinance
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Scan
+import top.yukonga.miuix.kmp.icon.symbol.Wallet
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -470,35 +493,78 @@ internal fun AccountIconSpecBadge(
         AccountIconRegistry.drawableIdOrZero(context, spec.resName)
     }
     if (drawableId != 0) {
+        // Brand logos from iconfont: colored vector logos scaled to fill the icon slot.
         Image(
             painter = painterResource(id = drawableId),
             contentDescription = spec.name,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-                .size(sizeDp.dp)
-                .squircleClip(cornerDp.dp),
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(sizeDp.dp),
         )
     } else {
-        val textSize = when {
-            spec.monogram.length >= 3 -> (sizeDp * 0.28f).sp
-            spec.monogram.length == 2 -> (sizeDp * 0.34f).sp
-            else -> (sizeDp * 0.44f).sp
+        // Refined badge: vertical gradient squircle + Miuix symbol for built-in account types,
+        // or a clean monogram for banks / internet platforms.
+        val brush = remember(spec.color) {
+            Brush.linearGradient(
+                colors = listOf(
+                    lerp(spec.color, Color.White, 0.18f),
+                    spec.color,
+                    lerp(spec.color, Color.Black, 0.14f),
+                ),
+            )
         }
+        val symbol = accountTypeSymbol(spec.resName)
         Box(
             modifier = modifier
                 .size(sizeDp.dp)
-                .squircleSurface(color = spec.color, cornerRadius = cornerDp.dp),
+                .squircleClip(cornerDp.dp)
+                .background(brush),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = spec.monogram,
-                style = MiuixTheme.textStyles.body2.copy(
-                    fontSize = textSize,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = Color.White,
-                maxLines = 1,
-            )
+            if (symbol != null) {
+                Icon(
+                    imageVector = symbol,
+                    contentDescription = spec.name,
+                    modifier = Modifier.size((sizeDp * 0.58f).dp),
+                    tint = Color.White,
+                )
+            } else {
+                val textSize = when {
+                    spec.monogram.length >= 3 -> (sizeDp * 0.28f).sp
+                    spec.monogram.length == 2 -> (sizeDp * 0.34f).sp
+                    else -> (sizeDp * 0.44f).sp
+                }
+                Text(
+                    text = spec.monogram,
+                    style = MiuixTheme.textStyles.body2.copy(
+                        fontSize = textSize,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
+
+/** Miuix symbol mapping for the built-in general account types. */
+private fun accountTypeSymbol(resName: String): ImageVector? = when (resName) {
+    "ic_acc_cash" -> symbolCache.getOrPut("wallet") { MiuixIcons.Symbol.Wallet.toImageVector() }
+    "ic_acc_debit_card" -> symbolCache.getOrPut("bank_card") { MiuixIcons.Symbol.BankCard.toImageVector() }
+    "ic_acc_credit_card" -> symbolCache.getOrPut("credit") { MiuixIcons.Symbol.CreditSelection.toImageVector() }
+    "ic_acc_prepaid_card" -> symbolCache.getOrPut("ecard") { MiuixIcons.Symbol.ECard.toImageVector() }
+    "ic_acc_network" -> symbolCache.getOrPut("card12") { MiuixIcons.Symbol.Card12.toImageVector() }
+    "ic_acc_investment" -> symbolCache.getOrPut("stats") { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }
+    "ic_acc_virtual" -> symbolCache.getOrPut("idcard") { MiuixIcons.Symbol.IdCard.toImageVector() }
+    "ic_acc_borrow" -> symbolCache.getOrPut("notes") { MiuixIcons.Symbol.Notes.toImageVector() }
+    "ic_acc_gjj" -> symbolCache.getOrPut("home") { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+    "ic_acc_medicare" -> symbolCache.getOrPut("insurance") { MiuixIcons.Symbol.InsuranceFinance.toImageVector() }
+    "ic_acc_fuel" -> symbolCache.getOrPut("car") { MiuixIcons.Symbol.Car.toImageVector() }
+    "ic_acc_charge" -> symbolCache.getOrPut("battery") { MiuixIcons.Symbol.Battery.toImageVector() }
+    "ic_acc_nfc" -> symbolCache.getOrPut("scan") { MiuixIcons.Symbol.Scan.toImageVector() }
+    "ic_acc_tunion" -> symbolCache.getOrPut("card22") { MiuixIcons.Symbol.Card22.toImageVector() }
+    "ic_acc_custom" -> symbolCache.getOrPut("edit") { MiuixIcons.Symbol.Edit.toImageVector() }
+    else -> null
+}
+
+private val symbolCache = ConcurrentHashMap<String, ImageVector>()
