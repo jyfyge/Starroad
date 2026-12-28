@@ -118,9 +118,11 @@ import com.kelsuita.starroad.ui.registerSettingsDetailEntries
 import com.kelsuita.starroad.ui.settingsRouteChain
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -1725,6 +1727,7 @@ internal fun StarroadApp(
             )
 
             var lastConflictName by remember { mutableStateOf("") }
+            var quickSyncBusy by remember { mutableStateOf(false) }
             LaunchedEffect(quickSyncConflict) {
                 if (quickSyncConflict != null) {
                     lastConflictName = quickSyncConflict.name
@@ -1734,18 +1737,22 @@ internal fun StarroadApp(
                 show = quickSyncConflict != null,
                 remoteName = quickSyncConflict?.name ?: lastConflictName,
                 onUseCloud = {
+                    if (quickSyncBusy) return@QuickSyncConflictDialog
                     val remote = quickSyncConflict ?: return@QuickSyncConflictDialog
+                    quickSyncBusy = true
                     onClearQuickSyncConflict()
                     scope.launch {
                         runCatching {
-                            WebDavBackupLock.withLock {
-                                val service = WebDavBackupService(context, database, prefs)
-                                val payload = service.restore(remote, null)
-                                try {
-                                    BackupArchive.applyPayload(context, database, prefs, payload)
-                                    prefs.recordSync(remote.name, prefs.lastLocalChangeAt())
-                                } finally {
-                                    payload.close()
+                            withContext(Dispatchers.IO) {
+                                WebDavBackupLock.withLock {
+                                    val service = WebDavBackupService(context, database, prefs)
+                                    val payload = service.restore(remote, null)
+                                    try {
+                                        BackupArchive.applyPayload(context, database, prefs, payload)
+                                        prefs.recordSync(remote.name, prefs.lastLocalChangeAt())
+                                    } finally {
+                                        payload.close()
+                                    }
                                 }
                             }
                         }.onSuccess {
@@ -1755,14 +1762,19 @@ internal fun StarroadApp(
                             pushRoute(StarroadRoute.WebDavBackup)
                             showNotice(tr("backup.restore_failed", it.message ?: ""))
                         }
+                        quickSyncBusy = false
                     }
                 },
                 onOverwriteCloud = {
+                    if (quickSyncBusy) return@QuickSyncConflictDialog
+                    quickSyncBusy = true
                     onClearQuickSyncConflict()
                     scope.launch {
-                        runCatching { QuickSync.overwriteCloud(context, database, prefs) }
-                            .onSuccess { showNotice(tr("backup.export_success", it.name)) }
+                        runCatching {
+                            withContext(Dispatchers.IO) { QuickSync.overwriteCloud(context, database, prefs) }
+                        }.onSuccess { showNotice(tr("backup.export_success", it.name)) }
                             .onFailure { showNotice(tr("backup.export_failed", it.message ?: "")) }
+                        quickSyncBusy = false
                     }
                 },
                 onDefer = {

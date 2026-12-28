@@ -535,24 +535,34 @@ private fun PasswordVerifyDisableDialog(
 ) {
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
+    val scope = rememberCoroutineScope()
     val input = remember { TextFieldState("") }
     var visible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(show) {
         if (show) {
             input.setTextAndPlaceCursorAtEnd("")
             visible = false
             error = ""
+            busy = false
         }
     }
 
     fun submit() {
-        if (onVerify(input.text.toString())) {
-            error = ""
-            onConfirmed()
-        } else {
-            error = tr("app_lock.password_wrong")
+        if (busy) return
+        busy = true
+        val candidate = input.text.toString()
+        scope.launch {
+            val ok = withContext(Dispatchers.Default) { onVerify(candidate) }
+            busy = false
+            if (ok) {
+                error = ""
+                onConfirmed()
+            } else {
+                error = tr("app_lock.password_wrong")
+            }
         }
     }
 
@@ -564,11 +574,18 @@ private fun PasswordVerifyDisableDialog(
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (glass) 12.dp else 20.dp)) {
-                DialogTextButton(text = tr("common.cancel"), onClick = onDismiss, glass = glass, modifier = Modifier.weight(1f))
+                DialogTextButton(
+                    text = tr("common.cancel"),
+                    onClick = onDismiss,
+                    glass = glass,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                )
                 DialogTextButton(
                     text = tr("app_lock.disable_confirm"),
                     onClick = ::submit,
                     glass = glass,
+                    enabled = !busy,
                     modifier = Modifier.weight(1f),
                     destructive = true,
                 )
