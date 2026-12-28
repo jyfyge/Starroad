@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -105,6 +106,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -1492,7 +1494,14 @@ internal fun DetailCreatePage(
             }
         }
 
-        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        var imeVisible by remember { mutableStateOf(false) }
+        val imeInsets = WindowInsets.ime
+        val imeDensity = LocalDensity.current
+        LaunchedEffect(imeInsets, imeDensity) {
+            snapshotFlow { imeInsets.getBottom(imeDensity) > 0 }
+                .distinctUntilChanged()
+                .collect { imeVisible = it }
+        }
         val rootContentModifier = Modifier
             .fillMaxSize()
             .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)

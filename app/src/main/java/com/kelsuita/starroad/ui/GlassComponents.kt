@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -82,55 +84,27 @@ internal fun SegmentedTypeRow(
     insideCard: Boolean = false,
     primaryFallback: Boolean = false,
 ) {
-    val blurActive = LocalBlurActive.current
-    if (blurActive) {
-        val inContainer = insideCard || LocalSheetGlass.current
-        val backdropColor = if (inContainer) {
-            MiuixTheme.colorScheme.surfaceContainer
-        } else {
-            pageSurfaceColor()
-        }
-        Box(modifier.fillMaxWidth()) {
-            val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(CircleShape)
-                    .layerBackdrop(rowBackdrop)
-                    .background(backdropColor),
-            )
-            GlassSegmentedTabRow(
-                tabs = tabs,
-                selectedIndex = selectedIndex,
-                onSelect = onSelect,
-                backdrop = rowBackdrop,
-                shadow = if (inContainer) null else GlassShadows.Float,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    } else if (primaryFallback) {
-        GlassTabRow(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onSelect = onSelect,
-            backdrop = null,
-            colors = GlassTabRowDefaults.primaryColors(),
-            modifier = modifier.fillMaxWidth(),
+    val colors = if (primaryFallback) {
+        TabRowDefaults.tabRowColors(
+            backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+            selectedBackgroundColor = MiuixTheme.colorScheme.primary,
+            selectedContentColor = MiuixTheme.colorScheme.onPrimary,
         )
     } else {
-        TabRowWithContour(
-            tabs = tabs,
-            selectedTabIndex = selectedIndex,
-            onTabSelected = onSelect,
-            modifier = modifier.fillMaxWidth(),
-            colors = TabRowDefaults.tabRowColors(
-                backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
-                selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                selectedContentColor = MiuixTheme.colorScheme.onBackground,
-            ),
-            maxWidth = Dp.Infinity,
+        TabRowDefaults.tabRowColors(
+            backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+            selectedContentColor = MiuixTheme.colorScheme.onBackground,
         )
     }
+    TabRowWithContour(
+        tabs = tabs,
+        selectedTabIndex = selectedIndex,
+        onTabSelected = onSelect,
+        modifier = modifier.fillMaxWidth(),
+        colors = colors,
+        maxWidth = Dp.Infinity,
+    )
 }
 
 /**
@@ -199,13 +173,40 @@ internal fun Modifier.sheetMaxHeight(
     minHeight: Dp = 180.dp,
 ): Modifier {
     val density = LocalDensity.current
-    val containerHeightDp = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val statusTopDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-    val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp() }
-    val navBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-    val available = (containerHeightDp - statusTopDp - maxOf(imeBottomDp, navBottomDp)).coerceAtLeast(minHeight)
-    val maxCap = (available * fraction).coerceAtLeast(minHeight)
-    return this.heightIn(max = maxCap)
+    val containerHeightPx = LocalWindowInfo.current.containerSize.height
+    val statusBarsInsets = WindowInsets.statusBars
+    val imeInsets = WindowInsets.ime
+    val navigationBarsInsets = WindowInsets.navigationBars
+    val minHeightPx = with(density) { minHeight.roundToPx() }
+    return this.then(
+        Modifier.layout { measurable, constraints ->
+            val statusTopPx = statusBarsInsets.getTop(this)
+            val imeBottomPx = imeInsets.getBottom(this)
+            val navBottomPx = navigationBarsInsets.getBottom(this)
+            val availablePx = (containerHeightPx - statusTopPx - maxOf(imeBottomPx, navBottomPx))
+                .coerceAtLeast(minHeightPx)
+            val maxCapPx = (availablePx * fraction).toInt().coerceAtLeast(minHeightPx)
+            val placeable = measurable.measure(
+                constraints.copy(maxHeight = minOf(constraints.maxHeight, maxCapPx)),
+            )
+            layout(placeable.width, placeable.height) {
+                placeable.place(0, 0)
+            }
+        },
+    )
+}
+
+/**
+ * Captures the glass/plain branch once when an overlay opens without writing state during composition.
+ */
+@Composable
+internal fun rememberOverlayGlassSession(show: Boolean, desiredGlass: Boolean): Boolean {
+    var lastGlass by remember { mutableStateOf(desiredGlass) }
+    val activeGlass = if (show) desiredGlass else lastGlass
+    SideEffect {
+        if (show && lastGlass != desiredGlass) lastGlass = desiredGlass
+    }
+    return activeGlass
 }
 
 /**
@@ -235,30 +236,11 @@ internal fun AppBottomSheet(
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val desiredGlass = blurActive && modalBackdrop != null
-    var sessionGlass by remember { mutableStateOf(desiredGlass) }
-    var sessionActive by remember { mutableStateOf(false) }
-    if (!sessionActive) {
-        if (show) {
-            sessionActive = true
-            sessionGlass = desiredGlass
-        } else if (sessionGlass != desiredGlass) {
-            sessionGlass = desiredGlass
-        }
-    }
-    val useGlass = sessionGlass && modalBackdrop != null
+    val useGlass = rememberOverlayGlassSession(show, desiredGlass) && modalBackdrop != null
     val handleDismissFinished = {
-        sessionActive = false
         onDismissFinished()
     }
-    val sheetAnimModifier = Modifier
-        .fillMaxWidth()
-        .imePadding()
-        .animateContentSize(
-            animationSpec = spring(
-                dampingRatio = 0.88f,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        )
+    val sheetAnimModifier = Modifier.fillMaxWidth()
     if (useGlass) {
         CompositionLocalProvider(LocalSheetGlass provides true) {
             GlassBottomSheet(
