@@ -1138,7 +1138,7 @@ private fun HomeCoverCard(
                     val minGap = 4.dp.roundToPx()
                     val idealPrimaryY = (height - primaryPlaceable.height) / 2
                     val maxPrimaryY = (height - bottomPlaceable.height - minGap - primaryPlaceable.height).coerceAtLeast(0)
-                    val primaryY = idealPrimaryY.coerceAtMost(maxPrimaryY)
+                    val primaryY = idealPrimaryY.coerceAtLeast(0).coerceAtMost(maxPrimaryY)
                     val bottomY = (height - bottomPlaceable.height).coerceAtLeast(0)
                     layout(constraints.maxWidth, height) {
                         primaryPlaceable.placeRelative(0, primaryY)
