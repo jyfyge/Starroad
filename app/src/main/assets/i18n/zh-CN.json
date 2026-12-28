@@ -192,6 +192,8 @@
   "detail.create.keypad_save": "保存",
   "detail.create.keypad_again": "再记",
   "detail.create.keypad_equals": "=",
+  "detail.create.keypad_equals_desc": "等于",
+  "detail.create.keypad_decimal": "小数点",
   "detail.create.keypad_calc": "计算",
   "detail.create.keypad_error": "算式无效",
   "detail.create.refund_title": "退款记录",

@@ -192,6 +192,7 @@ internal fun DetailCreatePage(
         ),
     ) { mutableStateOf(CalculatorState("0")) }
     var showOperators by rememberSaveable { mutableStateOf(accountingSettings.keypadShowOperatorsByDefault) }
+    var calcMode by rememberSaveable { mutableStateOf(false) }
 
     var selectedBigId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedSmallId by rememberSaveable { mutableLongStateOf(0L) }
@@ -550,9 +551,12 @@ internal fun DetailCreatePage(
 
     fun submit(saveAndAgain: Boolean) {
         if (calcState.hasPendingOperator) {
-            calcState = CalculatorEngine.equals(calcState)
-            if (calcState.error) onShowNotice(tr("detail.create.keypad_error"))
-            return
+            val evaluated = CalculatorEngine.equals(calcState)
+            calcState = evaluated
+            if (evaluated.error) {
+                onShowNotice(tr("detail.create.keypad_error"))
+                return
+            }
         }
         val cents = calcState.amountCentsOrNull() ?: 0L
         val form = DetailForm(
@@ -904,7 +908,7 @@ internal fun DetailCreatePage(
                             Column(horizontalAlignment = Alignment.End) {
                                 val sym = Money.currencySymbol(selectedCurrency?.code ?: "CNY")
                                 Text(
-                                    text = if (calcState.error) tr("detail.create.keypad_error") else "$sym${calcState.expression}",
+                                    text = if (calcState.error) tr("detail.create.keypad_error") else "$sym${calcState.expression.ifEmpty { "0" }}",
                                     fontSize = 28.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = amountColor,
@@ -1371,18 +1375,73 @@ internal fun DetailCreatePage(
             if (isEditingLoaded) {
                 NumericKeypad(
                     showOperators = showOperators,
-                    hasPendingOperator = calcState.hasPendingOperator,
+                    calcMode = calcMode,
+                    expression = calcState.expression,
+                    error = calcState.error,
                     hapticEnabled = accountingSettings.keypadHaptic,
                     reverseDigits = accountingSettings.keypadReverseDigits,
                     largeSize = if (isLandscapeSplit) false else accountingSettings.keypadSizeLarge,
-                    onToggleOperators = { showOperators = !showOperators },
+                    onToggleCalculator = {
+                        if (calcMode) {
+                            val evaluated = if (calcState.hasPendingOperator) {
+                                CalculatorEngine.equals(calcState)
+                            } else {
+                                calcState
+                            }
+                            if (evaluated.error) {
+                                calcState = evaluated
+                                onShowNotice(tr("detail.create.keypad_error"))
+                            } else {
+                                calcState = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+                            }
+                            calcMode = false
+                            showOperators = false
+                        } else if (showOperators) {
+                            showOperators = false
+                        } else {
+                            calcMode = true
+                            showOperators = true
+                        }
+                    },
                     onDigit = { calcState = CalculatorEngine.inputDigit(calcState, it) },
                     onDecimal = { calcState = CalculatorEngine.inputDecimal(calcState) },
-                    onOperator = { calcState = CalculatorEngine.inputOperator(calcState, it) },
+                    onOperator = { op ->
+                        if (!calcMode) calcMode = true
+                        if (!showOperators) showOperators = true
+                        calcState = CalculatorEngine.inputOperator(calcState, op)
+                    },
                     onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
-                    onClear = { calcState = CalculatorEngine.clear() },
+                    onClear = {
+                        calcState = if (calcMode) CalculatorState("") else CalculatorEngine.clear()
+                    },
                     onSaveAgain = { submit(saveAndAgain = true) },
-                    onPrimaryAction = { submit(saveAndAgain = false) },
+                    onEquals = {
+                        val evaluated = CalculatorEngine.equals(calcState)
+                        if (evaluated.error) {
+                            calcState = evaluated
+                            onShowNotice(tr("detail.create.keypad_error"))
+                        } else {
+                            calcState = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+                            calcMode = false
+                            showOperators = false
+                        }
+                    },
+                    onPrimaryAction = {
+                        if (calcMode) {
+                            val evaluated = CalculatorEngine.equals(calcState)
+                            if (evaluated.error) {
+                                calcState = evaluated
+                                onShowNotice(tr("detail.create.keypad_error"))
+                            } else {
+                                calcState = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+                                calcMode = false
+                                showOperators = false
+                                submit(saveAndAgain = false)
+                            }
+                        } else {
+                            submit(saveAndAgain = false)
+                        }
+                    },
                 )
             }
         }

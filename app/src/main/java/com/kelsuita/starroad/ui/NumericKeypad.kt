@@ -1,27 +1,48 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.tr
@@ -30,27 +51,84 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val keypadEasing = CubicBezierEasing(0.455f, 0.03f, 0.515f, 0.955f)
+
+private val iconKeypadCalculator: ImageVector by lazy {
+    ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = addPathNodes(
+            "M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM19,19H5V5h14V19z" +
+                "M6.25,7.72h5v1.5h-5z" +
+                "M13,15.75h5v1.5h-5z" +
+                "M13,13.25h5v1.5h-5z" +
+                "M8,18l1.5,0l0,-2l2,0l0,-1.5l-2,0l0,-2l-1.5,0l0,2l-2,0l0,1.5l2,0z" +
+                "M14.09,10.95l1.41,-1.41l1.41,1.41l1.06,-1.06l-1.41,-1.42l1.41,-1.41l-1.06,-1.06l-1.41,1.41l-1.41,-1.41l-1.06,1.06l1.41,1.41l-1.41,1.42z",
+        ),
+        fill = SolidColor(Color.Black),
+    ).build()
+}
+
+private val iconKeypadEquals: ImageVector by lazy {
+    ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = addPathNodes("M19,10H5V8H19V10M19,16H5V14H19V16Z"),
+        fill = SolidColor(Color.Black),
+    ).build()
+}
+
+private val iconKeypadBackspace: ImageVector by lazy {
+    ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = addPathNodes(
+            "M22,3L7,3c-0.69,0 -1.23,0.35 -1.59,0.88L0,12l5.41,8.11c0.36,0.53 0.9,0.89 1.59,0.89h15c1.1,0 2,-0.9 2,-2L24,5c0,-1.1 -0.9,-2 -2,-2z" +
+                "M22,19L7.07,19L2.4,12l4.66,-7L22,5v14z" +
+                "M10.41,17L14,13.41 17.59,17 19,15.59 15.41,12 19,8.41 17.59,7 14,10.59 10.41,7 9,8.41 12.59,12 9,15.59z",
+        ),
+        fill = SolidColor(Color.Black),
+    ).build()
+}
+
 /**
- * Custom Compose numeric keypad for Detail Create/Edit.
- * - Left 3 columns: digits 1..9, `.`, `0`, calculator toggle (or operators when expanded).
- * - Right column: Backspace (long-press clears), Save & Again, Save (or `=` while expression pending).
- * - Handles `navigationBarsPadding()` and caps width at 720dp on wide screens per §4.4.
+ * Custom Compose numeric keypad for Detail Create/Edit, structured to match Xiaoxing's
+ * `widget_keyboard.xml` / `KeyboardWidget`:
+ * - Optional top 44dp right-aligned scrollable expression bar in calculator mode.
+ * - Left 3×4 digit grid with calculator toggle icon in the bottom-left cell.
+ * - Middle vertical operator column (`+`, `-`, `×`, `÷`, 48dp / 56dp large) animated open in
+ *   calculator/operator mode.
+ * - Right fixed 68dp action column (1:1:2 weights): Backspace (long-press clears), `再记` / `=`,
+ *   and double-height `保存` / `✓`.
+ * - Handles `navigationBarsPadding()` and caps width at 720dp on wide screens.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun NumericKeypad(
     showOperators: Boolean,
-    hasPendingOperator: Boolean,
+    calcMode: Boolean,
+    expression: String,
+    error: Boolean = false,
     hapticEnabled: Boolean = true,
     reverseDigits: Boolean = false,
     largeSize: Boolean = false,
-    onToggleOperators: () -> Unit,
+    onToggleCalculator: () -> Unit,
     onDigit: (Char) -> Unit,
     onDecimal: () -> Unit,
     onOperator: (Char) -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit,
     onSaveAgain: () -> Unit,
+    onEquals: () -> Unit,
     onPrimaryAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -59,16 +137,20 @@ internal fun NumericKeypad(
     val compactHeight = winHeightDp < 520.dp
     val keyBg = MiuixTheme.colorScheme.surfaceContainerHigh
     val opBg = MiuixTheme.colorScheme.secondaryContainer
+    val onOpBg = MiuixTheme.colorScheme.onSecondaryContainer
+    val backspaceBg = MiuixTheme.colorScheme.tertiaryContainer
+    val onBackspaceBg = MiuixTheme.colorScheme.onTertiaryContainer
     val primaryBg = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val onSurface = MiuixTheme.colorScheme.onSurface
-    val btnHeight = when {
-        compactHeight -> if (showOperators) 38 else 42
-        largeSize -> 58
-        else -> 50
-    }
-    val opHeight = if (compactHeight) 34 else 42
+
     val rowGap = if (compactHeight) 6.dp else 8.dp
+    val keyboardHeight = when {
+        compactHeight -> 170.dp
+        largeSize -> 256.dp
+        else -> 224.dp
+    }
+    val opColumnWidth = if (largeSize && !compactHeight) 56.dp else 48.dp
     val btnFont = when {
         compactHeight -> 18
         largeSize -> 22
@@ -88,6 +170,17 @@ internal fun NumericKeypad(
         )
     }
 
+    val opProgress by animateFloatAsState(
+        targetValue = if (showOperators) 1f else 0f,
+        animationSpec = tween(durationMillis = 200, easing = keypadEasing),
+        label = "keypadOperators",
+    )
+    val displayProgress by animateFloatAsState(
+        targetValue = if (calcMode) 1f else 0f,
+        animationSpec = tween(durationMillis = 200, easing = keypadEasing),
+        label = "keypadDisplay",
+    )
+
     fun buzz() {
         if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
@@ -104,131 +197,238 @@ internal fun NumericKeypad(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 720.dp)
-                .padding(horizontal = 10.dp, vertical = if (compactHeight) 6.dp else 8.dp),
-            verticalArrangement = Arrangement.spacedBy(rowGap),
+                .padding(vertical = 8.dp),
         ) {
-            if (showOperators) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(rowGap),
+            if (displayProgress > 0.001f) {
+                val isEmptyValue = expression.isEmpty() || expression == "0"
+                val displayText = if (isEmptyValue) "0.00" else expression
+                val textColor = when {
+                    error -> MiuixTheme.colorScheme.error
+                    isEmptyValue -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f)
+                    else -> onSurface
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp * displayProgress)
+                        .alpha(displayProgress)
+                        .clipToBounds(),
+                    contentAlignment = Alignment.BottomEnd,
                 ) {
-                    listOf('+', '-', '×', '÷').forEach { op ->
-                        KeypadButton(
-                            label = op.toString(),
-                            background = opBg,
-                            contentColor = onSurface,
-                            heightDp = opHeight,
-                            modifier = Modifier.weight(1f),
-                            onClick = { buzz(); onOperator(op) },
-                        )
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        val viewportWidth = maxWidth
+                        val scrollState = rememberScrollState()
+                        LaunchedEffect(displayText) {
+                            scrollState.scrollTo(scrollState.maxValue)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .horizontalScroll(scrollState),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(
+                                text = displayText,
+                                fontSize = 20.sp,
+                                color = textColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.widthIn(min = viewportWidth),
+                            )
+                        }
                     }
                 }
             }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(rowGap),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(keyboardHeight),
             ) {
                 Column(
-                    modifier = Modifier.weight(3f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(rowGap),
                 ) {
                     digitRows.forEach { row ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(rowGap),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             row.forEach { d ->
                                 KeypadButton(
                                     label = d.toString(),
                                     background = keyBg,
                                     contentColor = onSurface,
-                                                                        heightDp = btnHeight,
                                     fontSizeSp = btnFont,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
                                     onClick = { buzz(); onDigit(d) },
                                 )
                             }
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(rowGap),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         KeypadButton(
-                            label = if (showOperators) "÷×" else tr("detail.create.keypad_calc"),
-                            background = if (showOperators) MiuixTheme.colorScheme.tertiaryContainer else opBg,
-                            contentColor = if (showOperators) MiuixTheme.colorScheme.onTertiaryContainer else onSurface,
-                                                        heightDp = btnHeight,
-                            fontSizeSp = 15,
-                            modifier = Modifier.weight(1f),
-                            onClick = { buzz(); onToggleOperators() },
+                            label = null,
+                            icon = iconKeypadCalculator,
+                            contentDescription = tr("detail.create.keypad_calc"),
+                            background = keyBg,
+                            contentColor = onSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            onClick = { buzz(); onToggleCalculator() },
                         )
                         KeypadButton(
                             label = "0",
                             background = keyBg,
                             contentColor = onSurface,
-                                                        heightDp = btnHeight,
                             fontSizeSp = btnFont,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             onClick = { buzz(); onDigit('0') },
                         )
                         KeypadButton(
                             label = ".",
                             background = keyBg,
                             contentColor = onSurface,
-                                                        heightDp = btnHeight,
+                            contentDescription = tr("detail.create.keypad_decimal"),
                             fontSizeSp = btnFont,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             onClick = { buzz(); onDecimal() },
                         )
                     }
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(rowGap),
-                ) {
-                    // Backspace (long-press clears)
+                if (opProgress > 0.001f) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(btnHeight.dp)
-                            .squircleSurface(color = opBg, cornerRadius = 14.dp)
-                            .combinedClickable(
-                                onClick = { buzz(); onBackspace() },
-                                onLongClick = {
-                                    if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onClear()
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .width((opColumnWidth + 8.dp) * opProgress)
+                            .fillMaxHeight()
+                            .alpha(opProgress)
+                            .clipToBounds(),
                     ) {
-                        Icon(
-                            imageVector = iconDelete,
-                            contentDescription = tr("common.clear"),
-                            modifier = Modifier.size(20.dp),
-                            tint = onSurface,
-                        )
+                        Column(
+                            modifier = Modifier
+                                .width(opColumnWidth)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(rowGap),
+                        ) {
+                            listOf('+', '-', '×', '÷').forEach { op ->
+                                KeypadButton(
+                                    label = op.toString(),
+                                    background = opBg,
+                                    contentColor = onOpBg,
+                                    fontSizeSp = btnFont,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    onClick = { buzz(); onOperator(op) },
+                                )
+                            }
+                        }
                     }
-                    KeypadButton(
-                        label = tr("detail.create.keypad_again"),
-                        background = MiuixTheme.colorScheme.tertiaryContainer,
-                        contentColor = MiuixTheme.colorScheme.onTertiaryContainer,
-                                                fontSizeSp = 15,
-                        heightDp = btnHeight,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { buzz(); onSaveAgain() },
-                    )
-                    // Double-height Save / Equals button
-                    KeypadButton(
-                        label = if (hasPendingOperator) tr("detail.create.keypad_equals") else tr("detail.create.keypad_save"),
-                        background = primaryBg,
-                        contentColor = onPrimary,
-                                                fontSizeSp = if (hasPendingOperator) 24 else 16,
-                        heightDp = btnHeight * 2 + rowGap.value.toInt(),
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { buzz(); onPrimaryAction() },
-                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(76.dp)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(68.dp)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(rowGap),
+                    ) {
+                        KeypadButton(
+                            label = null,
+                            icon = iconKeypadBackspace,
+                            contentDescription = tr("common.delete"),
+                            background = backspaceBg,
+                            contentColor = onBackspaceBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            onClick = { buzz(); onBackspace() },
+                            onLongClick = {
+                                if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onClear()
+                            },
+                        )
+                        if (calcMode) {
+                            KeypadButton(
+                                label = null,
+                                icon = iconKeypadEquals,
+                                contentDescription = tr("detail.create.keypad_equals_desc"),
+                                background = opBg,
+                                contentColor = onOpBg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                onClick = { buzz(); onEquals() },
+                            )
+                        } else {
+                            KeypadButton(
+                                label = tr("detail.create.keypad_again"),
+                                background = opBg,
+                                contentColor = onOpBg,
+                                fontSizeSp = 14,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                onClick = { buzz(); onSaveAgain() },
+                            )
+                        }
+                        if (calcMode) {
+                            KeypadButton(
+                                label = null,
+                                icon = iconOk,
+                                contentDescription = tr("common.ok"),
+                                background = primaryBg,
+                                contentColor = onPrimary,
+                                cornerRadius = 16.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(2f),
+                                onClick = { buzz(); onPrimaryAction() },
+                            )
+                        } else {
+                            KeypadButton(
+                                label = tr("detail.create.keypad_save"),
+                                background = primaryBg,
+                                contentColor = onPrimary,
+                                fontSizeSp = 16,
+                                cornerRadius = 16.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(2f),
+                                onClick = { buzz(); onPrimaryAction() },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -238,27 +438,51 @@ internal fun NumericKeypad(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun KeypadButton(
-    label: String,
+    label: String?,
     background: Color,
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    heightDp: Int = 50,
+    icon: ImageVector? = null,
+    contentDescription: String? = null,
     fontSizeSp: Int = 20,
+    cornerRadius: Dp = 14.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val semanticsModifier = if (contentDescription != null) {
+        Modifier.semantics {
+            role = Role.Button
+            this.contentDescription = contentDescription
+        }
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
-            .height(heightDp.dp)
-            .squircleSurface(color = background, cornerRadius = 14.dp)
-            .combinedClickable(onClick = onClick),
+            .then(semanticsModifier)
+            .squircleSurface(color = background, cornerRadius = cornerRadius)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            fontSize = fontSizeSp.sp,
-            fontWeight = FontWeight.Medium,
-            color = contentColor,
-            maxLines = 1,
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
+            )
+        } else if (label != null) {
+            Text(
+                text = label,
+                fontSize = fontSizeSp.sp,
+                fontWeight = FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
     }
 }
