@@ -516,9 +516,7 @@ internal fun HomePage(
                             state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .scrollEndHaptic()
-                                .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                                .scrollEndHaptic(),
                             overscrollEffect = null,
                             contentPadding = PaddingValues(
                                 start = 12.dp,
