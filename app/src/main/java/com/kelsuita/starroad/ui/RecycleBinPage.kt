@@ -70,8 +70,9 @@ internal fun RecycleBinPage(
     val scrollController = rememberLazyScrollController()
     var tab by remember { mutableIntStateOf(0) } // 0 details, 1 accounts, 2 books
     var pendingDelete by remember { mutableStateOf<Pair<Int, Long>?>(null) }
-    val accountNames = remember(accounts, deletedAccounts) {
-        (accounts + deletedAccounts).associate { it.id to it.name }
+    val localAccountNames = LocalAccountNames.current
+    val accountNames = remember(accounts, deletedAccounts, localAccountNames) {
+        localAccountNames + (accounts + deletedAccounts).associate { it.id to it.name }
     }
     val memberNames = remember(members) { members.associate { it.id to it.name } }
 

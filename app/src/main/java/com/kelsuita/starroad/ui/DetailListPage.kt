@@ -212,7 +212,7 @@ internal fun DetailListPage(
     }
     val summary = remember(filtered) { DetailFilterEngine.summarize(filtered) }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val selectedSummary = remember(filtered, selectedIds) {
         if (selectedIds.isEmpty()) 0L

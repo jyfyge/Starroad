@@ -91,6 +91,7 @@ import com.kelsuita.starroad.ui.DetailLinkPage
 import com.kelsuita.starroad.ui.DetailListPage
 import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
+import com.kelsuita.starroad.ui.LocalAccountNames
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.LocalRailInset
@@ -488,6 +489,7 @@ internal fun StarroadApp(
     val books by remember(database) { database.bookDao().observeActive() }.collectAsState(emptyList())
     val currenciesList by remember(database) { database.currencyDao().observeActive() }.collectAsState(emptyList())
     val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(emptyList())
+    val allAccounts by remember(database) { database.accountDao().observeAllAccounts() }.collectAsState(emptyList())
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(emptyList())
     val allDetails by remember(database) { database.detailDao().observeAllActive() }.collectAsState(emptyList())
     val cyclePlans by remember(database) { database.cyclePlanDao().observeActive() }.collectAsState(emptyList())
@@ -501,6 +503,7 @@ internal fun StarroadApp(
     val validLinkIds = remember(validLinkIdList) { validLinkIdList.toSet() }
 
     val configMap = remember(configEntries) { configEntries.associate { it.key to it.value } }
+    val allAccountNames = remember(allAccounts) { allAccounts.associate { it.id to it.name } }
     val reconciledIds = remember(configMap["detail_reconciled_ids"]) {
         configMap["detail_reconciled_ids"]
             ?.split(",")
@@ -742,6 +745,7 @@ internal fun StarroadApp(
         LocalModalBackdrop provides (if (blurActive) modalBackdrop else null),
         LocalBackInterceptor provides backInterceptor,
         LocalRailInset provides contentRailInset,
+        LocalAccountNames provides allAccountNames,
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),

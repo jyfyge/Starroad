@@ -19,6 +19,7 @@ import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.RecycleBinRules
 import com.kelsuita.starroad.domain.TagCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -324,10 +325,30 @@ class MasterDataRepository(private val database: StarroadDatabase) {
     }
 
     /** Returns false when refusing to delete the last remaining active book. */
-    suspend fun softDeleteBook(bookId: Long): Boolean = withContext(Dispatchers.IO) {
+    suspend fun softDeleteBook(bookId: Long, nowMs: Long = System.currentTimeMillis()): Boolean = withContext(Dispatchers.IO) {
         database.withTransaction {
             val active = database.bookDao().getActive()
             if (!MasterDataRules.canDeleteBook(active.size)) return@withTransaction false
+            database.detailDao().softDeleteAllByBook(bookId, nowMs)
+            for (acc in database.accountDao().getAllAccounts()) {
+                when (val action = RecycleBinRules.accountActionOnBookDelete(acc, bookId)) {
+                    is RecycleBinRules.BookDeleteAccountAction.SoftDelete -> {
+                        database.accountDao().softDeleteAccount(acc.id)
+                        clearDefaultAccountIfMatches(acc.id)
+                    }
+                    is RecycleBinRules.BookDeleteAccountAction.RemoveBook -> {
+                        database.accountDao().updateAccount(acc.copy(books = action.updatedBooks))
+                    }
+                    RecycleBinRules.BookDeleteAccountAction.Keep -> Unit
+                }
+            }
+            for (book in database.bookDao().getAll()) {
+                if (book.id == bookId) continue
+                val next = RecycleBinRules.chartBooksAfterBookDelete(book.id, book.chartBooks, bookId)
+                if (next != book.chartBooks) {
+                    database.bookDao().updateChartBooks(book.id, next)
+                }
+            }
             database.bookDao().softDeleteBook(bookId)
             val currentId = database.appConfigDao().get(DatabaseSeeder.KEY_CURRENT_BOOK_ID)?.toLongOrNull()
             if (currentId == bookId) {
@@ -1243,13 +1264,25 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             database.detailDao().restoreById(id, nowMs)
             database.detailDao().restoreRefundChildrenForParent(id, nowMs)
+            database.detailDao().restoreRefundDiffChildrenForParent(id, nowMs)
         }
     }
 
     suspend fun hardDeleteDetail(id: Long) = withContext(Dispatchers.IO) {
         database.withTransaction {
+            val detail = database.detailDao().getById(id)
             database.detailDao().deleteAllRefundChildren(id)
+            database.detailDao().deleteRefundDiffChildren(id)
+            database.categoryVectorDao().deleteByDetailId(id)
             database.detailDao().hardDeleteById(id)
+            if (detail != null) {
+                if (detail.locationId > 0L) {
+                    database.detailDao().deleteLocationIfUnused(detail.locationId)
+                }
+                if (detail.linkId > 0L) {
+                    database.detailDao().deleteLinkIfUnused(detail.linkId)
+                }
+            }
         }
     }
 
@@ -1264,12 +1297,41 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         }
     }
 
-    suspend fun restoreBook(id: Long) = withContext(Dispatchers.IO) {
-        database.bookDao().restoreBook(id)
+    suspend fun restoreBook(id: Long, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.bookDao().restoreBook(id)
+            database.detailDao().restoreAllByBook(id, nowMs)
+        }
     }
 
     suspend fun hardDeleteBook(id: Long) = withContext(Dispatchers.IO) {
-        database.bookDao().hardDeleteBook(id)
+        database.withTransaction {
+            // Delete vectors before details so the detail subquery still resolves this book's rows.
+            database.categoryVectorDao().deleteByBook(id)
+            database.detailDao().hardDeleteByBook(id)
+            database.detailDao().deleteOrphanLinks()
+            database.detailDao().deleteOrphanLocations()
+            database.budgetDao().deleteFiltersByBook(id)
+            database.budgetDao().deleteItemsByBook(id)
+            database.budgetDao().deleteGroupsByBook(id)
+            database.categoryDao().deleteSmallByBook(id)
+            database.categoryDao().deleteBigByBook(id)
+            database.tagDao().deleteByBook(id)
+            database.tagDao().deleteGroupsByBook(id)
+            database.shopDao().deleteByBook(id)
+            database.shopDao().deleteGroupsByBook(id)
+            database.memberDao().deleteByBook(id)
+            database.cyclePlanDao().deleteByBook(id)
+            database.templateDao().deleteByBook(id)
+            val chartSummaryPrefix = "chart_summary:$id:"
+            val coverKey = MasterDataRules.bookCoverConfigKey(id)
+            for (cfg in database.appConfigDao().getAll()) {
+                if (cfg.key == coverKey || cfg.key.startsWith(chartSummaryPrefix)) {
+                    database.appConfigDao().delete(cfg.key)
+                }
+            }
+            database.bookDao().hardDeleteBook(id)
+        }
     }
 
     // ---------------------------------------------------------------- Category Defaults

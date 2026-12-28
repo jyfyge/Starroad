@@ -410,14 +410,14 @@ internal fun SettingsDetailContent(
         )
 
         StarroadRoute.RecycleBin -> {
-            val activeAccounts by remember(deps.database) {
-                deps.database.accountDao().observeActiveAccounts()
+            val allAccounts by remember(deps.database) {
+                deps.database.accountDao().observeAllAccounts()
             }.collectAsState(initial = emptyList())
             RecycleBinPage(
                 deletedDetails = deps.deletedDetails,
                 deletedAccounts = deps.deletedAccounts,
                 deletedBooks = deps.deletedBooks,
-                accounts = activeAccounts,
+                accounts = allAccounts,
                 members = deps.members,
                 currencies = deps.currencies,
                 dataDisplay = deps.displaySettings.dataDisplay,

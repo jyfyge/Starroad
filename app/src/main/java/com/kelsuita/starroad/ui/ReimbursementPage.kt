@@ -129,7 +129,7 @@ internal fun ReimbursementPage(
 
     val baseCurrencyId = activeBook?.currencyId ?: 0
     val baseCode = currencies[baseCurrencyId]?.code ?: "CNY"
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val zone = remember { java.time.ZoneId.systemDefault() }
     val dayFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }

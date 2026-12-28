@@ -112,7 +112,7 @@ internal fun ChartRankPage(
             else -> allDetails.filter { it.bookId == (currentBook?.id ?: 1L) }
         }
     }
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val availableDims = remember(features) {
         buildList {

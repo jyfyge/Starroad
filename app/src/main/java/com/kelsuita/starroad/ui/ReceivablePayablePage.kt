@@ -108,7 +108,7 @@ internal fun ReceivablePayablePage(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val zone = remember { java.time.ZoneId.systemDefault() }
     val dayFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }

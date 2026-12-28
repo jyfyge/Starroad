@@ -28,6 +28,9 @@ interface AppConfigDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(entries: List<AppConfigEntity>)
 
+    @Query("DELETE FROM app_config WHERE key = :key")
+    suspend fun delete(key: String)
+
     @Query("DELETE FROM app_config")
     suspend fun clearAll()
 }
@@ -213,6 +216,9 @@ interface AccountDao {
     suspend fun getActiveAccounts(): List<AccountEntity>
 
     @Query("SELECT * FROM account ORDER BY sort_order ASC, id ASC")
+    fun observeAllAccounts(): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM account ORDER BY sort_order ASC, id ASC")
     suspend fun getAllAccounts(): List<AccountEntity>
 
     @Query("SELECT * FROM account WHERE is_deleted = 1 AND delete_state != 2 ORDER BY sort_order ASC, id ASC")
@@ -221,7 +227,7 @@ interface AccountDao {
     @Query("UPDATE account SET is_deleted = 0, delete_state = 0 WHERE id = :id")
     suspend fun restoreAccount(id: Long)
 
-    @Query("DELETE FROM account WHERE id = :id")
+    @Query("UPDATE account SET is_deleted = 1, delete_state = 2 WHERE id = :id")
     suspend fun hardDeleteAccount(id: Long)
 
     @Query("SELECT * FROM account WHERE id = :id LIMIT 1")
@@ -464,6 +470,12 @@ interface TagDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<TagEntity>)
 
+    @Query("DELETE FROM tag WHERE book_id = :bookId")
+    suspend fun deleteByBook(bookId: Long)
+
+    @Query("DELETE FROM tag_group WHERE book_id = :bookId")
+    suspend fun deleteGroupsByBook(bookId: Long)
+
     @Query("DELETE FROM tag")
     suspend fun clearAll()
 
@@ -536,6 +548,12 @@ interface ShopDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<ShopEntity>)
 
+    @Query("DELETE FROM shop WHERE book_id = :bookId")
+    suspend fun deleteByBook(bookId: Long)
+
+    @Query("DELETE FROM shop_group WHERE book_id = :bookId")
+    suspend fun deleteGroupsByBook(bookId: Long)
+
     @Query("DELETE FROM shop")
     suspend fun clearAll()
 
@@ -586,6 +604,9 @@ interface MemberDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(item: MemberEntity): Long
+
+    @Query("DELETE FROM member WHERE book_id = :bookId")
+    suspend fun deleteByBook(bookId: Long)
 
     @Query("DELETE FROM member")
     suspend fun clearAll()
@@ -701,8 +722,29 @@ interface DetailDao {
     @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE detail_type = 4 AND source = 5 AND cycle_id = :parentId AND is_deleted = 1")
     suspend fun restoreRefundChildrenForParent(parentId: Long, nowMs: Long)
 
+    @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id = :parentId AND currency_rate = -4.0 AND is_deleted = 1")
+    suspend fun restoreRefundDiffChildrenForParent(parentId: Long, nowMs: Long)
+
     @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 0")
     suspend fun softDeleteAllByBook(bookId: Long, nowMs: Long)
+
+    @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 1")
+    suspend fun restoreAllByBook(bookId: Long, nowMs: Long)
+
+    @Query("DELETE FROM detail WHERE book_id = :bookId")
+    suspend fun hardDeleteByBook(bookId: Long)
+
+    @Query("DELETE FROM location WHERE id = :locationId AND NOT EXISTS (SELECT 1 FROM detail WHERE location_id = :locationId)")
+    suspend fun deleteLocationIfUnused(locationId: Long)
+
+    @Query("DELETE FROM detail_link WHERE id = :linkId AND NOT EXISTS (SELECT 1 FROM detail WHERE link_id = :linkId)")
+    suspend fun deleteLinkIfUnused(linkId: Long)
+
+    @Query("DELETE FROM detail_link WHERE id NOT IN (SELECT DISTINCT link_id FROM detail WHERE link_id > 0)")
+    suspend fun deleteOrphanLinks()
+
+    @Query("DELETE FROM location WHERE id NOT IN (SELECT DISTINCT location_id FROM detail WHERE location_id > 0)")
+    suspend fun deleteOrphanLocations()
 
     @Query("UPDATE detail SET big_type_id = :targetBigId, big_type_name = :targetBigName, last_update_time_ms = :nowMs WHERE small_type_id = :smallId AND is_deleted = 0")
     suspend fun updateBigCategoryForSmall(smallId: Long, targetBigId: Long, targetBigName: String, nowMs: Long)
@@ -728,7 +770,7 @@ interface DetailDao {
     @Query("UPDATE detail SET book_id = :targetBookId, last_update_time_ms = :nowMs WHERE id IN (:ids)")
     suspend fun moveBookForIds(ids: List<Long>, targetBookId: Long, nowMs: Long)
 
-    @Query("SELECT * FROM detail WHERE is_deleted = 1 ORDER BY last_update_time_ms DESC, id DESC")
+    @Query("SELECT * FROM detail WHERE is_deleted = 1 AND NOT (detail_type = 4 AND source = 5) ORDER BY last_update_time_ms DESC, id DESC")
     fun observeDeleted(): Flow<List<DetailEntity>>
 
     @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE id = :id")
@@ -830,6 +872,15 @@ interface BudgetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFilters(items: List<BudgetItemFilterEntity>)
 
+    @Query("DELETE FROM budget_item_filter WHERE budget_item_id IN (SELECT id FROM budget_item WHERE book_id = :bookId)")
+    suspend fun deleteFiltersByBook(bookId: Long)
+
+    @Query("DELETE FROM budget_item WHERE book_id = :bookId")
+    suspend fun deleteItemsByBook(bookId: Long)
+
+    @Query("DELETE FROM budget_group WHERE book_id = :bookId")
+    suspend fun deleteGroupsByBook(bookId: Long)
+
     @Query("DELETE FROM budget_item_filter")
     suspend fun clearFilters()
 
@@ -899,6 +950,9 @@ interface CyclePlanDao {
     @Query("UPDATE cycle_plan SET is_paused = :paused, updated_at_ms = :nowMs WHERE id = :id")
     suspend fun setPaused(id: Long, paused: Int, nowMs: Long)
 
+    @Query("DELETE FROM cycle_plan WHERE book_id = :bookId")
+    suspend fun deleteByBook(bookId: Long)
+
     @Query("DELETE FROM cycle_plan")
     suspend fun clearAll()
 }
@@ -931,6 +985,9 @@ interface TemplateDao {
 
     @Query("DELETE FROM template WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM template WHERE book_id = :bookId")
+    suspend fun deleteByBook(bookId: Long)
 
     @Query("DELETE FROM template")
     suspend fun clearAll()

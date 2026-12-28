@@ -274,7 +274,7 @@ internal fun ChartPage(
             else -> allDetails.filter { it.bookId == (currentBook?.id ?: 1L) }
         }
     }
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val defaultMemberName = remember(members) {
         members.firstOrNull { it.isDefault != 0 }?.name ?: tr("common.default_member")

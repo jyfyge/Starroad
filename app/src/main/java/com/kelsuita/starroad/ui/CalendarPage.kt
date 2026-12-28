@@ -101,7 +101,7 @@ internal fun CalendarPage(
 
     val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
 
     val monthDetailsByDay = remember(details, currentMonth, filterAccountId) {

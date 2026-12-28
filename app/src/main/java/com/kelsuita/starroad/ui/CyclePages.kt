@@ -122,7 +122,7 @@ internal fun CycleListPage(
         }
     }
 
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
     val filtered = remember(plans, selectedTab) {

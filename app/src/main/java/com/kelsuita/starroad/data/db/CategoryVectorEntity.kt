@@ -115,6 +115,12 @@ interface CategoryVectorDao {
     @Query("DELETE FROM category_vectors WHERE detail_id = :detailId AND detail_id > 0 AND text_hash != :hash")
     suspend fun deleteOtherByDetailId(detailId: Long, hash: String)
 
+    @Query("DELETE FROM category_vectors WHERE detail_id = :detailId")
+    suspend fun deleteByDetailId(detailId: Long)
+
+    @Query("DELETE FROM category_vectors WHERE detail_id IN (SELECT id FROM detail WHERE book_id = :bookId)")
+    suspend fun deleteByBook(bookId: Long)
+
     @Query("SELECT id FROM category_vectors WHERE model_version = :modelVersion ORDER BY hit_count ASC, last_hit_at ASC, created_at ASC LIMIT :limit")
     suspend fun findEvictable(modelVersion: String, limit: Int): List<Long>
 

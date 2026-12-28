@@ -119,7 +119,7 @@ internal fun DetailSearchPage(
     val dayFmt = remember(com.kelsuita.starroad.data.Languages.current) {
         DateTimeFormatter.ofPattern("yyyy-MM-dd EEEE", Locale.getDefault())
     }
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
 

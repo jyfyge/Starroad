@@ -360,7 +360,7 @@ internal fun HomePage(
     val prePayables = remember(details, currentBook?.id) {
         ReceivablePayableEngine.payables(details, currentBook?.id)
     }
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val fabBottomExtra = (contentPadding.calculateBottomPadding() - navInset).coerceAtLeast(0.dp)

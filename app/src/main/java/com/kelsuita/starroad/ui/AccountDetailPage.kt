@@ -505,7 +505,7 @@ internal fun AccountDetailPage(
                                 )
                                 MiuixExpandableContent(expanded = expanded) {
                                     val memberNames = remember(members) { members.associate { it.id to it.name } }
-                                    val accountNames = remember(allAccounts) { allAccounts.associate { it.id to it.name } }
+                                    val accountNames = rememberAccountNames(allAccounts)
                                     group.items.forEachIndexed { _, d ->
                                         val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                         DetailListRow(

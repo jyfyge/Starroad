@@ -1023,7 +1023,7 @@ private fun AutoAssetRulesSheet(
     val testState = rememberTextFieldState()
     var selectedAccountId by remember { mutableLongStateOf(accounts.firstOrNull()?.id ?: 0L) }
     var editingRule by remember { mutableStateOf<AutoAssetRule?>(null) }
-    val accNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accNames = rememberAccountNames(accounts)
     val appPresets = remember {
         listOf(
             "" to "全部应用",
@@ -1544,7 +1544,7 @@ private fun AutoSavedDetailsSheet(
     accounts: List<AccountEntity>,
     onDismiss: () -> Unit,
 ) {
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     AppBottomSheet(
         show = show,
         title = tr("auto.saved_details"),

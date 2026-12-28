@@ -91,7 +91,7 @@ internal fun DetailLinkPage(
         .collectAsState(initial = emptyList())
 
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val bookNames = remember(books) { books.associate { it.id to it.name } }
     val multiBook = remember(linkedDetails) { linkedDetails.map { it.bookId }.distinct().size > 1 }

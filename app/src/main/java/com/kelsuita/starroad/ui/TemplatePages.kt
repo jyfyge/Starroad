@@ -79,7 +79,7 @@ internal fun TemplateListPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     var deleteTarget by remember { mutableStateOf<TemplateEntity?>(null) }
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(accounts)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
