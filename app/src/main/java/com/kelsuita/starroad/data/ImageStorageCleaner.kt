@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  * Pure path-matching helpers are kept JVM-testable with zero Android dependencies.
  */
 internal object ImageStorageCleaner {
-    private val MANAGED_DIRS = listOf("covers", "images", "account_icons", "member_avatars", "shop_icons", "category_icons")
+    private val MANAGED_DIRS = listOf("covers", "images", "bill_images", "account_icons", "member_avatars", "shop_icons", "category_icons")
 
     fun isManagedImagePath(relPath: String): Boolean {
         if (relPath.isBlank() || relPath.startsWith("/") || relPath.contains("..") || relPath.contains("\\")) {

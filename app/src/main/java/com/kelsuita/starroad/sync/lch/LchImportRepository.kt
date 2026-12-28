@@ -100,6 +100,7 @@ class LchImportRepository(
             database.importDao().clearResiduals()
             database.importDao().clearLogs()
             database.appConfigDao().clearAll()
+            database.categoryVectorDao().deleteAll()
 
             // Insert in dependency order preserving original IDs
             database.currencyDao().insertAllPreservingIds(data.currencies)

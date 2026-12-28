@@ -70,6 +70,9 @@ interface CategoryVectorDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: CategoryVectorEntity): Long
 
+    @Query("SELECT * FROM category_vectors ORDER BY id ASC")
+    suspend fun getAll(): List<CategoryVectorEntity>
+
     @Query("SELECT * FROM category_vectors WHERE type = :type AND model_version = :modelVersion")
     suspend fun listByType(type: Int, modelVersion: String): List<CategoryVectorEntity>
 

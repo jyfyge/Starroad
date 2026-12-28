@@ -11,6 +11,7 @@ import com.kelsuita.starroad.data.db.BudgetItemEntity
 import com.kelsuita.starroad.data.db.BudgetItemFilterEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
@@ -35,6 +36,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -53,6 +55,64 @@ data class BackupOptions(
 ) {
     companion object {
         val AUTOMATIC = BackupOptions(images = true, webDavConfig = true)
+    }
+}
+
+@Serializable
+data class BackupCategoryVector(
+    val textHash: String,
+    val rawText: String,
+    val coreText: String,
+    val type: Int,
+    val category: String,
+    val subCategory: String = "",
+    val vectorBase64: String,
+    val weight: Double = 0.8,
+    val hitCount: Int = 0,
+    val source: Int = CategoryVectorEntity.SOURCE_A11Y_WEAK,
+    val detailId: Long = 0L,
+    val modelVersion: String,
+    val createdAt: Long,
+    val lastHitAt: Long = 0L,
+) {
+    fun toEntity(): CategoryVectorEntity? {
+        val bytes = runCatching { Base64.getDecoder().decode(vectorBase64) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() } ?: return null
+        return CategoryVectorEntity(
+            textHash = textHash,
+            rawText = rawText,
+            coreText = coreText,
+            type = type,
+            category = category,
+            subCategory = subCategory,
+            vector = bytes,
+            weight = weight,
+            hitCount = hitCount,
+            source = source,
+            detailId = detailId,
+            modelVersion = modelVersion,
+            createdAt = createdAt,
+            lastHitAt = lastHitAt,
+        )
+    }
+
+    companion object {
+        fun fromEntity(entity: CategoryVectorEntity): BackupCategoryVector = BackupCategoryVector(
+            textHash = entity.textHash,
+            rawText = entity.rawText,
+            coreText = entity.coreText,
+            type = entity.type,
+            category = entity.category,
+            subCategory = entity.subCategory,
+            vectorBase64 = Base64.getEncoder().encodeToString(entity.vector),
+            weight = entity.weight,
+            hitCount = entity.hitCount,
+            source = entity.source,
+            detailId = entity.detailId,
+            modelVersion = entity.modelVersion,
+            createdAt = entity.createdAt,
+            lastHitAt = entity.lastHitAt,
+        )
     }
 }
 
@@ -83,6 +143,7 @@ data class BackupData(
     val importResiduals: List<ImportResidualEntity> = emptyList(),
     val cyclePlans: List<CyclePlanEntity> = emptyList(),
     val templates: List<TemplateEntity> = emptyList(),
+    val categoryVectors: List<BackupCategoryVector> = emptyList(),
     val appearance: Appearance = Appearance(),
     val accountingSettings: AccountingSettings = AccountingSettings(),
     val displaySettings: DisplaySettings = DisplaySettings(),
@@ -209,6 +270,8 @@ object BackupArchive {
                 importResiduals = database.importDao().getAllResiduals(),
                 cyclePlans = database.cyclePlanDao().getAll(),
                 templates = database.templateDao().getAll(),
+                categoryVectors = database.categoryVectorDao().getAll()
+                    .map(BackupCategoryVector::fromEntity),
                 appearance = prefs.appearance(),
                 accountingSettings = prefs.accountingSettings(),
                 displaySettings = prefs.displaySettings(),
@@ -423,6 +486,7 @@ object BackupArchive {
             database.detailDao().clearLocations()
             database.importDao().clearResiduals()
             database.importDao().clearLogs()
+            database.categoryVectorDao().deleteAll()
             database.memberDao().clearAll()
             database.shopDao().clearAll()
             database.shopDao().clearGroups()
@@ -459,6 +523,9 @@ object BackupArchive {
             database.budgetDao().insertFilters(data.budgetItemFilters)
             data.importLogs.forEach { database.importDao().insertLog(it) }
             database.importDao().insertResiduals(data.importResiduals)
+            for (vector in data.categoryVectors) {
+                vector.toEntity()?.let { database.categoryVectorDao().upsert(it) }
+            }
         }
 
         prefs.setAppearance(data.appearance)
@@ -531,6 +598,7 @@ object BackupArchive {
         if (rel.isBlank() || rel.startsWith("/") || rel.contains("..") || rel.contains("\\")) return false
         return rel.startsWith("covers/") ||
             rel.startsWith("images/") ||
+            rel.startsWith("bill_images/") ||
             rel.startsWith("account_icons/") ||
             rel.startsWith("member_avatars/") ||
             rel.startsWith("shop_icons/") ||
