@@ -282,6 +282,7 @@ internal fun ReimbursementPage(
             CenteredContentBox {
                 LazyColumn(
                     state = listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()

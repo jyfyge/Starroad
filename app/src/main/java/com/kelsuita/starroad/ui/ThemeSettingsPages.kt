@@ -912,6 +912,7 @@ internal fun DetailListStylePage(
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()

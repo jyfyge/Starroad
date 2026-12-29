@@ -194,6 +194,7 @@ internal fun TabletSettingsScreen(
                         ) {
                             LazyColumn(
                                 state = leftListState,
+                                overscrollEffect = null,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .scrollEndHaptic()

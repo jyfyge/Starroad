@@ -875,7 +875,7 @@ internal fun DetailCreatePage(
                         .widthIn(max = 720.dp)
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
-                        .verticalScroll(scrollController.scrollState)
+                        .verticalScroll(scrollController.scrollState, overscrollEffect = null)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

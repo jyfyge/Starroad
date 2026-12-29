@@ -199,7 +199,7 @@ internal fun AboutPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .overScrollVertical()
-                        .verticalScroll(scrollState)
+                        .verticalScroll(scrollState, overscrollEffect = null)
                         .padding(
                             start = 12.dp,
                             end = 12.dp,

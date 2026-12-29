@@ -149,7 +149,7 @@ internal fun SettingsScrollColumn(
                         Modifier
                     },
                 )
-                .verticalScroll(resolvedScrollState)
+                .verticalScroll(resolvedScrollState, overscrollEffect = null)
                 .padding(contentPadding),
             verticalArrangement = verticalArrangement,
             content = content,

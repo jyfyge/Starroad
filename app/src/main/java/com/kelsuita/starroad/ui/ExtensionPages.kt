@@ -164,6 +164,7 @@ internal fun UrlSchemeDocsPage(
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()

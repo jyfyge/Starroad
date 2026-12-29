@@ -203,6 +203,7 @@ internal fun BudgetListPage(
             CenteredContentBox {
                 LazyColumn(
                     state = listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
@@ -755,7 +756,7 @@ internal fun BudgetEditPage(
                         .fillMaxSize()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
-                        .verticalScroll(scrollController.scrollState)
+                        .verticalScroll(scrollController.scrollState, overscrollEffect = null)
                         .imePadding()
                         .padding(
                             start = 12.dp,

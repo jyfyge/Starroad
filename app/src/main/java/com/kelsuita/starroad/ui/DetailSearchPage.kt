@@ -200,6 +200,7 @@ internal fun DetailSearchPage(
 
                     LazyColumn(
                         state = scrollController.listState,
+                        overscrollEffect = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)

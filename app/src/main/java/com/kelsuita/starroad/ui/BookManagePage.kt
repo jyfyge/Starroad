@@ -200,6 +200,7 @@ internal fun BookManagePage(
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()

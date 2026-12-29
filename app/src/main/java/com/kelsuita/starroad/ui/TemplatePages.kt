@@ -117,7 +117,7 @@ internal fun TemplateListPage(
                         .fillMaxSize()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
-                        .verticalScroll(scrollController.scrollState)
+                        .verticalScroll(scrollController.scrollState, overscrollEffect = null)
                         .padding(
                             start = 12.dp,
                             end = 12.dp,
@@ -393,7 +393,7 @@ internal fun TemplateEditPage(
                         .fillMaxSize()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
-                        .verticalScroll(scrollController.scrollState)
+                        .verticalScroll(scrollController.scrollState, overscrollEffect = null)
                         .imePadding()
                         .padding(
                             start = 12.dp,
