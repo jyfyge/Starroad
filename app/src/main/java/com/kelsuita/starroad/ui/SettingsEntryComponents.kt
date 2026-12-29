@@ -80,7 +80,7 @@ internal fun SettingsEntryIcon(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(22.dp),
             tint = resolver.foreground(),
         )
     }
