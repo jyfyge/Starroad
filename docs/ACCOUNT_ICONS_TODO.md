@@ -2,9 +2,9 @@
 
 本清单列出星程（Starroad）对齐小星记账账户图标体系所需的全部 **126 个内置图标**。
 
-- **已补齐矢量图标**：`79` 个（存放在 `app/src/main/res/drawable-nodpi/`，含部分源自 [SVGLOGO](https://github.com/HeyHuazi/SVGLOGO)（MIT）的国内品牌与城商行矢量 LOGO）
-- **已有 Miuix 矢量符号兜底**：`13` 个（通用账户类型）
-- **待补齐品牌图标**：`34` 个
+- **已补齐矢量图标**：`77` 个（存放在 `app/src/main/res/drawable-nodpi/`，含部分源自 [SVGLOGO](https://github.com/HeyHuazi/SVGLOGO)（MIT）的国内品牌与城商行矢量 LOGO，抖音采用 SVGLOGO `Tiktok.svg`）
+- **已有 Miuix 矢量符号兜底**：`14` 个（通用账户类型，含公积金 `RealEstateAgency`、医保 `MedicalIdCard`）
+- **待补齐品牌图标**：`35` 个
 
 ## 放置说明
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 一、通用账户图标（共 17 个：已补齐 3，待补齐 1）
+## 一、通用账户图标（共 17 个：已补齐 1，Miuix 符号 14，待补齐 2）
 
 | # | Drawable 资源名 | 预设名 (`icon`) | 兼容 `iconRes` | 状态 |
 |---:|---|---|---:|---|
@@ -30,12 +30,12 @@
 | 6 | `ic_acc_investment` | 投资账户 | type=4 默认 | Miuix 符号 |
 | 7 | `ic_acc_virtual` | 虚拟账户 | type=6 默认 | Miuix 符号 |
 | 8 | `ic_acc_borrow` | 借贷（别名：债务） | `0` (type=7) | Miuix 符号 |
-| 9 | `ic_acc_gjj` | 公积金 | — | 已补齐 |
-| 10 | `ic_acc_medicare` | 医保 | — | 已补齐 |
+| 9 | `ic_acc_gjj` | 公积金 | — | Miuix 符号 |
+| 10 | `ic_acc_medicare` | 医保 | — | Miuix 符号 |
 | 11 | `ic_acc_fuel` | 加油 | — | Miuix 符号 |
 | 12 | `ic_acc_charge` | 充电 | — | Miuix 符号 |
 | 13 | `ic_acc_nfc` | NFC | — | Miuix 符号 |
-| 14 | `ic_acc_tunion` | 交通联合 | — | Miuix 符号 |
+| 14 | `ic_acc_tunion` | 交通联合 | — | 待补齐 |
 | 15 | `ic_acc_petrochina` | 中国石油 | — | 待补齐 |
 | 16 | `ic_acc_sinopec` | 中国石化 | — | 已补齐 |
 | 17 | `ic_acc_custom` | 自定义 | `28` / 其他类型默认 | Miuix 符号 |
