@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -73,6 +74,41 @@ private fun balanceCalculatorStateFromText(raw: String): CalculatorState {
     val trimmed = raw.trim()
     return if (trimmed.isEmpty()) CalculatorState("0") else CalculatorState(trimmed)
 }
+
+/** Normalized balance representation for unsaved-change detection (credit accounts display debt inverted). */
+private fun normalizedBalanceKey(raw: String, isCredit: Boolean, isEditMode: Boolean): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return if (isEditMode) "" else "0"
+    val cents = Money.yuanStringToCents(trimmed) ?: return "expr:$trimmed"
+    return (if (isCredit) -cents else cents).toString()
+}
+
+private data class AccountEditFormSnapshot(
+    val name: String,
+    val balanceKey: String,
+    val type: Int,
+    val icon: String,
+    val iconRes: Int,
+    val currencyId: Int,
+    val recordNetAssets: Boolean,
+    val isHidden: Boolean,
+    val hideWhenZero: Boolean,
+    val isIncludeBill: Boolean,
+    val participateRanking: Boolean,
+    val showCreditFeeMark: Boolean,
+    val repayDayType: Int,
+    val notifyType: Int,
+    val expireDateMs: Long,
+    val shareId: Long,
+    val selectedBookIds: Set<Long>,
+    val creditLimit: String,
+    val maxLimit: String,
+    val billingDate: String,
+    val repayDate: String,
+    val cardNum: String,
+    val remark: String,
+    val otherInfo: String,
+)
 
 /**
  * Xiaoxing-aligned account creation & editing page (`AccountEditActivity`) styled with Miuix:
@@ -422,6 +458,49 @@ internal fun AccountEditPage(
     }
 
     val keypadVisible = balanceKeypadActive && !imeVisible()
+    fun formSnapshot() = AccountEditFormSnapshot(
+        name = nameState.text.toString(),
+        balanceKey = normalizedBalanceKey(balanceState.text.toString(), selectedType == 2, isEditMode),
+        type = selectedType,
+        icon = selectedIcon,
+        iconRes = selectedIconRes,
+        currencyId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: (existing?.currencyId ?: 0),
+        recordNetAssets = recordNetAssets,
+        isHidden = isHidden,
+        hideWhenZero = hideWhenZero,
+        isIncludeBill = isIncludeBill,
+        participateRanking = participateRanking,
+        showCreditFeeMark = showCreditFeeMark,
+        repayDayType = repayDayType,
+        notifyType = notifyType,
+        expireDateMs = expireDateMs,
+        shareId = shareId,
+        selectedBookIds = selectedBookIds,
+        creditLimit = creditLimitState.text.toString().trim(),
+        maxLimit = maxLimitState.text.toString().trim(),
+        billingDate = billingState.text.toString().trim(),
+        repayDate = repayState.text.toString().trim(),
+        cardNum = cardNumState.text.toString().trim(),
+        remark = remarkState.text.toString().trim(),
+        otherInfo = otherInfoState.text.toString().trim(),
+    )
+    var initialFormSnapshot by remember(existing?.id) { mutableStateOf<AccountEditFormSnapshot?>(null) }
+    LaunchedEffect(existing?.id, curList.isNotEmpty()) {
+        if (initialFormSnapshot == null && (curList.isNotEmpty() || currencies.isEmpty())) {
+            // Let initial seeding (LaunchedEffect(existing?.id) and currency list) settle before baseline capture.
+            withFrameNanos { }
+            initialFormSnapshot = formSnapshot()
+        }
+    }
+    val hasUnsavedChanges = initialFormSnapshot != null && formSnapshot() != initialFormSnapshot
+    // Register exit guard BEFORE keypad back handler so pressing system back collapses the keypad first.
+    val requestExit = rememberUnsavedChangesExitGuard(
+        hasUnsavedChanges = hasUnsavedChanges && !saving,
+        onExit = {
+            collapseBalanceKeypad()
+            if (!saving) onBack()
+        },
+    )
     AppBackHandler(enabled = keypadVisible) {
         collapseBalanceKeypad()
     }
@@ -437,7 +516,14 @@ internal fun AccountEditPage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(
+                        onClick = {
+                            collapseBalanceKeypad()
+                            requestExit()
+                        },
+                        icon = iconBack,
+                        contentDescription = tr("common.back"),
+                    )
                 },
                 actions = {
                     if (existing != null) {

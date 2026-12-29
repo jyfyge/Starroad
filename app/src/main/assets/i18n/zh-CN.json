@@ -2165,5 +2165,8 @@
   "account.detail.expire_overdue_days": "%1$s 已过期 %2$d 天",
   "account.detail.fee_progress_count": "本年还需再消费 %1$d 次可免年费",
   "account.detail.fee_progress_amount": "本年还需再消费 %1$s 可免年费",
-  "account.detail.fee_progress_both": "本年还需再消费 %1$d 次或 %2$s 可免年费"
+  "account.detail.fee_progress_both": "本年还需再消费 %1$d 次或 %2$s 可免年费",
+  "common.unsaved_exit_title": "有未保存的修改",
+  "common.unsaved_exit_message": "当前修改尚未保存，退出后将不会保留。确定要退出吗？",
+  "common.unsaved_exit_confirm": "不保存退出"
 }

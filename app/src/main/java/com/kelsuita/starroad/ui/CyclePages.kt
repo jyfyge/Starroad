@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -673,6 +674,38 @@ private fun CyclePlanCard(
     }
 }
 
+private data class CycleEditFormSnapshot(
+    val name: String,
+    val amount: String,
+    val fee: String,
+    val count: String,
+    val customDays: String,
+    val remark: String,
+    val preferential: String,
+    val interest: String,
+    val detailType: Int,
+    val currencyId: Int,
+    val selectedBigId: Long,
+    val selectedSmallId: Long,
+    val selectedAccountId: Long,
+    val selectedAccount2Id: Long,
+    val frequencyType: Int,
+    val startTimeMs: Long,
+    val endMode: Int,
+    val endTimeMs: Long,
+    val handlingFeeMode: Int,
+    val remainderMode: Int,
+    val feeInCreditLimit: Boolean,
+    val includeRemainingInAccount: Boolean,
+    val isNotInclude: Boolean,
+    val isReimbursement: Boolean,
+    val isPre: Boolean,
+    val bx: Int,
+    val outIncludeHandlingFee: Boolean,
+    val selectedTagIds: List<Long>,
+    val selectedMemberId: Long,
+)
+
 @Composable
 internal fun CycleEditPage(
     planId: Long?,
@@ -784,6 +817,49 @@ internal fun CycleEditPage(
             selectedBigId = first?.bigTypeId ?: 0L
         }
     }
+
+    fun formSnapshot() = CycleEditFormSnapshot(
+        name = nameState.text.toString(),
+        amount = amountState.text.toString(),
+        fee = feeState.text.toString(),
+        count = countState.text.toString(),
+        customDays = customDaysState.text.toString(),
+        remark = remarkState.text.toString(),
+        preferential = preferentialState.text.toString(),
+        interest = interestState.text.toString(),
+        detailType = detailType,
+        currencyId = currencyId,
+        selectedBigId = selectedBigId,
+        selectedSmallId = selectedSmallId,
+        selectedAccountId = selectedAccountId,
+        selectedAccount2Id = selectedAccount2Id,
+        frequencyType = frequencyType,
+        startTimeMs = startTimeMs,
+        endMode = endMode,
+        endTimeMs = endTimeMs,
+        handlingFeeMode = handlingFeeMode,
+        remainderMode = remainderMode,
+        feeInCreditLimit = feeInCreditLimit,
+        includeRemainingInAccount = includeRemainingInAccount,
+        isNotInclude = isNotInclude,
+        isReimbursement = isReimbursement,
+        isPre = isPre,
+        bx = bx,
+        outIncludeHandlingFee = outIncludeHandlingFee,
+        selectedTagIds = selectedTagIds,
+        selectedMemberId = selectedMemberId,
+    )
+    var initialFormSnapshot by remember(planId) { mutableStateOf<CycleEditFormSnapshot?>(null) }
+    val cycleBaselineReady = planId != null ||
+        ((selectedSmallId != 0L || smallCategories.isEmpty()) && (selectedAccountId != 0L || accounts.isEmpty()))
+    LaunchedEffect(planId, cycleBaselineReady) {
+        if (cycleBaselineReady && initialFormSnapshot == null) {
+            withFrameNanos { }
+            initialFormSnapshot = formSnapshot()
+        }
+    }
+    val hasUnsavedChanges = initialFormSnapshot != null && formSnapshot() != initialFormSnapshot
+    val requestExit = rememberUnsavedChangesExitGuard(hasUnsavedChanges, onBack)
 
     val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
     val selectedSmall = smallCategories.firstOrNull { it.id == selectedSmallId }
@@ -921,7 +997,7 @@ internal fun CycleEditPage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     TopBarIconButton(onClick = ::submit, icon = iconOk, contentDescription = tr("common.save"), tint = MiuixTheme.colorScheme.onSurface)

@@ -1231,7 +1231,9 @@ internal fun StarroadApp(
                         }
                     }
 
-                    entry<StarroadRoute.DetailCreate>(swipeDismiss = swipeDismissDir) { route ->
+                    entry<StarroadRoute.DetailCreate>(
+                        swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                    ) { route ->
                         DetailCreatePage(
                             editDetailId = route.editDetailId,
                             initialDateMs = route.initialDateMs,
@@ -1295,7 +1297,9 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.CycleEdit>(swipeDismiss = swipeDismissDir) { route ->
+                    entry<StarroadRoute.CycleEdit>(
+                        swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                    ) { route ->
                         CycleEditPage(
                             planId = route.planId,
                             initialCycleType = route.initialCycleType,
@@ -1409,7 +1413,9 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.BudgetEdit>(swipeDismiss = swipeDismissDir) { route ->
+                    entry<StarroadRoute.BudgetEdit>(
+                        swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                    ) { route ->
                         val bookBudgetGroups by remember(effectiveBookId) {
                             database.budgetDao().observeGroupsByBook(effectiveBookId)
                         }.collectAsState(initial = emptyList())
@@ -1461,7 +1467,9 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.TemplateEdit>(swipeDismiss = swipeDismissDir) { route ->
+                    entry<StarroadRoute.TemplateEdit>(
+                        swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                    ) { route ->
                         TemplateEditPage(
                             templateId = route.templateId,
                             currentBook = currentBook,
@@ -1770,7 +1778,9 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.AccountEdit>(swipeDismiss = swipeDismissDir) { route ->
+                    entry<StarroadRoute.AccountEdit>(
+                        swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                    ) { route ->
                         val existing = route.accountId?.let { id -> accounts.firstOrNull { it.id == id } }
                         AccountEditPage(
                             existing = existing,

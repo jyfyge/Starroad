@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -130,6 +131,39 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+
+private data class DetailCreateFormSnapshot(
+    val bookId: Long,
+    val detailType: Int,
+    val amountExpression: String,
+    val selectedBigId: Long,
+    val selectedSmallId: Long,
+    val selectedAccountId: Long,
+    val selectedAccount2Id: Long,
+    val multiAccounts: List<AccountAllocation>,
+    val currencyId: Int,
+    val overrideBookAmountCents: Long?,
+    val overrideAccountAmountCents: Long?,
+    val overrideAccount2AmountCents: Long?,
+    val timeMs: Long,
+    val borrowDateMs: Long,
+    val selectedTagIds: List<Long>,
+    val selectedShopId: Long,
+    val selectedMemberId: Long,
+    val memberSplits: List<Pair<Long, Long>>,
+    val attachedImagePath: String?,
+    val locationId: Long,
+    val preferentialCents: Long,
+    val handlingFeeCents: Long,
+    val outIncludeHandlingFee: Boolean,
+    val interestCents: Long,
+    val isPre: Boolean,
+    val bx: Int,
+    val isReimbursement: Boolean,
+    val isNotInclude: Boolean,
+    val refunds: List<RefundDraft>,
+    val remark: String,
+)
 
 @Composable
 internal fun DetailCreatePage(
@@ -609,6 +643,8 @@ internal fun DetailCreatePage(
     val timeOnlyFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
+    var baselineVersion by remember(editDetailId) { mutableIntStateOf(0) }
+
     fun evaluateCalcIfValid(): CalculatorState? {
         if (calcState.error) {
             onShowNotice(tr("detail.create.keypad_error"))
@@ -737,6 +773,7 @@ internal fun DetailCreatePage(
                         if (RestartResetKeys.SHOP in resets) {
                             selectedShopId = 0L
                         }
+                        baselineVersion++
                     } else {
                         onBack()
                     }
@@ -744,6 +781,59 @@ internal fun DetailCreatePage(
             }
         }
     }
+
+    fun formSnapshot() = DetailCreateFormSnapshot(
+        bookId = currentBook?.id ?: 0L,
+        detailType = detailType,
+        amountExpression = calcState.expression,
+        selectedBigId = selectedBigId,
+        selectedSmallId = selectedSmallId,
+        selectedAccountId = selectedAccountId,
+        selectedAccount2Id = selectedAccount2Id,
+        multiAccounts = multiAccounts,
+        currencyId = currencyId,
+        overrideBookAmountCents = overrideBookAmountCents,
+        overrideAccountAmountCents = overrideAccountAmountCents,
+        overrideAccount2AmountCents = overrideAccount2AmountCents,
+        timeMs = timeMs,
+        borrowDateMs = borrowDateMs,
+        selectedTagIds = selectedTagIds,
+        selectedShopId = selectedShopId,
+        selectedMemberId = selectedMemberId,
+        memberSplits = memberSplits,
+        attachedImagePath = attachedImagePath,
+        locationId = locationId,
+        preferentialCents = preferentialCents,
+        handlingFeeCents = handlingFeeCents,
+        outIncludeHandlingFee = outIncludeHandlingFee,
+        interestCents = interestCents,
+        isPre = isPre,
+        bx = bx,
+        isReimbursement = isReimbursement,
+        isNotInclude = isNotInclude,
+        refunds = refunds,
+        remark = remarkState.text.toString(),
+    )
+    var initialFormSnapshot by remember(editDetailId, baselineVersion) {
+        mutableStateOf<DetailCreateFormSnapshot?>(null)
+    }
+    val detailBaselineReady = isEditingLoaded && (
+        editDetailId != null ||
+            ((selectedSmallId != 0L || typedSmalls.isEmpty()) &&
+                (selectedAccountId != 0L || accounts.isEmpty()) &&
+                (selectedMemberId != 0L || defaultMemberId == 0L))
+        )
+    LaunchedEffect(detailBaselineReady, editDetailId, baselineVersion) {
+        if (detailBaselineReady && initialFormSnapshot == null) {
+            withFrameNanos { }
+            initialFormSnapshot = formSnapshot()
+        }
+    }
+    val hasUnsavedChanges = isEditingLoaded && initialFormSnapshot != null && formSnapshot() != initialFormSnapshot
+    val requestExit = rememberUnsavedChangesExitGuard(
+        hasUnsavedChanges = hasUnsavedChanges,
+        onExit = onBack,
+    )
 
     // System read-only view for detail_type == 4
     val sys = loadedSystemDetail
@@ -854,7 +944,7 @@ internal fun DetailCreatePage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (editDetailId == null) {
