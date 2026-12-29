@@ -90,10 +90,11 @@ internal fun LazyListScope.settingsDirectoryItems(
                 nodes.forEach { node ->
                     val accent = node.iconAccent ?: SettingsAccents.Blue
                     val iconVec = node.icon ?: iconSettings
-                    val summary = if (node.route == StarroadRoute.About) {
-                        tr("settings.about_summary", BuildConfig.VERSION_NAME)
-                    } else null
-                    val endText = if (node.route == StarroadRoute.BookData) currentBookName else null
+                    val endText = when (node.route) {
+                        StarroadRoute.BookData -> currentBookName
+                        StarroadRoute.About -> BuildConfig.VERSION_NAME.takeIf { it.isNotBlank() }
+                        else -> null
+                    }
                     SettingsEntryRow(
                         title = tr(node.titleKey),
                         modifier = if (node.route == StarroadRoute.DeveloperOptions) {
@@ -106,7 +107,6 @@ internal fun LazyListScope.settingsDirectoryItems(
                         } else {
                             null
                         },
-                        summary = summary,
                         endText = endText,
                         selected = selectedRoot == node.route,
                         onClick = { onSelectRoot(node.route) },
