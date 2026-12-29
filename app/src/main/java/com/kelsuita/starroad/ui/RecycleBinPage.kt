@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.InterceptBack
 import com.kelsuita.starroad.data.DataDisplayConfig
@@ -474,8 +473,8 @@ private fun RecycleSelectableRow(
             startAction = if (selectionMode) {
                 {
                     Checkbox(
-                        state = ToggleableState(selected),
-                        onClick = onClick,
+                        checked = selected,
+                        onCheckedChange = { onClick() },
                     )
                 }
             } else {

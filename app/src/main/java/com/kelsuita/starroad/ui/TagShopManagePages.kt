@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -455,8 +454,8 @@ internal fun TagManagePage(
                                                     ) {
                                                         if (batchMode) {
                                                             Checkbox(
-                                                                state = ToggleableState(checked),
-                                                                onClick = { handleTagTap(tag) },
+                                                                checked = checked,
+                                                                onCheckedChange = { handleTagTap(tag) },
                                                             )
                                                         }
                                                         ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 30, 16, 8)
@@ -1318,8 +1317,8 @@ internal fun ShopManagePage(
                                                     ) {
                                                         if (batchMode) {
                                                             Checkbox(
-                                                                state = ToggleableState(checked),
-                                                                onClick = { handleShopTap(shop) },
+                                                                checked = checked,
+                                                                onCheckedChange = { handleShopTap(shop) },
                                                             )
                                                         }
                                                         ShopAvatarBadge(shop = shop, sizeDp = 34)

@@ -989,8 +989,8 @@ internal fun DetailMemberPickerSheet(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Checkbox(
-                                        state = ToggleableState(checked),
-                                        onClick = {
+                                        checked = checked,
+                                        onCheckedChange = {
                                             pickedIds = if (checked) pickedIds - m.id else pickedIds + m.id
                                             customAmounts = customAmounts - m.id
                                         },

@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.kelsuita.starroad.data.AccountingSettings
@@ -319,8 +318,8 @@ internal fun AccountingSettingsPage(
                 ) {
                     Text(resetItemLabel(key), style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                     Checkbox(
-                        state = ToggleableState(checked),
-                        onClick = {
+                        checked = checked,
+                        onCheckedChange = {
                             val next = if (checked) settings.restartResetItems - key else settings.restartResetItems + key
                             onUpdate(settings.copy(restartResetItems = next))
                         },
@@ -679,8 +678,8 @@ private fun ActionOptionsReorderCard(
             },
             endActions = {
                 Checkbox(
-                    state = ToggleableState(opt.visible),
-                    onClick = { onToggle(opt.id) },
+                    checked = opt.visible,
+                    onCheckedChange = { onToggle(opt.id) },
                 )
             },
             onClick = { onToggle(opt.id) },

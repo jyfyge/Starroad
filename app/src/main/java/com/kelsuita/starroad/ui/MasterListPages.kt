@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.StarroadApplication
 import com.kelsuita.starroad.data.db.BookEntity
@@ -299,8 +298,8 @@ internal fun MemberManagePage(
                                             ) {
                                                 if (batchMode) {
                                                     Checkbox(
-                                                        state = ToggleableState(checked),
-                                                        onClick = { handleMemberTap(member) },
+                                                        checked = checked,
+                                                        onCheckedChange = { handleMemberTap(member) },
                                                     )
                                                 }
                                                 MemberAvatarBadge(member = member, sizeDp = 36)

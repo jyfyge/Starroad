@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.Languages
@@ -787,8 +786,8 @@ internal fun AccountEditPage(
                     title = tr("account.edit.books_all"),
                     endActions = {
                         Checkbox(
-                            state = ToggleableState(selectedBookIds.isEmpty()),
-                            onClick = { selectedBookIds = emptySet() },
+                            checked = selectedBookIds.isEmpty(),
+                            onCheckedChange = { selectedBookIds = emptySet() },
                         )
                     },
                     onClick = { selectedBookIds = emptySet() },
@@ -799,8 +798,8 @@ internal fun AccountEditPage(
                         title = book.name,
                         endActions = {
                             Checkbox(
-                                state = ToggleableState(checked),
-                                onClick = {
+                                checked = checked,
+                                onCheckedChange = {
                                     selectedBookIds = if (checked) {
                                         selectedBookIds - book.id
                                     } else {

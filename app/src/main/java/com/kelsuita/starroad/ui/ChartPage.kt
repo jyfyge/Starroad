@@ -47,7 +47,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -816,8 +815,8 @@ internal fun ChartPage(
                                 title = b.name,
                                 endActions = {
                                     Checkbox(
-                                        state = ToggleableState(checked),
-                                        onClick = {
+                                        checked = checked,
+                                        onCheckedChange = {
                                             updateCustomBookIds(if (checked) customBookIds - b.id else customBookIds + b.id)
                                             allBooksScope = false
                                         },
