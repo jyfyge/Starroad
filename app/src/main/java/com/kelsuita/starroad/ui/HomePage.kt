@@ -504,7 +504,6 @@ internal fun HomePage(
                         onRefresh = { isRefreshing = true },
                         pullToRefreshState = pullToRefreshState,
                         contentPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
-                        topAppBarScrollBehavior = scrollBehavior,
                         refreshTexts = listOf(
                             tr("home.pull.pulling"),
                             tr("home.pull.release"),
@@ -516,7 +515,9 @@ internal fun HomePage(
                             state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .scrollEndHaptic(),
+                                .scrollEndHaptic()
+                                .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
+                                .nestedScroll(scrollBehavior.nestedScrollConnection),
                             overscrollEffect = null,
                             contentPadding = PaddingValues(
                                 start = 12.dp,
