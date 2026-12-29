@@ -62,6 +62,7 @@ internal fun StarroadTopAppBar(
     scrollBehavior: ScrollBehavior? = null,
     centerObstructionStart: Dp = Dp.Unspecified,
     titleAlpha: () -> Float = { 1f },
+    fadeTitleWithGlassRail: Boolean = false,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     showAlternateButtons: Boolean? = null,
@@ -88,17 +89,18 @@ internal fun StarroadTopAppBar(
     val glassRail = LocalGlassRailState.current
     val resolvedCenterObstructionStart = when {
         centerObstructionStart != Dp.Unspecified -> centerObstructionStart
-        glassRail != null && !glassRail.expanded && glassRail.collapsedWidth > 0.dp -> glassRail.collapsedStart
+        fadeTitleWithGlassRail && glassRail != null && !glassRail.expanded && glassRail.collapsedWidth > 0.dp ->
+            glassRail.collapsedStart
         else -> Dp.Unspecified
     }
-    val resolvedTitleAlpha: () -> Float = if (glassRail != null) {
+    val resolvedTitleAlpha: () -> Float = if (fadeTitleWithGlassRail && glassRail != null) {
         { titleAlpha() * glassRail.progress }
     } else {
         titleAlpha
     }
     val baseContentModifier = Modifier
         .horizontalCutoutPadding()
-        .railStartPadding()
+        .railStartPadding(clearCollapsedCapsule = !fadeTitleWithGlassRail)
     if (glass && backdrop != null) {
         val bandBrush = remember(pageBackground) {
             GlassTopAppBarDefaults.bandBrush(pageBackground)

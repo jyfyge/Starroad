@@ -605,6 +605,7 @@ internal fun SettingsHomeScreen(
                     backdrop = pageBackdrop,
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
+                    fadeTitleWithGlassRail = !showBackButton,
                     navigationIcon = {
                         if (showBackButton) {
                             TopBarIconButton(

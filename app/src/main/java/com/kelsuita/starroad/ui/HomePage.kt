@@ -414,6 +414,7 @@ internal fun HomePage(
                     expandable = !etaBookPickerEnabled || etaLargeTitleEnabled,
                     forceCompact = etaBookPickerEnabled && !etaLargeTitleEnabled,
                     glass = blurActive,
+                    fadeTitleWithGlassRail = !etaBookPickerEnabled,
                     pageBackground = pageBackground,
                     backdrop = if (etaBookPickerEnabled) {
                         if (blurActive) contentBackdrop else null

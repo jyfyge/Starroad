@@ -360,9 +360,19 @@ internal val LocalRailInset = compositionLocalOf { 0.dp }
 internal val LocalGlassRailState = compositionLocalOf<GlassNavigationRailState?> { null }
 
 /** Reads [GlassNavigationRailState.progress] during layout only, matching Miuix OS4 SettingsShell. */
-internal class GlassRailWindowInsets(private val rail: GlassNavigationRailState) : WindowInsets {
+internal class GlassRailWindowInsets(
+    private val rail: GlassNavigationRailState,
+    private val clearCollapsedCapsule: Boolean = false,
+) : WindowInsets {
     private fun width(density: Density): Int = with(density) {
-        ((GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * rail.progress).roundToPx()
+        val expandedW = GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
+        val collapsedW = if (clearCollapsedCapsule && rail.collapsedWidth > 0.dp) {
+            rail.collapsedStart + rail.collapsedWidth + 8.dp
+        } else {
+            0.dp
+        }
+        val currentW = collapsedW + (expandedW - collapsedW) * rail.progress
+        currentW.roundToPx().coerceAtLeast(0)
     }
 
     override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
@@ -376,10 +386,12 @@ internal class GlassRailWindowInsets(private val rail: GlassNavigationRailState)
 }
 
 @Composable
-internal fun Modifier.railStartPadding(): Modifier {
+internal fun Modifier.railStartPadding(clearCollapsedCapsule: Boolean = false): Modifier {
     val glassRail = LocalGlassRailState.current
     if (glassRail != null) {
-        val insets = remember(glassRail) { GlassRailWindowInsets(glassRail) }
+        val insets = remember(glassRail, clearCollapsedCapsule) {
+            GlassRailWindowInsets(glassRail, clearCollapsedCapsule)
+        }
         return this.padding(insets.asPaddingValues())
     }
     val staticInset = LocalRailInset.current

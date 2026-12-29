@@ -1837,7 +1837,7 @@ internal fun StarroadApp(
                                 onOpenExternalRoute = ::pushRoute,
                                 railInset = effectiveTargetRailInset,
                                 contentPaneWidth = contentPaneWidth,
-                                cutoutStart = cutoutStart,
+                                cutoutStart = if (hasDockedStartRail) 0.dp else cutoutStart,
                                 cutoutEnd = cutoutEnd,
                                 outerPadding = PaddingValues(0.dp),
                                 useGlassRail = useGlassRail,

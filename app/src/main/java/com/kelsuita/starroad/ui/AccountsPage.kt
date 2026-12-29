@@ -208,6 +208,7 @@ internal fun AccountsPage(
                     backdrop = contentBackdrop,
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
+                    fadeTitleWithGlassRail = true,
                     actions = {
                         TopBarIconButton(
                             onClick = onOpenAddAccount,
