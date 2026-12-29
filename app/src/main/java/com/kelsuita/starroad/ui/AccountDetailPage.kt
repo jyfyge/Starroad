@@ -39,10 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -587,17 +584,11 @@ internal fun AccountDetailPage(
                         }
                     }
 
-                    // 2. Themed gradient main balance banner (aligned with Xiaoxing account_detail_activity_header)
+                    // 2. Native Miuix main balance banner card (aligned with Xiaoxing account_detail_activity_header)
                     item(key = "header") {
-                        val primaryColor = MiuixTheme.colorScheme.primary
-                        val bannerFg = MiuixTheme.colorScheme.onPrimary
-                        val gradientEnd = if (bannerFg.luminance() > 0.5f) {
-                            lerp(primaryColor, Color.Black, 0.18f)
-                        } else {
-                            lerp(primaryColor, Color.White, 0.14f)
-                        }
-                        val bannerMuted = bannerFg.copy(alpha = 0.80f)
-                        val bannerSubtleBg = bannerFg.copy(alpha = 0.16f)
+                        val bannerFg = MiuixTheme.colorScheme.onSurface
+                        val bannerMuted = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        val bannerSubtleBg = MiuixTheme.colorScheme.secondaryContainer
 
                         val displayPrimaryCents = when (account.type) {
                             2 -> -balanceCents
@@ -624,16 +615,10 @@ internal fun AccountDetailPage(
                                 ?.replace(" ", "")?.chunked(4)?.joinToString(" ")
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .squircleClip(AppCardRadius)
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(primaryColor, gradientEnd),
-                                    ),
-                                )
-                                .padding(16.dp),
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(16.dp),
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 // Top row: icon + dynamic title (+ optional 已免年费 pill)
@@ -664,7 +649,7 @@ internal fun AccountDetailPage(
                                         Text(
                                             text = accountTypeLabel(account.type, accountGroups),
                                             style = MiuixTheme.textStyles.footnote2,
-                                            color = bannerFg.copy(alpha = 0.65f),
+                                            color = bannerMuted.copy(alpha = 0.80f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -672,14 +657,14 @@ internal fun AccountDetailPage(
                                     if (feeWaived) {
                                         Box(
                                             modifier = Modifier
-                                                .squircleSurface(bannerSubtleBg, 10.dp)
+                                                .squircleSurface(MiuixTheme.colorScheme.tertiaryContainer, 10.dp)
                                                 .clickable { openFeeSheet() }
                                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                                         ) {
                                             Text(
                                                 text = tr("account.detail.banner_fee_waived_badge"),
                                                 style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
-                                                color = bannerFg,
+                                                color = MiuixTheme.colorScheme.onTertiaryContainer,
                                             )
                                         }
                                     }
