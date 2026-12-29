@@ -365,6 +365,13 @@ internal fun ThemeSettingsPage(
                                 checked = appearance.swipeBackEnabled,
                                 onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
                             )
+                            SwitchPreference(
+                                title = tr("theme.use_system_toast"),
+                                modifier = Modifier.preferenceFlashTarget("theme.use_system_toast"),
+                                summary = tr("theme.use_system_toast_summary"),
+                                checked = appearance.useSystemToast,
+                                onCheckedChange = { onUpdateAppearance(appearance.copy(useSystemToast = it)) },
+                            )
                             AppDropdownPreference(
                                 title = tr("settings.pager_gesture"),
                                 modifier = Modifier.preferenceFlashTarget("settings.pager_gesture"),

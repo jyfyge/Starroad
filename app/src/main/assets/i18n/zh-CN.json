@@ -755,6 +755,8 @@
   "settings.predictive_back_fix_summary": "使用应用内置预览动画接管部分不回调进度的设备",
   "settings.swipe_back": "横移返回手势",
   "settings.swipe_back_summary": "允许边缘横滑返回上一级页面",
+  "theme.use_system_toast": "使用系统标准 Toast",
+  "theme.use_system_toast_summary": "开启后应用内轻提示使用系统标准 Toast，关闭则使用应用内 Snackbar",
   "settings.pager_gesture": "页面切换手势",
   "settings.pager_gesture_summary": "选择滑动切换页面的交互方式",
   "settings.pager_gesture_native": "原生 Pager",

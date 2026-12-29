@@ -1,5 +1,6 @@
 package com.kelsuita.starroad
 
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -664,11 +665,15 @@ internal fun StarroadApp(
     }
 
     fun showNotice(message: String) {
-        scope.launch {
-            snackbarHostState.showSnackbar(
-                message = message,
-                duration = SnackbarDuration.Custom(durationMillis = 2500),
-            )
+        if (appearance.useSystemToast) {
+            Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    duration = SnackbarDuration.Custom(durationMillis = 2500),
+                )
+            }
         }
     }
 
@@ -786,14 +791,16 @@ internal fun StarroadApp(
             containerColor = pageBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
-                SnackbarHost(
-                    state = snackbarHostState,
-                    modifier = Modifier
-                        .padding(
-                            bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
-                                if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
-                        ),
-                )
+                if (!appearance.useSystemToast) {
+                    SnackbarHost(
+                        state = snackbarHostState,
+                        modifier = Modifier
+                            .padding(
+                                bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
+                                    if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
+                            ),
+                    )
+                }
             },
         ) { _ ->
             Box(
