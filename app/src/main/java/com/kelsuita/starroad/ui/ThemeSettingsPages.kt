@@ -96,6 +96,7 @@ internal fun ThemeSettingsPage(
     onOpenNavBar: () -> Unit,
     onOpenCustomHome: () -> Unit,
     onOpenDetailStyle: () -> Unit,
+    onOpenDividerSettings: () -> Unit,
 ) {
     val activity = LocalActivity.current
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -161,7 +162,7 @@ internal fun ThemeSettingsPage(
                                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                             ) {
-                                Column {
+                                OptionDividerColumn {
                                     val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
                                     AppDropdownPreference(
                                         title = tr("theme.key_color"),
@@ -186,7 +187,7 @@ internal fun ThemeSettingsPage(
                                         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                                         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                                     ) {
-                                        Column {
+                                        OptionDividerColumn {
                                             AppDropdownPreference(
                                                 title = tr("theme.palette_style"),
                                                 modifier = Modifier.preferenceFlashTarget("theme.palette_style"),
@@ -258,6 +259,11 @@ internal fun ThemeSettingsPage(
                                 title = tr("detail_style.title"),
                                 modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
                                 onClick = onOpenDetailStyle,
+                            )
+                            ArrowPreference(
+                                title = tr("divider_settings.title"),
+                                modifier = Modifier.preferenceFlashTarget("divider_settings.entry"),
+                                onClick = onOpenDividerSettings,
                             )
                             SwitchPreference(
                                 title = tr("theme.hide_system_details"),
@@ -934,7 +940,12 @@ internal fun DetailListStylePage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "detail_style_preview") {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                            showDividers = false,
+                        ) {
                             DetailListRow(
                                 detail = previewDetail,
                                 accountName = tr("detail_style.preview_account"),
@@ -974,6 +985,75 @@ internal fun DetailListStylePage(
                             SwitchPreference(title = tr("detail_style.image"), checked = style.showImage, onCheckedChange = { updateStyle { copy(showImage = it) } })
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DividerSettingsPage(
+    displaySettings: DisplaySettings,
+    onUpdateDisplay: (DisplaySettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    val dividers = displaySettings.dataDisplay.dividers
+
+    fun updateDividers(block: com.kelsuita.starroad.data.DividerConfig.() -> com.kelsuita.starroad.data.DividerConfig) {
+        onUpdateDisplay(
+            displaySettings.copy(
+                dataDisplay = displaySettings.dataDisplay.copy(dividers = dividers.block()),
+            ),
+        )
+    }
+
+    SettingsScaffold(
+        title = tr("divider_settings.title"),
+        onBack = onBack,
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = AppCardRadius,
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            SwitchPreference(
+                title = tr("divider_settings.show"),
+                modifier = Modifier.preferenceFlashTarget("divider_settings.show"),
+                summary = tr("divider_settings.show_summary"),
+                checked = dividers.enabled,
+                onCheckedChange = { updateDividers { copy(enabled = it) } },
+            )
+            AnimatedVisibility(
+                visible = dividers.enabled,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                OptionDividerColumn {
+                    SwitchPreference(
+                        title = tr("divider_settings.detail"),
+                        modifier = Modifier.preferenceFlashTarget("divider_settings.detail"),
+                        checked = dividers.detailDividers,
+                        onCheckedChange = { updateDividers { copy(detailDividers = it) } },
+                    )
+                    SwitchPreference(
+                        title = tr("divider_settings.budget"),
+                        modifier = Modifier.preferenceFlashTarget("divider_settings.budget"),
+                        checked = dividers.budgetDividers,
+                        onCheckedChange = { updateDividers { copy(budgetDividers = it) } },
+                    )
+                    SwitchPreference(
+                        title = tr("divider_settings.account"),
+                        modifier = Modifier.preferenceFlashTarget("divider_settings.account"),
+                        checked = dividers.accountDividers,
+                        onCheckedChange = { updateDividers { copy(accountDividers = it) } },
+                    )
+                    SwitchPreference(
+                        title = tr("divider_settings.other_options"),
+                        modifier = Modifier.preferenceFlashTarget("divider_settings.other_options"),
+                        summary = tr("divider_settings.other_options_summary"),
+                        checked = dividers.otherOptionDividers,
+                        onCheckedChange = { updateDividers { copy(otherOptionDividers = it) } },
+                    )
                 }
             }
         }

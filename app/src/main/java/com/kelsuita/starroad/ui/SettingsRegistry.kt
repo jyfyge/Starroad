@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -102,6 +103,7 @@ internal fun SettingsDetailContent(
     onNavigate: (StarroadRoute) -> Unit,
     onBack: () -> Unit,
 ) {
+    CompositionLocalProvider(LocalOptionCardDividers provides LocalDividerConfig.current.showOtherOption) {
     when (route) {
         StarroadRoute.BookData -> BookDataSettingsPage(
             currentBook = deps.currentBook,
@@ -327,6 +329,7 @@ internal fun SettingsDetailContent(
             onOpenNavBar = { onNavigate(StarroadRoute.NavBarSettings) },
             onOpenCustomHome = { onNavigate(StarroadRoute.CustomHome) },
             onOpenDetailStyle = { onNavigate(StarroadRoute.DetailListStyle) },
+            onOpenDividerSettings = { onNavigate(StarroadRoute.DividerSettings) },
         )
 
         StarroadRoute.CustomFont -> CustomFontSettingsPage(
@@ -355,6 +358,12 @@ internal fun SettingsDetailContent(
         )
 
         StarroadRoute.DetailListStyle -> DetailListStylePage(
+            displaySettings = deps.displaySettings,
+            onUpdateDisplay = deps.onUpdateDisplaySettings,
+            onBack = onBack,
+        )
+
+        StarroadRoute.DividerSettings -> DividerSettingsPage(
             displaySettings = deps.displaySettings,
             onUpdateDisplay = deps.onUpdateDisplaySettings,
             onBack = onBack,
@@ -506,6 +515,7 @@ internal fun SettingsDetailContent(
 
         else -> Unit
     }
+    }
 }
 
 /**
@@ -579,6 +589,9 @@ internal fun NavEntryBuilder.registerSettingsDetailEntries(
         SettingsDetailContent(route, deps, onNavigate, onBack)
     }
     entry<StarroadRoute.DetailListStyle>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.DividerSettings>(swipeDismiss = swipeDismiss) { route ->
         SettingsDetailContent(route, deps, onNavigate, onBack)
     }
     entry<StarroadRoute.FeatureSwitches>(swipeDismiss = swipeDismiss) { route ->

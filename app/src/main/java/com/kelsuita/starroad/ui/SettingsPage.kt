@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -539,6 +540,7 @@ internal fun SettingsHomeScreen(
         buildSettingsSearchIndex(developerMode, features)
     }
 
+    CompositionLocalProvider(LocalOptionCardDividers provides LocalDividerConfig.current.showOtherOption) {
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -626,5 +628,6 @@ internal fun SettingsHomeScreen(
                 onSelectSearchEntry(entry)
             },
         )
+    }
     }
 }

@@ -407,6 +407,45 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 flashKey = "detail_style.big_category",
             ),
             SettingsNode(
+                key = "divider_settings.entry",
+                route = StarroadRoute.DividerSettings,
+                titleKey = "divider_settings.title",
+                keywords = listOf("分隔线", "分割线", "线条", "divider"),
+                flashKey = "divider_settings.show",
+                items = listOf(
+                    SettingsItemSpec(
+                        key = "divider_settings.show",
+                        titleKey = "divider_settings.show",
+                        keywords = listOf("显示分隔线", "分隔线", "分割线", "divider"),
+                        flashKey = "divider_settings.show",
+                    ),
+                    SettingsItemSpec(
+                        key = "divider_settings.detail",
+                        titleKey = "divider_settings.detail",
+                        keywords = listOf("明细分隔线", "账单分隔线", "分隔线"),
+                        flashKey = "divider_settings.detail",
+                    ),
+                    SettingsItemSpec(
+                        key = "divider_settings.budget",
+                        titleKey = "divider_settings.budget",
+                        keywords = listOf("预算分隔线", "分隔线"),
+                        flashKey = "divider_settings.budget",
+                    ),
+                    SettingsItemSpec(
+                        key = "divider_settings.account",
+                        titleKey = "divider_settings.account",
+                        keywords = listOf("账户分隔线", "分隔线"),
+                        flashKey = "divider_settings.account",
+                    ),
+                    SettingsItemSpec(
+                        key = "divider_settings.other_options",
+                        titleKey = "divider_settings.other_options",
+                        keywords = listOf("其他选项分隔线", "设置分隔线", "选项分隔线", "分隔线"),
+                        flashKey = "divider_settings.other_options",
+                    ),
+                ),
+            ),
+            SettingsNode(
                 key = "settings.navigation",
                 route = StarroadRoute.NavBarSettings,
                 titleKey = "settings.navigation",

@@ -441,6 +441,7 @@ internal fun MiuixExpandArrow(
 @Composable
 internal fun MiuixExpandableContent(
     expanded: Boolean,
+    showDividers: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AnimatedVisibility(
@@ -448,6 +449,11 @@ internal fun MiuixExpandableContent(
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
     ) {
-        Column(content = content)
+        Column {
+            val columnScope = this
+            DividedVerticalLayout(showDividers = showDividers) {
+                columnScope.content()
+            }
+        }
     }
 }

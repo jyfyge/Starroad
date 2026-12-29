@@ -96,6 +96,7 @@ import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
 import com.kelsuita.starroad.ui.LocalAccountNames
 import com.kelsuita.starroad.ui.LocalBlurActive
+import com.kelsuita.starroad.ui.LocalDividerConfig
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.LocalRailInset
 import com.kelsuita.starroad.ui.PreferenceFlash
@@ -257,6 +258,7 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object NavBarSettings : StarroadRoute
     @Serializable data object CustomHome : StarroadRoute
     @Serializable data object DetailListStyle : StarroadRoute
+    @Serializable data object DividerSettings : StarroadRoute
     @Serializable data object FeatureSwitches : StarroadRoute
     @Serializable data object DeveloperOptions : StarroadRoute
     @Serializable data object Notifications : StarroadRoute
@@ -790,6 +792,7 @@ internal fun StarroadApp(
         LocalBackInterceptor provides backInterceptor,
         LocalRailInset provides contentRailInset,
         LocalAccountNames provides allAccountNames,
+        LocalDividerConfig provides displaySettings.dataDisplay.dividers,
     ) {
         // Compose RootBackCoordinator before Scaffold/NavDisplay so page-local overlays/sheets and
         // NavDisplay's own back handler register later (higher LIFO priority) and keep ownership.

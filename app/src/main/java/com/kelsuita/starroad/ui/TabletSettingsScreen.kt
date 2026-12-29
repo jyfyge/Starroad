@@ -155,7 +155,10 @@ internal fun TabletSettingsScreen(
                     .clipToBounds()
                     .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.End)),
             ) {
-                CompositionLocalProvider(LocalRailInset provides railInset) {
+                CompositionLocalProvider(
+                    LocalRailInset provides railInset,
+                    LocalOptionCardDividers provides LocalDividerConfig.current.showOtherOption,
+                ) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         containerColor = pageBackground,

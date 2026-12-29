@@ -90,8 +90,23 @@ data class DetailListStyleConfig(
 )
 
 @Serializable
+data class DividerConfig(
+    val enabled: Boolean = false,
+    val detailDividers: Boolean = false,
+    val budgetDividers: Boolean = false,
+    val accountDividers: Boolean = false,
+    val otherOptionDividers: Boolean = false,
+) {
+    val showDetail: Boolean get() = enabled && detailDividers
+    val showBudget: Boolean get() = enabled && budgetDividers
+    val showAccount: Boolean get() = enabled && accountDividers
+    val showOtherOption: Boolean get() = enabled && otherOptionDividers
+}
+
+@Serializable
 data class DataDisplayConfig(
     val detailStyle: DetailListStyleConfig = DetailListStyleConfig(),
+    val dividers: DividerConfig = DividerConfig(),
     val hideSystemDetails: Boolean = true,
     val showRecordTime: Boolean = true,
     val shortDate: Boolean = true,

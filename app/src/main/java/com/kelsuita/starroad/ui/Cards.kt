@@ -27,11 +27,14 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
@@ -39,9 +42,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.kelsuita.starroad.data.DividerConfig
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.DividerDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextField
@@ -79,31 +86,147 @@ internal fun CardSection(
     }
 }
 
+internal val ZeroCardMargin = PaddingValues(0.dp)
+
+private class DividerYsHolder {
+    var ys: FloatArray = FloatArray(0)
+}
+
+/** Official Miuix 0.9.5-rc07 [HorizontalDivider] with 16.dp horizontal inset. */
+@Composable
+internal fun ItemDivider(
+    modifier: Modifier = Modifier,
+    horizontalInset: Dp = 16.dp,
+) {
+    HorizontalDivider(
+        modifier = modifier.padding(horizontal = horizontalInset),
+        thickness = DividerDefaults.Thickness,
+        color = DividerDefaults.DividerColor,
+    )
+}
+
+/**
+ * Vertical container that draws official Miuix [DividerDefaults.Thickness] / [DividerDefaults.DividerColor]
+ * horizontal dividers strictly between adjacent visible (`height > 0`) children. Keeps the exact same
+ * composition tree when [showDividers] toggles so inner switches/animations never reset.
+ */
+@Composable
+internal fun DividedVerticalLayout(
+    showDividers: Boolean,
+    modifier: Modifier = Modifier,
+    horizontalInset: Dp = 16.dp,
+    thickness: Dp = DividerDefaults.Thickness,
+    color: Color = DividerDefaults.DividerColor,
+    content: @Composable () -> Unit,
+) {
+    val holder = remember { DividerYsHolder() }
+    val density = LocalDensity.current
+    val insetPx = with(density) { horizontalInset.toPx() }
+    val thicknessPx = with(density) { thickness.toPx() }
+    val thicknessInt = thicknessPx.roundToInt().coerceAtLeast(1)
+    Layout(
+        content = content,
+        modifier = modifier.drawWithContent {
+            drawContent()
+            if (showDividers) {
+                val ys = holder.ys
+                if (ys.isNotEmpty() && size.width > insetPx * 2f) {
+                    for (i in ys.indices) {
+                        val y = ys[i]
+                        drawLine(
+                            color = color,
+                            start = Offset(insetPx, y),
+                            end = Offset(size.width - insetPx, y),
+                            strokeWidth = thicknessPx,
+                        )
+                    }
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val childConstraints = constraints.copy(minHeight = 0)
+        val placeables = measurables.map { it.measure(childConstraints) }
+        val visibleCount = if (showDividers) placeables.count { it.height > 0 } else 0
+        val dividerCount = if (showDividers) (visibleCount - 1).coerceAtLeast(0) else 0
+        val dividerYs = if (dividerCount > 0) FloatArray(dividerCount) else FloatArray(0)
+        val totalHeight = placeables.sumOf { it.height } + dividerCount * thicknessInt
+        val width = maxOf(constraints.minWidth, placeables.maxOfOrNull { it.width } ?: 0)
+            .coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = totalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(width, height) {
+            var y = 0
+            var seenVisible = 0
+            var dIdx = 0
+            for (p in placeables) {
+                if (showDividers && p.height > 0) {
+                    if (seenVisible > 0) {
+                        dividerYs[dIdx++] = y + thicknessInt / 2f
+                        y += thicknessInt
+                    }
+                    p.placeRelative(0, y)
+                    y += p.height
+                    seenVisible++
+                } else {
+                    p.placeRelative(0, y)
+                    y += p.height
+                }
+            }
+            holder.ys = dividerYs
+        }
+    }
+}
+
+/** Vertical container for nested option blocks (e.g. inside AnimatedVisibility in settings cards). */
+@Composable
+internal fun OptionDividerColumn(
+    modifier: Modifier = Modifier,
+    showDividers: Boolean = LocalOptionCardDividers.current,
+    content: @Composable () -> Unit,
+) {
+    DividedVerticalLayout(
+        showDividers = showDividers,
+        modifier = modifier.fillMaxWidth(),
+        content = content,
+    )
+}
+
 /**
  * Starroad card delegating directly to Miuix's official [MiuixCard], which renders
  * Miuix's native G2 continuous squircle (`squircleSurface`, extension = 1.1f) identically to Starswish.
  */
 @Composable
-@NonRestartableComposable
 internal fun Card(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = AppCardRadius,
     insideMargin: PaddingValues = CardDefaults.InsideMargin,
     colors: CardColors = CardDefaults.defaultColors(),
+    showDividers: Boolean? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val zeroMargin = insideMargin == ZeroCardMargin
+    val optionDividers = LocalOptionCardDividers.current
+    val useDividedLayout = showDividers != null || zeroMargin
+    val activeDividers = showDividers ?: (zeroMargin && optionDividers)
     MiuixCard(
         modifier = modifier,
         cornerRadius = cornerRadius,
         insideMargin = insideMargin,
         colors = colors,
-        content = content,
-    )
+    ) {
+        if (useDividedLayout) {
+            val columnScope = this
+            DividedVerticalLayout(showDividers = activeDividers) {
+                columnScope.content()
+            }
+        } else {
+            content()
+        }
+    }
 }
 
 /** Clickable counterpart of [Card] delegating directly to Miuix's official [MiuixCard]. */
 @Composable
-@NonRestartableComposable
 internal fun Card(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = AppCardRadius,
@@ -114,8 +237,13 @@ internal fun Card(
     holdDownState: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
+    showDividers: Boolean? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val zeroMargin = insideMargin == ZeroCardMargin
+    val optionDividers = LocalOptionCardDividers.current
+    val useDividedLayout = showDividers != null || (zeroMargin && onClick == null)
+    val activeDividers = showDividers ?: (zeroMargin && onClick == null && optionDividers)
     MiuixCard(
         modifier = modifier,
         cornerRadius = cornerRadius,
@@ -126,27 +254,47 @@ internal fun Card(
         holdDownState = holdDownState,
         onClick = onClick,
         onLongPress = onLongPress,
-        content = content,
-    )
+    ) {
+        if (useDividedLayout) {
+            val columnScope = this
+            DividedVerticalLayout(showDividers = activeDividers) {
+                columnScope.content()
+            }
+        } else {
+            content()
+        }
+    }
 }
 
 /** Glass card delegating directly to Miuix's official [MiuixGlassCard] (native G2 squircle). */
 @Composable
-@NonRestartableComposable
 internal fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = GlassCardDefaults.CornerRadius,
     insideMargin: PaddingValues = GlassCardDefaults.InsideMargin,
     colors: CardColors = GlassCardDefaults.colors(),
+    showDividers: Boolean? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val zeroMargin = insideMargin == ZeroCardMargin
+    val optionDividers = LocalOptionCardDividers.current
+    val useDividedLayout = showDividers != null || zeroMargin
+    val activeDividers = showDividers ?: (zeroMargin && optionDividers)
     MiuixGlassCard(
         modifier = modifier,
         cornerRadius = cornerRadius,
         insideMargin = insideMargin,
         colors = colors,
-        content = content,
-    )
+    ) {
+        if (useDividedLayout) {
+            val columnScope = this
+            DividedVerticalLayout(showDividers = activeDividers) {
+                columnScope.content()
+            }
+        } else {
+            content()
+        }
+    }
 }
 
 /** Clickable counterpart of [GlassCard] delegating directly to Miuix's official [MiuixGlassCard]. */
@@ -185,6 +333,8 @@ internal val LocalModalBackdrop = compositionLocalOf<top.yukonga.miuix.kmp.blur.
 internal val LocalBlurActive = compositionLocalOf { false }
 internal val LocalStockPalette = compositionLocalOf { true }
 internal val LocalExpenseRedIncomeGreen = compositionLocalOf { true }
+internal val LocalDividerConfig = compositionLocalOf { DividerConfig() }
+internal val LocalOptionCardDividers = compositionLocalOf { false }
 
 /** True while a top bar is rendered as the OS4 glass bar, so its actions use [GlassIconButton]. */
 internal val LocalTopBarGlass = compositionLocalOf { false }
@@ -215,6 +365,7 @@ internal fun SheetCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = AppCardRadius,
     insideMargin: PaddingValues = PaddingValues(0.dp),
+    showDividers: Boolean? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalSheetGlass.current) {
@@ -222,6 +373,7 @@ internal fun SheetCard(
             modifier = modifier,
             cornerRadius = cornerRadius,
             insideMargin = insideMargin,
+            showDividers = showDividers,
             content = content,
         )
     } else {
@@ -229,6 +381,7 @@ internal fun SheetCard(
             modifier = modifier,
             cornerRadius = cornerRadius,
             insideMargin = insideMargin,
+            showDividers = showDividers,
             content = content,
         )
     }
