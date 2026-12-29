@@ -594,6 +594,7 @@ internal fun BackupPage(
     AppBottomSheet(
         show = showExternalLinkSheet,
         title = tr("backup.import_bill_link_title"),
+        progressiveBlur = false,
         onDismissRequest = { showExternalLinkSheet = false },
     ) { sheetPadding ->
         val bill = parsedBill

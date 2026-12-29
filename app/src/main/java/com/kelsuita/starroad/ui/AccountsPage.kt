@@ -404,6 +404,7 @@ internal fun AccountsPage(
     AppBottomSheet(
         show = showSearchSheet,
         title = tr("accounts.menu.search"),
+        progressiveBlur = false,
         onDismissRequest = { showSearchSheet = false },
     ) { sheetPadding ->
         val query = searchState.text.toString().trim().lowercase()
@@ -484,6 +485,7 @@ internal fun AccountsPage(
     AppBottomSheet(
         show = showHiddenSheet,
         title = tr("accounts.menu.hidden"),
+        progressiveBlur = false,
         onDismissRequest = { showHiddenSheet = false },
     ) { sheetPadding ->
         Column(

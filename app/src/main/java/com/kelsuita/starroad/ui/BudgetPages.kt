@@ -332,6 +332,7 @@ internal fun BudgetListPage(
     AppBottomSheet(
         show = showGroupsSheet,
         title = tr("budget.group_manage"),
+        progressiveBlur = false,
         onDismissRequest = { showGroupsSheet = false },
     ) { sheetPadding ->
         Column(

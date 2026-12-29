@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -838,9 +840,15 @@ internal fun AccountIconPickerSheet(
         }
     }
 
+    val gridListState = rememberLazyListState()
+    LaunchedEffect(groupIndex, show) {
+        if (show) gridListState.scrollToItem(0)
+    }
+
     AppBottomSheet(
         show = show,
         title = tr("account.edit.icon_picker_title"),
+        progressiveBlur = false,
         onDismissRequest = onDismiss,
     ) { sheetPadding ->
         Column(
@@ -882,6 +890,7 @@ internal fun AccountIconPickerSheet(
 
             val rows = remember(groupSpecs) { groupSpecs.chunked(5) }
             LazyColumn(
+                state = gridListState,
                 overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxWidth()

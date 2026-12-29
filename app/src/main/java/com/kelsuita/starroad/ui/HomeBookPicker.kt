@@ -347,6 +347,7 @@ internal fun HomeBookPickerSheet(
     AppBottomSheet(
         show = show,
         title = tr("picker.book.title"),
+        progressiveBlur = false,
         onDismissRequest = onDismiss,
     ) { sheetPadding ->
         Column(

@@ -85,28 +85,37 @@ internal fun SegmentedTypeRow(
     val blurActive = LocalBlurActive.current
     if (blurActive) {
         val inContainer = insideCard || LocalSheetGlass.current
-        val backdropColor = if (inContainer) {
-            MiuixTheme.colorScheme.surfaceContainer
-        } else {
-            pageSurfaceColor()
-        }
-        Box(modifier.fillMaxWidth()) {
-            val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(CircleShape)
-                    .layerBackdrop(rowBackdrop)
-                    .background(backdropColor),
-            )
+        if (inContainer) {
+            val spareBackdrop = rememberLayerBackdrop()
             GlassSegmentedTabRow(
                 tabs = tabs,
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
-                backdrop = rowBackdrop,
-                shadow = if (inContainer) null else GlassShadows.Float,
-                modifier = Modifier.fillMaxWidth(),
+                backdrop = spareBackdrop,
+                surfaceAlpha = 0f,
+                shadow = null,
+                modifier = modifier.fillMaxWidth(),
             )
+        } else {
+            val backdropColor = pageSurfaceColor()
+            Box(modifier.fillMaxWidth()) {
+                val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clip(CircleShape)
+                        .layerBackdrop(rowBackdrop)
+                        .background(backdropColor),
+                )
+                GlassSegmentedTabRow(
+                    tabs = tabs,
+                    selectedIndex = selectedIndex,
+                    onSelect = onSelect,
+                    backdrop = rowBackdrop,
+                    shadow = GlassShadows.Float,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     } else if (primaryFallback) {
         GlassTabRow(
@@ -231,6 +240,8 @@ internal fun AppBottomSheet(
     onDismissFinished: () -> Unit = {},
     startAction: (@Composable () -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null,
+    progressiveBlur: Boolean = true,
+    scrollOffset: (() -> Float)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val blurActive = LocalBlurActive.current
@@ -266,7 +277,8 @@ internal fun AppBottomSheet(
                 show = show,
                 backdrop = modalBackdrop,
                 title = title,
-                progressiveBlur = true,
+                progressiveBlur = progressiveBlur,
+                scrollOffset = scrollOffset,
                 onDismissRequest = onDismissRequest,
                 onDismissFinished = handleDismissFinished,
                 startAction = startAction,

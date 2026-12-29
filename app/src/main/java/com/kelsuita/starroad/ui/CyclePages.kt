@@ -1545,13 +1545,13 @@ private fun CycleTagPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.6f)
-                .padding(
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
-                    start = 12.dp,
-                    end = 12.dp,
-                )
                 .overScrollVertical(),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                start = 12.dp,
+                end = 12.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(tags.filter { it.isDeleted == 0 }, key = { it.id }) { tag ->

@@ -108,6 +108,7 @@ internal fun BookPickerSheet(
     AppBottomSheet(
         show = show,
         title = title,
+        progressiveBlur = false,
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         LazyColumn(
@@ -288,6 +289,7 @@ internal fun CategoryPickerSheet(
     AppBottomSheet(
         show = show,
         title = tr("picker.category.title"),
+        progressiveBlur = false,
         onDismissRequest = onDismiss,
         endAction = endAction,
     ) { innerPadding ->
@@ -1171,6 +1173,7 @@ internal fun SimpleItemPickerSheet(
     AppBottomSheet(
         show = show,
         title = title,
+        progressiveBlur = false,
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         val q = searchState.text.toString().trim().lowercase()
