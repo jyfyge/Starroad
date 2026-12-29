@@ -28,14 +28,13 @@ import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import ui.feice.mochi.navigation.MochiNavigationRailIndicator
 import ui.feice.mochi.navigation.MochiNavigationRailPreset
 import ui.feice.mochi.navigation.MochiNavigationRailStyle
+import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiHostTheme
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiShadows
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.theme.darkColorScheme
 import ui.feice.mochi.theme.defaultShapes
 import ui.feice.mochi.theme.defaultTextStyles
-import ui.feice.mochi.theme.lightColorScheme
 import ui.feice.mochi.theme.mochiGlassMaterials
 
 /**
@@ -50,22 +49,46 @@ internal fun MochiNavThemeBridge(
     content: @Composable () -> Unit,
 ) {
     val miuix = MiuixTheme.colorScheme
-    val base = remember(selectedColor, isDark) {
-        if (isDark) darkColorScheme(keyColor = selectedColor) else lightColorScheme(keyColor = selectedColor)
-    }
-    val colors = remember(base, miuix, selectedColor) {
-        base.copy(
+    val colors = remember(miuix, selectedColor, isDark) {
+        MochiColorScheme(
+            isDark = isDark,
             primary = selectedColor,
             onPrimary = miuix.onPrimary,
             primaryContainer = miuix.tertiaryContainer,
             onPrimaryContainer = miuix.onTertiaryContainer,
+            inversePrimary = selectedColor,
+            secondary = miuix.secondary,
+            onSecondary = miuix.onSecondary,
+            secondaryContainer = miuix.secondaryContainer,
+            onSecondaryContainer = miuix.onSecondaryContainer,
+            tertiary = miuix.primary,
+            onTertiary = miuix.onPrimary,
+            tertiaryContainer = miuix.tertiaryContainer,
+            onTertiaryContainer = miuix.onTertiaryContainer,
             background = miuix.background,
             onBackground = miuix.onBackground,
             surface = miuix.surface,
             onSurface = miuix.onSurface,
+            surfaceVariant = miuix.surfaceVariant,
             onSurfaceVariant = miuix.onSurfaceVariantSummary,
+            surfaceTint = selectedColor,
+            inverseSurface = if (isDark) Color(0xFFE6E6EA) else Color(0xFF1C1C1E),
+            inverseOnSurface = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF5F5F7),
+            error = miuix.error,
+            onError = miuix.onError,
+            errorContainer = miuix.errorContainer,
+            onErrorContainer = miuix.onErrorContainer,
+            outline = miuix.outline,
+            outlineVariant = miuix.dividerLine,
+            scrim = Color.Black,
+            shadow = Color.Black,
+            surfaceBright = miuix.surfaceContainerHigh,
+            surfaceDim = miuix.surface,
+            surfaceContainerLowest = miuix.surface,
+            surfaceContainerLow = miuix.surfaceContainer,
             surfaceContainer = miuix.surfaceContainer,
             surfaceContainerHigh = miuix.surfaceContainerHigh,
+            surfaceContainerHighest = miuix.surfaceContainerHighest,
         )
     }
     val materials = remember(glassEnabled) {
