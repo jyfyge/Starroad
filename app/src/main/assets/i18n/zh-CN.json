@@ -909,6 +909,7 @@
   "divider_settings.other_options_summary": "在设置页等选项卡片的条目之间显示分隔线",
   "divider_settings.full_width": "分隔线占满宽度",
   "divider_settings.full_width_summary": "开启后分隔线延伸至容器边缘，不再左右留白",
+  "divider_settings.full_width_keywords": "分割线占满宽度,分隔线占满宽度,占满宽度,满宽,通栏,full width,divider",
   "features.title": "功能开关",
   "features.tag": "标签",
   "features.member": "角色",

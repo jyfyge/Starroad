@@ -11,7 +11,8 @@ import com.kelsuita.starroad.domain.SettingsSearchEntry
 internal data class SettingsItemSpec(
     val key: String,
     val titleKey: String,
-    val keywords: List<String>,
+    val keywords: List<String> = emptyList(),
+    val keywordsKey: String? = null,
     val flashKey: String,
     val visibleWhen: (developerMode: Boolean, features: FeatureSwitches) -> Boolean = { _, _ -> true },
 )
@@ -463,7 +464,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                     SettingsItemSpec(
                         key = "divider_settings.full_width",
                         titleKey = "divider_settings.full_width",
-                        keywords = listOf("分割线占满宽度", "分隔线占满宽度", "占满宽度", "满宽", "通栏", "full width", "divider"),
+                        keywordsKey = "divider_settings.full_width_keywords",
                         flashKey = "divider_settings.full_width",
                     ),
                 ),
@@ -806,12 +807,21 @@ internal fun buildSettingsSearchIndex(
         )
         for (item in node.items) {
             if (!item.visibleWhen(developerMode, features)) continue
+            val resolvedKeywords = buildList {
+                addAll(item.keywords)
+                item.keywordsKey?.let { key ->
+                    tr(key).split(',', '，', '|').forEach { token ->
+                        val trimmed = token.trim()
+                        if (trimmed.isNotEmpty()) add(trimmed)
+                    }
+                }
+            }
             add(
                 SettingsSearchEntry(
                     key = item.key,
                     title = tr(item.titleKey),
                     subtitle = title,
-                    keywords = item.keywords,
+                    keywords = resolvedKeywords,
                     route = node.route,
                     flashKey = item.flashKey,
                 ),
