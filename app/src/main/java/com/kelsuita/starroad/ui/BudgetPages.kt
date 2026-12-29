@@ -743,7 +743,7 @@ internal fun BudgetEditPage(
                         onClick = ::submit,
                         icon = iconOk,
                         contentDescription = tr("common.save"),
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = MiuixTheme.colorScheme.onSurface,
                     )
                 },
             )
