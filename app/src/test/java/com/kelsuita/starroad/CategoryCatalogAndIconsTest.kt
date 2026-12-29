@@ -13,6 +13,7 @@ import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.ui.AccountIconRegistry
 import com.kelsuita.starroad.ui.CategoryIcons
 import com.kelsuita.starroad.ui.MemberAvatarRegistry
+import com.kelsuita.starroad.ui.resolveInitialEditIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -211,5 +212,28 @@ class CategoryCatalogAndIconsTest {
             DetailFilterCriteria(memberIds = setOf(2L), defaultMemberId = 1L),
         )
         assertEquals(listOf(3L, 2L), matchedOther.map { it.id })
+    }
+
+    @Test
+    fun lchImportedBankAccountPreservesIconResInEditMode() {
+        val initIcon = resolveInitialEditIcon(
+            existingIcon = null,
+            initialIcon = "",
+            resolvedInitIconRes = 4,
+            resolvedInitType = 1,
+            isEditMode = true,
+        )
+        assertEquals("", initIcon)
+        assertEquals("ic_acc_bank_icbc", AccountIconRegistry.resolveSpec(initIcon, 4, 1).resName)
+
+        // Create mode without preset iconRes still defaults to type icon
+        val createDefault = resolveInitialEditIcon(
+            existingIcon = null,
+            initialIcon = "",
+            resolvedInitIconRes = 0,
+            resolvedInitType = 1,
+            isEditMode = false,
+        )
+        assertEquals("储蓄卡", createDefault)
     }
 }

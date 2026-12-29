@@ -98,8 +98,14 @@ internal fun AccountEditPage(
 
     val isEditMode = existing != null
     val resolvedInitType = existing?.type ?: initialType
-    val resolvedInitIcon = existing?.icon ?: initialIcon.ifBlank { AccountIconRegistry.defaultForType(resolvedInitType).name }
     val resolvedInitIconRes = existing?.iconRes ?: initialIconRes
+    val resolvedInitIcon = resolveInitialEditIcon(
+        existingIcon = existing?.icon,
+        initialIcon = initialIcon,
+        resolvedInitIconRes = resolvedInitIconRes,
+        resolvedInitType = resolvedInitType,
+        isEditMode = isEditMode,
+    )
     val initialDisplayedBalance = remember(existing?.id, currentBalanceCents, resolvedInitType) {
         if (existing == null) {
             ""
@@ -912,4 +918,17 @@ internal fun AccountEditPage(
         },
         onDismissRequest = { showCurrencyConfirm = false },
     )
+}
+
+internal fun resolveInitialEditIcon(
+    existingIcon: String?,
+    initialIcon: String,
+    resolvedInitIconRes: Int,
+    resolvedInitType: Int,
+    isEditMode: Boolean,
+): String = when {
+    isEditMode -> existingIcon?.trim().orEmpty()
+    initialIcon.isNotBlank() -> initialIcon.trim()
+    resolvedInitIconRes != 0 -> ""
+    else -> AccountIconRegistry.defaultForType(resolvedInitType).name
 }

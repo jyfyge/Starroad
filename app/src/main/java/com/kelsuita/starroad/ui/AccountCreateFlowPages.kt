@@ -818,13 +818,15 @@ internal fun AccountIconPickerSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val groups = AccountIconGroup.entries
-    var groupIndex by remember { mutableIntStateOf(0) }
-    val activeGroup = groups.getOrElse(groupIndex) { AccountIconGroup.GENERAL }
-    val groupSpecs = remember(activeGroup) { AccountIconRegistry.byGroup[activeGroup].orEmpty() }
     val currentResolved = remember(selectedIconName, selectedIconRes, accountType) {
         if (AccountIconRegistry.isCustomImagePath(selectedIconName)) null
         else AccountIconRegistry.resolveSpec(selectedIconName, selectedIconRes, accountType)
     }
+    var groupIndex by remember(show) {
+        mutableIntStateOf(currentResolved?.group?.ordinal ?: 0)
+    }
+    val activeGroup = groups.getOrElse(groupIndex) { AccountIconGroup.GENERAL }
+    val groupSpecs = remember(activeGroup) { AccountIconRegistry.byGroup[activeGroup].orEmpty() }
 
     val imagePicker = rememberSquareImageCropPicker(outputSizePx = 200) { uri: Uri ->
         scope.launch {
