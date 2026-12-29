@@ -271,10 +271,12 @@ internal fun BudgetListPage(
                                     else -> tr("budget.group_custom")
                                 }
                             }
+                            val showBudgetDividers = LocalDividerConfig.current.showBudget
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = showBudgetDividers,
                             ) {
                                 BasicComponent(
                                     title = groupTitle,
@@ -294,7 +296,7 @@ internal fun BudgetListPage(
                                         }
                                     },
                                 )
-                                MiuixExpandableContent(expanded = expanded) {
+                                MiuixExpandableContent(expanded = expanded, showDividers = showBudgetDividers) {
                                     items.forEachIndexed { idx, bp ->
                                         BudgetProgressRow(
                                             progress = bp,

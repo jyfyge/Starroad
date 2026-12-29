@@ -723,6 +723,7 @@ internal fun HomePage(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     cornerRadius = AppCardRadius,
                                                     insideMargin = PaddingValues(0.dp),
+                                                    showDividers = LocalDividerConfig.current.showBudget,
                                                 ) {
                                                     homeBudgets.forEachIndexed { idx, bp ->
                                                         BudgetProgressRow(
