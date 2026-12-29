@@ -117,7 +117,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassCapsule
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -194,7 +194,7 @@ internal fun HomePage(
     var showFabLongPressChooser by remember { mutableStateOf(false) }
     var showAllQuickEntriesSheet by remember { mutableStateOf(false) }
     val bookPopupAnchor = rememberGlassPopupAnchor()
-    val bookPillShape = remember { GlassShape(20.dp) }
+    val bookPillShape = GlassCapsule
     val bookPillInteraction = remember { MutableInteractionSource() }
     var showBookPopup by remember(blurActive) { mutableStateOf(false) }
     var showBookSheet by remember { mutableStateOf(false) }

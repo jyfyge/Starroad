@@ -107,7 +107,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassCapsule
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -242,7 +242,7 @@ internal fun ChartPage(
         onSaveChartBooks(com.kelsuita.starroad.domain.IdListCodec.encode(next))
     }
     val scopePopupAnchor = rememberGlassPopupAnchor()
-    val scopePillShape = remember { GlassShape(20.dp) }
+    val scopePillShape = GlassCapsule
     val scopePillInteraction = remember { MutableInteractionSource() }
     var showScopePopup by remember(blurActive) { mutableStateOf(false) }
     var showScopeSheet by remember { mutableStateOf(false) }
