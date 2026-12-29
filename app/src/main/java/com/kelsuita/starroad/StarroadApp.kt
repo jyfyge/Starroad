@@ -1694,7 +1694,9 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.AccountDetail>(swipeDismiss = swipeDismissDir) { route ->
+                    entry<StarroadRoute.AccountDetail>(
+                        swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                    ) { route ->
                         val acc = accounts.firstOrNull { it.id == route.accountId }
                         AccountDetailPage(
                             account = acc,
@@ -1703,6 +1705,9 @@ internal fun StarroadApp(
                             balances = balances,
                             reconciledIds = reconciledIds,
                             allDetails = allDetails,
+                            books = books,
+                            tags = tags,
+                            shops = shops,
                             members = members,
                             currencies = currencies,
                             cyclePlans = cyclePlans,
@@ -1714,6 +1719,7 @@ internal fun StarroadApp(
                             monthStart = monthStart,
                             amountsHidden = appearance.amountsHidden,
                             masterRepo = masterDataRepository,
+                            detailRepository = detailRepository,
                             onBack = { backStack.removeLastOrNull() },
                             onEditAccount = { id -> pushRoute(StarroadRoute.AccountEdit(id)) },
                             onOpenSearch = { id -> pushRoute(StarroadRoute.DetailSearch(initialAccountId = id)) },

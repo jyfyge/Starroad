@@ -995,7 +995,7 @@ internal fun DetailListPage(
 }
 
 @Composable
-private fun BatchEditSheet(
+internal fun BatchEditSheet(
     show: Boolean,
     count: Int,
     accounts: List<AccountEntity>,
