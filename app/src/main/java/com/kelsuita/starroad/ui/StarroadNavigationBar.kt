@@ -55,6 +55,7 @@ internal fun StarroadNavigationBar(
     liquidBarBlurRadiusPx: Float,
     modifier: Modifier = Modifier,
     defaultWindowInsetsPadding: Boolean = true,
+    onInteractingChange: ((Boolean) -> Unit)? = null,
 ) {
     val barColor = if (backdrop != null) Color.Transparent else background
     val itemColors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = selectedColor)
@@ -63,9 +64,14 @@ internal fun StarroadNavigationBar(
         items.map { (label, icon) -> GlassNavigationItem(icon, label, label) }
     }
     val effectiveStyle = effectiveFloatingNavBarStyle(style, blurActive)
+    val barModifier = if (onInteractingChange != null) {
+        modifier.lockBarGestures(onInteractingChange)
+    } else {
+        modifier
+    }
     when {
         !floating -> Box(
-            modifier = modifier
+            modifier = barModifier
                 .fillMaxWidth()
                 .then(
                     if (backdrop != null) {
@@ -110,11 +116,12 @@ internal fun StarroadNavigationBar(
             iconOnly = mochiIconOnly,
             selectedLabelOnly = mochiSelectedLabelOnly,
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            onInteractingChange = onInteractingChange,
             modifier = modifier.fillMaxWidth(),
         )
 
         effectiveStyle == 0 -> Box(
-            modifier = modifier.fillMaxWidth(),
+            modifier = barModifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             FloatingNavigationBar(defaultWindowInsetsPadding = defaultWindowInsetsPadding) {
@@ -140,11 +147,11 @@ internal fun StarroadNavigationBar(
             isDark = isDark,
             blurRadiusPx = liquidBarBlurRadiusPx,
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-            modifier = modifier.fillMaxWidth(),
+            modifier = barModifier.fillMaxWidth(),
         )
 
         else -> BoxWithConstraints(
-            modifier = modifier.fillMaxWidth(),
+            modifier = barModifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             GlassNavigationBar(

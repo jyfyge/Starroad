@@ -2,6 +2,8 @@ package com.kelsuita.starroad
 
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -120,7 +122,6 @@ import com.kelsuita.starroad.ui.iconHome
 import com.kelsuita.starroad.ui.iconAppSettings
 import com.kelsuita.starroad.ui.isMiuixWideWindow
 import com.kelsuita.starroad.ui.isSettingsDetailRoute
-import com.kelsuita.starroad.ui.lockBarGestures
 import com.kelsuita.starroad.ui.registerSettingsDetailEntries
 import com.kelsuita.starroad.ui.settingsRouteChain
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
@@ -676,6 +677,9 @@ internal fun StarroadApp(
     LaunchedEffect(topRoute) {
         if (topRoute != StarroadRoute.Root && moreSearchExpanded) moreSearchExpanded = false
     }
+    LaunchedEffect(moreSearchExpanded) {
+        if (moreSearchExpanded) navBarInteracting = false
+    }
     val moreTabIndex = tabOrder.indexOf(3).coerceAtLeast(0)
     val railSelectedIndex = if (topRoute != null && topRoute != StarroadRoute.Root) {
         when {
@@ -837,7 +841,7 @@ internal fun StarroadApp(
                     modifier = Modifier
                         .padding(
                             bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
-                                if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
+                                if (topRoute == StarroadRoute.Root && !wideLayout) 84.dp else 8.dp,
                         ),
                 )
             },
@@ -1164,24 +1168,30 @@ internal fun StarroadApp(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = pageBackground,
                                 bottomBar = {
-                                    StarroadNavigationBar(
-                                        items = navItems,
-                                        selectedIndex = selectedTab,
-                                        onSelect = ::selectTab,
-                                        floating = appearance.floatingNavBar,
-                                        style = appearance.floatingNavBarStyle,
-                                        selectedColor = MiuixTheme.colorScheme.primary,
-                                        background = MiuixTheme.colorScheme.surface,
-                                        backdrop = if (blurActive) navBackdrop else null,
-                                        liquidBackdrop = if (blurActive) liquidNavBackdrop else null,
-                                        mochiBackdrop = mochiNavBackdrop,
-                                        blurActive = blurActive,
-                                        mochiIconOnly = appearance.mochiTabBarIconOnly,
-                                        mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
-                                        isDark = dark,
-                                        liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
-                                        modifier = Modifier.lockBarGestures { navBarInteracting = it },
-                                    )
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = !moreSearchExpanded,
+                                        enter = fadeIn(),
+                                        exit = fadeOut(),
+                                    ) {
+                                        StarroadNavigationBar(
+                                            items = navItems,
+                                            selectedIndex = selectedTab,
+                                            onSelect = ::selectTab,
+                                            floating = appearance.floatingNavBar,
+                                            style = appearance.floatingNavBarStyle,
+                                            selectedColor = MiuixTheme.colorScheme.primary,
+                                            background = MiuixTheme.colorScheme.surface,
+                                            backdrop = if (blurActive) navBackdrop else null,
+                                            liquidBackdrop = if (blurActive) liquidNavBackdrop else null,
+                                            mochiBackdrop = mochiNavBackdrop,
+                                            blurActive = blurActive,
+                                            mochiIconOnly = appearance.mochiTabBarIconOnly,
+                                            mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
+                                            isDark = dark,
+                                            liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
+                                            onInteractingChange = { navBarInteracting = it },
+                                        )
+                                    }
                                 },
                             ) { shellPadding ->
                                 pagerContent(shellPadding)

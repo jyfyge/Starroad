@@ -1,5 +1,7 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -15,11 +17,18 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -223,6 +232,39 @@ internal fun MochiNavThemeBridge(
 }
 
 @Composable
+private fun Modifier.lockMochiCapsuleGestures(
+    capsuleRect: () -> Rect,
+    onInteractingChange: ((Boolean) -> Unit)?,
+): Modifier {
+    if (onInteractingChange == null) return this
+    val rectUpdated by rememberUpdatedState(capsuleRect)
+    val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
+    return pointerInput(Unit) {
+        val hitSlopPx = 4.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val rect = rectUpdated()
+            if (rect.isEmpty || !rect.inflate(hitSlopPx).contains(down.position)) {
+                return@awaitEachGesture
+            }
+            onInteractingUpdated(true)
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    if (change.position != change.previousPosition) {
+                        change.consume()
+                    }
+                }
+            } finally {
+                onInteractingUpdated(false)
+            }
+        }
+    }
+}
+
+@Composable
 internal fun MochiBottomNavigationBar(
     items: List<Pair<String, ImageVector>>,
     selectedIndex: Int,
@@ -234,6 +276,7 @@ internal fun MochiBottomNavigationBar(
     iconOnly: Boolean = false,
     selectedLabelOnly: Boolean = false,
     defaultWindowInsetsPadding: Boolean = true,
+    onInteractingChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val useGlass = blurActive && mochiBackdrop != null
@@ -245,6 +288,7 @@ internal fun MochiBottomNavigationBar(
             MochiTabBarDefaults.behavior(selectedLabelOnly = selectedLabelOnly)
         }
     }
+    var capsuleRect by remember { mutableStateOf(Rect.Zero) }
     val miuix = MiuixTheme.colorScheme
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -269,16 +313,23 @@ internal fun MochiBottomNavigationBar(
                 selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
                 onSelect = onSelect,
                 items = tabItems,
-                modifier = Modifier.padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = if (defaultWindowInsetsPadding) 12.dp else 0.dp,
-                ),
+                textOnly = false,
+                modifier = Modifier
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = if (defaultWindowInsetsPadding) 12.dp else 0.dp,
+                    )
+                    .lockMochiCapsuleGestures(
+                        capsuleRect = { capsuleRect },
+                        onInteractingChange = onInteractingChange,
+                    ),
                 colors = colors,
                 behavior = behavior,
                 windowInsets = if (defaultWindowInsetsPadding) MochiTabBarDefaults.windowInsets else WindowInsets(0),
                 material = if (useGlass) MochiTheme.materials.bar else null,
                 backdrop = if (useGlass) mochiBackdrop else null,
+                onCapsuleRectChange = { capsuleRect = it },
             )
         }
     }
