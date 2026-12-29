@@ -1,6 +1,8 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -16,9 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import ui.feice.mochi.basic.MochiButtonColors
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiHostControls
+import ui.feice.mochi.basic.MochiSliderColors
+import ui.feice.mochi.basic.MochiSwitchColors
 import ui.feice.mochi.basic.MochiTabBar
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
@@ -36,6 +44,59 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.defaultShapes
 import ui.feice.mochi.theme.defaultTextStyles
 import ui.feice.mochi.theme.mochiGlassMaterials
+
+/**
+ * Minimal [MochiHostControls] marker passed to [MochiHostTheme] so it keeps the host's
+ * `LocalIndication` instead of calling `mochiPressIndication()` BEFORE `LocalMochiColorScheme`
+ * is provided (which would trigger `DefaultLightColorScheme` -> `material-color-utilities 4.x`
+ * `DynamicScheme` constructor mismatch against Miuix's `material-color-utilities 6.1.0`).
+ * Neither [MochiTabBar] nor [MochiNavigationRail] invokes these control delegates.
+ */
+private object MochiNavHostControls : MochiHostControls {
+    @Composable
+    override fun Button(
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        style: MochiButtonStyle,
+        colors: MochiButtonColors?,
+        cornerRadius: Dp?,
+        contentPadding: PaddingValues?,
+        content: @Composable RowScope.() -> Unit,
+    ) = Unit
+
+    @Composable
+    override fun IconButton(
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        style: MochiButtonStyle,
+        colors: MochiButtonColors?,
+        cornerRadius: Dp?,
+        content: @Composable () -> Unit,
+    ) = Unit
+
+    @Composable
+    override fun Switch(
+        checked: Boolean,
+        onCheckedChange: ((Boolean) -> Unit)?,
+        modifier: Modifier,
+        enabled: Boolean,
+        colors: MochiSwitchColors?,
+    ) = Unit
+
+    @Composable
+    override fun Slider(
+        value: Float,
+        onValueChange: (Float) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        valueRange: ClosedFloatingPointRange<Float>,
+        steps: Int,
+        onValueChangeFinished: (() -> Unit)?,
+        colors: MochiSliderColors?,
+    ) = Unit
+}
 
 /**
  * Isolated [MochiHostTheme] bridge so ONLY the Mochi navigation bar / rail adopts Mochi styling
@@ -103,6 +164,7 @@ internal fun MochiNavThemeBridge(
         shapes = shapes,
         materials = materials,
         shadows = shadows,
+        controls = MochiNavHostControls,
         content = content,
     )
 }
