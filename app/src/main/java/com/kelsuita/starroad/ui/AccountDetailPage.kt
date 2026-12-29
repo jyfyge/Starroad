@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -140,7 +141,7 @@ internal fun AccountDetailPage(
     onOpenSearch: (Long) -> Unit = {},
     onOpenInstallments: (Long) -> Unit = {},
     onCreateInstallment: () -> Unit = {},
-    onQuickRecord: (accountId: Long, detailType: Int) -> Unit = { _, _ -> },
+    onQuickRecord: (detailType: Int, accountId: Long?, account2Id: Long?, smallTypeName: String?) -> Unit = { _, _, _, _ -> },
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onAddRecord: (Long) -> Unit,
@@ -355,6 +356,10 @@ internal fun AccountDetailPage(
         account.type,
         account.isHidden,
         account.hideType,
+        account.expireDateMs,
+        account.expireShowOnly,
+        alertConfig,
+        feeConfig,
         reconcileMode,
         hasRepayMark,
         com.kelsuita.starroad.data.Languages.current,
@@ -585,8 +590,12 @@ internal fun AccountDetailPage(
                     // 2. Themed gradient main balance banner (aligned with Xiaoxing account_detail_activity_header)
                     item(key = "header") {
                         val primaryColor = MiuixTheme.colorScheme.primary
-                        val gradientEnd = lerp(primaryColor, MiuixTheme.colorScheme.tertiaryContainer, 0.32f)
                         val bannerFg = MiuixTheme.colorScheme.onPrimary
+                        val gradientEnd = if (bannerFg.luminance() > 0.5f) {
+                            lerp(primaryColor, Color.Black, 0.18f)
+                        } else {
+                            lerp(primaryColor, Color.White, 0.14f)
+                        }
                         val bannerMuted = bannerFg.copy(alpha = 0.80f)
                         val bannerSubtleBg = bannerFg.copy(alpha = 0.16f)
 
@@ -704,7 +713,7 @@ internal fun AccountDetailPage(
                                     Text(
                                         text = tr(
                                             "detail.create.converted_hint",
-                                            Money.format(Money.convertToBaseCents(balanceCents, accRate), "CNY"),
+                                            Money.format(Money.convertToBaseCents(displayPrimaryCents, accRate), "CNY"),
                                         ),
                                         style = MiuixTheme.textStyles.footnote2,
                                         color = bannerMuted,
@@ -875,7 +884,7 @@ internal fun AccountDetailPage(
                                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                         )
                                         Button(
-                                            onClick = { onQuickRecord(account.id, 2) },
+                                            onClick = { onQuickRecord(2, null, account.id, "信用还款") },
                                             colors = ButtonDefaults.buttonColorsPrimary(),
                                             minHeight = 36.dp,
                                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -889,12 +898,12 @@ internal fun AccountDetailPage(
                                     } else if (balanceCents > 0L) {
                                         TextButton(
                                             text = tr("account.detail.repay_action_bad_debt"),
-                                            onClick = { onQuickRecord(account.id, 0) },
+                                            onClick = { onQuickRecord(0, account.id, null, null) },
                                             minHeight = 36.dp,
                                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                         )
                                         Button(
-                                            onClick = { onQuickRecord(account.id, 3) },
+                                            onClick = { onQuickRecord(3, account.id, null, "收款") },
                                             colors = ButtonDefaults.buttonColorsPrimary(),
                                             minHeight = 36.dp,
                                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -908,12 +917,12 @@ internal fun AccountDetailPage(
                                     } else {
                                         TextButton(
                                             text = tr("account.detail.repay_action_waive"),
-                                            onClick = { onQuickRecord(account.id, 1) },
+                                            onClick = { onQuickRecord(1, account.id, null, null) },
                                             minHeight = 36.dp,
                                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                         )
                                         Button(
-                                            onClick = { onQuickRecord(account.id, 3) },
+                                            onClick = { onQuickRecord(3, null, account.id, "还款") },
                                             colors = ButtonDefaults.buttonColorsPrimary(),
                                             minHeight = 36.dp,
                                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -1571,12 +1580,8 @@ internal fun AccountDetailPage(
             BasicComponent(
                 title = tr("account.detail.banner_copy_amount"),
                 onClick = {
-                    val displayAmt = when (account.type) {
-                        2 -> -balanceCents
-                        7 -> kotlin.math.abs(balanceCents)
-                        else -> balanceCents
-                    }
-                    val raw = Money.format(displayAmt, showSymbol = false, grouping = false)
+                    val copyAmt = if (account.type == 2) -balanceCents else balanceCents
+                    val raw = Money.format(copyAmt, showSymbol = false, grouping = false)
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText("account_balance", raw))
                     showAmountClipboardDialog = false
@@ -1587,7 +1592,12 @@ internal fun AccountDetailPage(
                 title = tr("account.detail.banner_paste_amount"),
                 onClick = {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                    val clip = cm?.primaryClip
+                    val clipText = if (clip != null && clip.itemCount > 0) {
+                        clip.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                    } else {
+                        ""
+                    }
                     val cleaned = clipText.replace(",", "").replace("¥", "").replace("￥", "").trim()
                     val parsed = Money.yuanStringToCents(cleaned)
                     showAmountClipboardDialog = false
@@ -1641,15 +1651,19 @@ private fun computeCreditCycleDates(
     } else null
 
     val repayDate = when {
-        repayDayType == 1 && repayDay > 0 && billDate != null -> billDate.plusDays(repayDay.toLong())
-        repayDay in 1..31 -> {
-            if (billDate != null) {
-                val sameMonth = clampDate(YearMonth.from(billDate), repayDay)
-                if (!sameMonth.isBefore(billDate)) sameMonth else clampDate(YearMonth.from(billDate).plusMonths(1), repayDay)
+        repayDayType == 1 && repayDay > 0 && billingDay in 1..31 -> {
+            val thisMonthBill = clampDate(YearMonth.from(today), billingDay)
+            val prevBill = if (!thisMonthBill.isAfter(today)) {
+                thisMonthBill
             } else {
-                val thisMonth = clampDate(YearMonth.from(today), repayDay)
-                if (!thisMonth.isBefore(today)) thisMonth else clampDate(YearMonth.from(today).plusMonths(1), repayDay)
+                clampDate(YearMonth.from(today).minusMonths(1), billingDay)
             }
+            val candidate = prevBill.plusDays(repayDay.toLong())
+            if (!candidate.isBefore(today)) candidate else billDate?.plusDays(repayDay.toLong())
+        }
+        repayDay in 1..31 -> {
+            val thisMonth = clampDate(YearMonth.from(today), repayDay)
+            if (!thisMonth.isBefore(today)) thisMonth else clampDate(YearMonth.from(today).plusMonths(1), repayDay)
         }
         else -> null
     }

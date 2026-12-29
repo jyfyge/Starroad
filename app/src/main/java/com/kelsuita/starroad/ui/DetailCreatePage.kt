@@ -136,7 +136,9 @@ internal fun DetailCreatePage(
     editDetailId: Long?,
     initialDateMs: Long?,
     initialAccountId: Long? = null,
+    initialAccount2Id: Long? = null,
     initialDetailType: Int? = null,
+    initialSmallTypeName: String? = null,
     initialIsPre: Boolean = false,
     initialBx: Boolean = false,
     templateId: Long? = null,
@@ -538,8 +540,18 @@ internal fun DetailCreatePage(
         }
     }
 
-    LaunchedEffect(detailType, typedSmalls, editDetailId) {
+    var appliedInitialSmallName by remember(editDetailId, initialSmallTypeName) { mutableStateOf(false) }
+    LaunchedEffect(detailType, typedSmalls, editDetailId, initialSmallTypeName) {
         if (editDetailId == null && detailType in 0..3) {
+            if (!appliedInitialSmallName && !initialSmallTypeName.isNullOrBlank()) {
+                val matched = typedSmalls.firstOrNull { it.name == initialSmallTypeName }
+                if (matched != null) {
+                    selectedSmallId = matched.id
+                    selectedBigId = matched.bigTypeId
+                    appliedInitialSmallName = true
+                    return@LaunchedEffect
+                }
+            }
             if (typedSmalls.none { it.id == selectedSmallId }) {
                 val first = quickSmalls.firstOrNull()
                 selectedSmallId = first?.id ?: 0L
@@ -557,13 +569,22 @@ internal fun DetailCreatePage(
             selectedMemberId = defaultMemberId
         }
     }
-    LaunchedEffect(bookAccounts, accounts, editDetailId, defaultAccountId, initialAccountId) {
+    LaunchedEffect(bookAccounts, accounts, editDetailId, defaultAccountId, initialAccountId, initialAccount2Id) {
         val pool = bookAccounts.ifEmpty { accounts }
         if (editDetailId == null && pool.isNotEmpty()) {
+            if (initialAccount2Id != null && selectedAccount2Id == 0L) {
+                val target2 = pool.firstOrNull { it.id == initialAccount2Id }
+                    ?: accounts.firstOrNull { it.id == initialAccount2Id }
+                if (target2 != null) {
+                    selectedAccount2Id = target2.id
+                }
+            }
             if (selectedAccountId == 0L || pool.none { it.id == selectedAccountId }) {
+                val avoidId = initialAccount2Id ?: selectedAccount2Id
                 selectedAccountId = initialAccountId?.let { id -> pool.firstOrNull { it.id == id }?.id }
-                    ?: pool.firstOrNull { it.id == defaultAccountId }?.id
-                    ?: pool.firstOrNull { it.isHidden == 0 }?.id
+                    ?: pool.firstOrNull { it.id == defaultAccountId && it.id != avoidId }?.id
+                    ?: pool.firstOrNull { it.isHidden == 0 && it.id != avoidId }?.id
+                    ?: pool.firstOrNull { it.id != avoidId }?.id
                     ?: pool.first().id
             }
         }

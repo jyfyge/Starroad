@@ -184,7 +184,9 @@ internal sealed interface StarroadRoute : NavKey {
         val editDetailId: Long? = null,
         val initialDateMs: Long? = null,
         val initialAccountId: Long? = null,
+        val initialAccount2Id: Long? = null,
         val initialDetailType: Int? = null,
+        val initialSmallTypeName: String? = null,
         val initialIsPre: Boolean = false,
         val initialBx: Boolean = false,
         val templateId: Long? = null,
@@ -1230,7 +1232,9 @@ internal fun StarroadApp(
                             editDetailId = route.editDetailId,
                             initialDateMs = route.initialDateMs,
                             initialAccountId = route.initialAccountId,
+                            initialAccount2Id = route.initialAccount2Id,
                             initialDetailType = route.initialDetailType,
+                            initialSmallTypeName = route.initialSmallTypeName,
                             initialIsPre = route.initialIsPre,
                             initialBx = route.initialBx,
                             templateId = route.templateId,
@@ -1703,8 +1707,15 @@ internal fun StarroadApp(
                             onOpenSearch = { id -> pushRoute(StarroadRoute.DetailSearch(initialAccountId = id)) },
                             onOpenInstallments = { id -> pushRoute(StarroadRoute.CycleList(accountId = id, initialTab = 2)) },
                             onCreateInstallment = { pushRoute(StarroadRoute.CycleEdit(initialCycleType = 1)) },
-                            onQuickRecord = { accId, detailType ->
-                                pushRoute(StarroadRoute.DetailCreate(initialAccountId = accId, initialDetailType = detailType))
+                            onQuickRecord = { detailType, accId, acc2Id, smallName ->
+                                pushRoute(
+                                    StarroadRoute.DetailCreate(
+                                        initialAccountId = accId,
+                                        initialAccount2Id = acc2Id,
+                                        initialDetailType = detailType,
+                                        initialSmallTypeName = smallName,
+                                    ),
+                                )
                             },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
