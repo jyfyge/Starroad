@@ -19,7 +19,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -35,8 +37,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Child
+import top.yukonga.miuix.kmp.icon.symbol.FamilyGuardian
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Man
+import top.yukonga.miuix.kmp.icon.symbol.Pet
+import top.yukonga.miuix.kmp.icon.symbol.Profile
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
+import top.yukonga.miuix.kmp.icon.symbol.Smile
+import top.yukonga.miuix.kmp.icon.symbol.Woman
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal data class MemberAvatarSpec(
@@ -208,16 +221,29 @@ internal fun MemberAvatarBadge(
     val spec = remember(icon) { MemberAvatarRegistry.resolveSpec(icon) }
     MemberAvatarSpecBadge(
         spec = spec,
-        fallbackLabel = name.trim().firstOrNull()?.toString(),
         sizeDp = sizeDp,
         modifier = modifier,
     )
 }
 
+private val memberSymbolCache = ConcurrentHashMap<String, ImageVector>()
+
+private fun memberAvatarSymbol(code: String): ImageVector = when (code) {
+    "m3" -> memberSymbolCache.getOrPut("m3") { MiuixIcons.Symbol.Profile.toImageVector() }
+    "m2" -> memberSymbolCache.getOrPut("m2") { MiuixIcons.Symbol.Child.toImageVector() }
+    "m8" -> memberSymbolCache.getOrPut("m8") { MiuixIcons.Symbol.FamilyGuardian.toImageVector() }
+    "m7" -> memberSymbolCache.getOrPut("m7") { MiuixIcons.Symbol.SharedMembers.toImageVector() }
+    "m1" -> memberSymbolCache.getOrPut("m1") { MiuixIcons.Symbol.Smile.toImageVector() }
+    "m6" -> memberSymbolCache.getOrPut("m6") { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+    "m5" -> memberSymbolCache.getOrPut("m5") { MiuixIcons.Symbol.Woman.toImageVector() }
+    "m4" -> memberSymbolCache.getOrPut("m4") { MiuixIcons.Symbol.Pet.toImageVector() }
+    "m9" -> memberSymbolCache.getOrPut("m9") { MiuixIcons.Symbol.Man.toImageVector() }
+    else -> memberSymbolCache.getOrPut("m3") { MiuixIcons.Symbol.Profile.toImageVector() }
+}
+
 @Composable
 internal fun MemberAvatarSpecBadge(
     spec: MemberAvatarSpec,
-    fallbackLabel: String? = null,
     sizeDp: Int = 34,
     modifier: Modifier = Modifier,
 ) {
@@ -228,29 +254,29 @@ internal fun MemberAvatarSpecBadge(
     if (drawableId != 0) {
         Image(
             painter = painterResource(id = drawableId),
-            contentDescription = spec.code,
+            contentDescription = spec.badgeText,
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .size(sizeDp.dp)
                 .clip(CircleShape),
         )
     } else {
-        val label = fallbackLabel?.takeIf { it.isNotBlank() } ?: spec.badgeText
+        val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+        val bg = spec.color.copy(alpha = if (isDarkSurface) 0.22f else 0.14f)
+        val fg = if (isDarkSurface) lerp(spec.color, Color.White, 0.34f) else spec.color
+        val symbol = remember(spec.code) { memberAvatarSymbol(spec.code) }
         Box(
             modifier = modifier
                 .size(sizeDp.dp)
                 .clip(CircleShape)
-                .background(spec.color),
+                .background(bg),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.body2.copy(
-                    fontSize = (sizeDp * 0.44f).sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = Color.White,
-                maxLines = 1,
+            Icon(
+                imageVector = symbol,
+                contentDescription = spec.badgeText,
+                modifier = Modifier.size((sizeDp * 0.56f).dp),
+                tint = fg,
             )
         }
     }

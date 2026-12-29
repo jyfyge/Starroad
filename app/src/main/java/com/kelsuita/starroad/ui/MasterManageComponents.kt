@@ -3,6 +3,7 @@ package com.kelsuita.starroad.ui
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,8 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.tr
@@ -318,7 +317,7 @@ internal fun MemberAvatarPickerSheet(
                 ) {
                     rowSpecs.forEach { spec ->
                         val isSelected = selectedIcon == spec.code || (selectedIcon.isNullOrBlank() && spec.code == "m3")
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .then(
@@ -335,21 +334,10 @@ internal fun MemberAvatarPickerSheet(
                                     onSelectAvatar(spec.code)
                                     onDismiss()
                                 }
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             MemberAvatarSpecBadge(spec = spec, sizeDp = 48)
-                            Text(
-                                text = spec.code.uppercase(),
-                                style = MiuixTheme.textStyles.footnote1.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                ),
-                                color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                     }
                     repeat(3 - rowSpecs.size) { Spacer(Modifier.weight(1f)) }
