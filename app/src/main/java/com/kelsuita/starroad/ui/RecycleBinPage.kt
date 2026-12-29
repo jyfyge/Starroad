@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,15 +34,14 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassActionBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -174,121 +170,82 @@ internal fun RecycleBinPage(
         }
     }
 
+    val batchActionItems = remember(com.kelsuita.starroad.data.Languages.current) {
+        listOf(
+            GlassNavigationItem(
+                icon = iconRefresh,
+                label = tr("recycle.restore"),
+            ),
+            GlassNavigationItem(
+                icon = iconDelete,
+                label = tr("recycle.hard_delete"),
+            ),
+        )
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
-            if (selectionMode) {
-                StarroadTopAppBar(
-                    title = tr("recycle.selected_count", activeSelectedIds.size),
-                    expandable = false,
-                    glass = blurActive,
-                    pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
-                    isContentScrolled = scrollController.isScrolled,
-                    scrollBehavior = scrollController.scrollBehavior,
-                    navigationIcon = {
-                        TopBarIconButton(
-                            onClick = { if (!actionBusy) exitSelection() },
-                            icon = iconClose,
-                            contentDescription = tr("common.cancel"),
-                        )
-                    },
-                    actions = {
+            StarroadTopAppBar(
+                title = if (selectionMode) tr("recycle.selected_count", activeSelectedIds.size) else tr("more.recycle"),
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
+                navigationIcon = {
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                },
+                actions = {
+                    if (currentIds.isNotEmpty()) {
                         TopBarIconButton(
                             onClick = {
                                 if (!actionBusy) {
-                                    selectedIds = if (allSelected) emptySet() else currentIds
+                                    selectionMode = true
+                                    selectedIds = emptySet()
                                 }
                             },
                             icon = iconSelectAll,
-                            contentDescription = tr(if (allSelected) "common.deselect_all" else "common.select_all"),
+                            contentDescription = tr("recycle.multi_select"),
                         )
-                    },
-                )
-            } else {
-                StarroadTopAppBar(
-                    title = tr("more.recycle"),
-                    glass = blurActive,
-                    pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
-                    isContentScrolled = scrollController.isScrolled,
-                    scrollBehavior = scrollController.scrollBehavior,
-                    navigationIcon = {
-                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
-                    },
-                    actions = {
-                        if (currentIds.isNotEmpty()) {
-                            TopBarIconButton(
-                                onClick = {
-                                    if (!actionBusy) {
-                                        selectionMode = true
-                                        selectedIds = emptySet()
-                                    }
-                                },
-                                icon = iconSelectAll,
-                                contentDescription = tr("recycle.multi_select"),
-                            )
-                        }
-                    },
-                )
-            }
+                    }
+                },
+                showAlternateButtons = selectionMode,
+                alternateNavigationIcon = {
+                    TopBarIconButton(
+                        onClick = { if (!actionBusy) exitSelection() },
+                        icon = iconClose,
+                        contentDescription = tr("common.cancel"),
+                    )
+                },
+                alternateActions = {
+                    TopBarIconButton(
+                        onClick = {
+                            if (!actionBusy) {
+                                selectedIds = if (allSelected) emptySet() else currentIds
+                            }
+                        },
+                        icon = iconSelectAll,
+                        contentDescription = tr(if (allSelected) "common.deselect_all" else "common.select_all"),
+                    )
+                },
+            )
         },
         bottomBar = {
-            if (selectionMode) {
-                val hasSelection = activeSelectedIds.isNotEmpty()
-                Surface(
-                    color = MiuixTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(
-                            onClick = { if (!actionBusy) showRestoreConfirm = true },
-                            enabled = hasSelection && !actionBusy,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                        ) {
-                            Icon(
-                                imageVector = iconRefresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = tr("recycle.restore"),
-                                maxLines = 1,
-                            )
-                        }
-                        Button(
-                            onClick = { if (!actionBusy) showHardDeleteConfirm = true },
-                            enabled = hasSelection && !actionBusy,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                color = MiuixTheme.colorScheme.error,
-                                contentColor = MiuixTheme.colorScheme.onError,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = iconDelete,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = tr("recycle.hard_delete"),
-                                maxLines = 1,
-                            )
+            GlassActionBar(
+                items = batchActionItems,
+                onAction = { idx ->
+                    if (!actionBusy && activeSelectedIds.isNotEmpty()) {
+                        when (idx) {
+                            0 -> showRestoreConfirm = true
+                            1 -> showHardDeleteConfirm = true
                         }
                     }
-                }
-            }
+                },
+                backdrop = if (blurActive) pageBackdrop else null,
+                visible = selectionMode && activeSelectedIds.isNotEmpty() && !actionBusy,
+            )
         },
     ) { innerPadding ->
         Box(
@@ -309,7 +266,7 @@ internal fun RecycleBinPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = pageBottomPadding(innerPadding, 28.dp),
+                        bottom = pageBottomPadding(innerPadding, if (selectionMode) 96.dp else 28.dp),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
