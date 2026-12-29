@@ -63,6 +63,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -212,10 +213,21 @@ internal fun SettingsSearchOverlay(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val glassRail = LocalGlassRailState.current
+    val searchExtraTop = (GlassNavigationRailDefaults.MinTopInset - statusTop).coerceAtLeast(0.dp)
+    val railSearchClearance = if (glassRail != null) {
+        (searchExtraTop +
+            GlassNavigationRailDefaults.CollapsedTop +
+            GlassNavigationRailDefaults.CollapsedHeight +
+            4.dp) * (1f - glassRail.progress)
+    } else {
+        0.dp
+    }
     val baseSide = if (wideLayout) 32.dp else 12.dp
     val sideStart = maxOf(baseSide, cutout.calculateStartPadding(layoutDirection))
     val sideEnd = maxOf(baseSide, cutout.calculateEndPadding(layoutDirection))
     val headerReserve = statusTop +
+        railSearchClearance +
         GlassSearchOverlayDefaults.BarHeight +
         GlassSearchOverlayDefaults.VerticalPadding * 2 +
         8.dp
@@ -226,6 +238,7 @@ internal fun SettingsSearchOverlay(
         modifier = modifier.fillMaxSize(),
         label = tr("settings.search_hint"),
         queryState = queryState,
+        searchTopPadding = { railSearchClearance },
         scrollOffset = {
             when {
                 listState.layoutInfo.totalItemsCount == 0 -> 0f

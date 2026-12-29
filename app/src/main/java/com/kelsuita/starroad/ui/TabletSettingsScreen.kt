@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -44,6 +45,7 @@ import top.yukonga.miuix.kmp.basic.VerticalDivider
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -141,22 +143,35 @@ internal fun TabletSettingsScreen(
         )
     }
 
+    val glassRail = LocalGlassRailState.current
+    val staticRailInset = LocalRailInset.current
+    val leftPaneWidthModifier = if (glassRail != null) {
+        Modifier.layout { measurable, constraints ->
+            val extraPx = ((GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) *
+                glassRail.progress).roundToPx()
+            val w = ((cutoutStart + leftPaneWidth).roundToPx() + extraPx)
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+            val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+            layout(w, placeable.height) { placeable.placeRelative(0, 0) }
+        }
+    } else {
+        Modifier.width(staticRailInset + cutoutStart + leftPaneWidth)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(pageBackground),
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
-            // Left pane: rail inset + cutout + fixed directory column
+            // Left pane: animated rail inset + cutout + fixed directory column
             Box(
-                modifier = Modifier
-                    .width(railInset + cutoutStart + leftPaneWidth)
+                modifier = leftPaneWidthModifier
                     .fillMaxHeight()
                     .clipToBounds()
                     .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.End)),
             ) {
                 CompositionLocalProvider(
-                    LocalRailInset provides railInset,
                     LocalOptionCardDividers provides LocalDividerConfig.current.showOtherOption,
                 ) {
                     Scaffold(
@@ -189,7 +204,7 @@ internal fun TabletSettingsScreen(
                             )
                         },
                     ) { innerPadding ->
-                        val sideStart = railInset + maxOf(16.dp, innerPadding.calculateStartPadding(layoutDirection), cutoutStart)
+                        val sideStart = maxOf(16.dp, innerPadding.calculateStartPadding(layoutDirection), cutoutStart)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -200,6 +215,7 @@ internal fun TabletSettingsScreen(
                                 overscrollEffect = null,
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .railStartPadding()
                                     .scrollEndHaptic()
                                     .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(leftScrollBehavior))
                                     .nestedScroll(leftScrollBehavior.nestedScrollConnection),
@@ -241,6 +257,7 @@ internal fun TabletSettingsScreen(
             ) {
                 CompositionLocalProvider(
                     LocalHideTopBarBack provides (paneStack.size <= 1),
+                    LocalGlassRailState provides null,
                     LocalRailInset provides 0.dp,
                 ) {
                     if (paneStack.isNotEmpty()) {

@@ -2,8 +2,17 @@ package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -20,6 +29,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -75,13 +85,36 @@ internal fun StarroadTopAppBar(
     } else {
         actions
     }
-    val railInset = LocalRailInset.current
-    val contentModifier = Modifier
+    val glassRail = LocalGlassRailState.current
+    val resolvedCenterObstructionStart = when {
+        centerObstructionStart != Dp.Unspecified -> centerObstructionStart
+        glassRail != null && !glassRail.expanded && glassRail.collapsedWidth > 0.dp -> glassRail.collapsedStart
+        else -> Dp.Unspecified
+    }
+    val resolvedTitleAlpha: () -> Float = if (glassRail != null) {
+        { titleAlpha() * glassRail.progress }
+    } else {
+        titleAlpha
+    }
+    val baseContentModifier = Modifier
         .horizontalCutoutPadding()
-        .then(if (railInset > 0.dp) Modifier.padding(start = railInset) else Modifier)
+        .railStartPadding()
     if (glass && backdrop != null) {
         val bandBrush = remember(pageBackground) {
             GlassTopAppBarDefaults.bandBrush(pageBackground)
+        }
+        val alignedTopModifier = if (glassRail != null) {
+            val safe = WindowInsets.systemBars
+                .union(WindowInsets.captionBar)
+                .union(WindowInsets.displayCutout)
+            val alignedTop = remember(safe) {
+                safe.union(WindowInsets(top = GlassNavigationRailDefaults.MinTopInset))
+            }
+            baseContentModifier
+                .windowInsetsPadding(alignedTop.only(WindowInsetsSides.Top))
+                .consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+        } else {
+            baseContentModifier
         }
         CompositionLocalProvider(LocalTopBarGlass provides true) {
             GlassTopAppBar(
@@ -93,9 +126,10 @@ internal fun StarroadTopAppBar(
                 progressiveBlur = true,
                 bandBrush = bandBrush,
                 scrollBehavior = scrollBehavior,
-                titleAlpha = titleAlpha,
-                centerObstructionStart = centerObstructionStart,
-                contentModifier = contentModifier,
+                titleAlpha = resolvedTitleAlpha,
+                centerObstructionStart = resolvedCenterObstructionStart,
+                contentModifier = alignedTopModifier,
+                defaultWindowInsetsPadding = glassRail == null,
                 navigationIcon = resolvedNavigationIcon,
                 actions = actions,
                 showAlternateButtons = showAlternateButtons,
@@ -104,37 +138,37 @@ internal fun StarroadTopAppBar(
             )
         }
     } else if (!effectiveExpandable) {
-        val resolvedTitleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
+        val resolvedTitleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = resolvedTitleAlpha())
         CompositionLocalProvider(LocalTopBarGlass provides false) {
             SmallTopAppBar(
                 title = title,
                 subtitle = subtitle,
                 modifier = Modifier
                     .background(pageBackground)
-                    .then(contentModifier),
+                    .then(baseContentModifier),
                 color = Color.Transparent,
                 titleColor = resolvedTitleColor,
                 scrollBehavior = scrollBehavior,
-                centerObstructionStart = centerObstructionStart,
+                centerObstructionStart = resolvedCenterObstructionStart,
                 navigationIcon = plainNavigationIcon,
                 actions = plainActions,
             )
         }
     } else {
-        val resolvedTitleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
+        val resolvedTitleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = resolvedTitleAlpha())
         CompositionLocalProvider(LocalTopBarGlass provides false) {
             TopAppBar(
                 title = title,
                 subtitle = subtitle,
                 modifier = Modifier
                     .background(pageBackground)
-                    .then(contentModifier),
+                    .then(baseContentModifier),
                 expandable = true,
                 color = Color.Transparent,
                 titleColor = resolvedTitleColor,
                 largeTitleColor = resolvedTitleColor,
                 scrollBehavior = scrollBehavior,
-                centerObstructionStart = centerObstructionStart,
+                centerObstructionStart = resolvedCenterObstructionStart,
                 navigationIcon = plainNavigationIcon,
                 actions = plainActions,
             )

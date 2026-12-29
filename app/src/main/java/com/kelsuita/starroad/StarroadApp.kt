@@ -13,10 +13,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -101,6 +106,7 @@ import com.kelsuita.starroad.ui.HomePage
 import com.kelsuita.starroad.ui.LocalAccountNames
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalDividerConfig
+import com.kelsuita.starroad.ui.LocalGlassRailState
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.LocalRailInset
 import com.kelsuita.starroad.ui.MochiSideNavigationRail
@@ -435,19 +441,24 @@ internal fun StarroadApp(
         initialValue = if (expandedRail) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
     )
     val glassRailState = rememberGlassNavigationRailState(initialExpanded = expandedRail)
+    // Only crossing the breakpoint overrides a restored manual choice (matches Miuix OS4 SettingsShell).
+    var previousExpandRail by rememberSaveable { mutableStateOf(expandedRail) }
     LaunchedEffect(expandedRail) {
-        if (expandedRail) railState.expand() else railState.collapse()
-        glassRailState.expanded = expandedRail
+        if (previousExpandRail != expandedRail) {
+            if (expandedRail) railState.expand() else railState.collapse()
+            glassRailState.expanded = expandedRail
+            previousExpandRail = expandedRail
+        }
     }
-    val railInset = if (useGlassRail && glassRailState.expanded) {
+    val targetGlassRailInset = if (useGlassRail && glassRailState.expanded) {
         GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
     } else 0.dp
-    val contentPaneWidth = (windowWidthDp - railInset).coerceAtLeast(0.dp)
+    val contentPaneWidth = (windowWidthDp - targetGlassRailInset).coerceAtLeast(0.dp)
     val layoutDirection = LocalLayoutDirection.current
     val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
     val cutoutStart = cutoutInsets.calculateStartPadding(layoutDirection)
     val cutoutEnd = cutoutInsets.calculateEndPadding(layoutDirection)
-    val contentRailInset = if (wideLayout && useGlassRail) railInset else 0.dp
+    val contentRailInset = 0.dp
 
     // Preserve active settings stack and search state across compact <-> wide window resizes.
     var lastWideLayout by rememberSaveable { mutableStateOf(wideLayout) }
@@ -812,6 +823,7 @@ internal fun StarroadApp(
     CompositionLocalProvider(
         LocalModalBackdrop provides (if (blurActive) modalBackdrop else null),
         LocalBackInterceptor provides backInterceptor,
+        LocalGlassRailState provides (if (wideLayout && useGlassRail) glassRailState else null),
         LocalRailInset provides contentRailInset,
         LocalAccountNames provides allAccountNames,
         LocalDividerConfig provides displaySettings.dataDisplay.dividers,
@@ -1799,7 +1811,7 @@ internal fun StarroadApp(
                                     backStack.removeLastOrNull()
                                 },
                                 onOpenExternalRoute = ::pushRoute,
-                                railInset = railInset,
+                                railInset = targetGlassRailInset,
                                 contentPaneWidth = contentPaneWidth,
                                 cutoutStart = cutoutStart,
                                 cutoutEnd = cutoutEnd,
@@ -1839,15 +1851,28 @@ internal fun StarroadApp(
                     }
                 }
                 if (wideLayout && useGlassRail) {
-                    GlassNavigationRail(
-                        items = navItems.map { (label, icon) ->
+                    val glassRailItems = remember(navItems) {
+                        navItems.map { (label, icon) ->
                             GlassNavigationItem(icon, label, label)
-                        },
+                        }
+                    }
+                    val safeRailInsets = WindowInsets.systemBars
+                        .union(WindowInsets.captionBar)
+                        .union(WindowInsets.displayCutout)
+                    val alignedRailInsets = remember(safeRailInsets) {
+                        safeRailInsets.union(WindowInsets(top = GlassNavigationRailDefaults.MinTopInset))
+                    }
+                    GlassNavigationRail(
+                        items = glassRailItems,
                         selectedIndex = railSelectedIndex,
                         onSelect = ::selectTab,
                         backdrop = navBackdrop,
                         state = glassRailState,
                         selectedColor = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.windowInsetsPadding(
+                            alignedRailInsets.exclude(WindowInsets(bottom = GlassNavigationRailDefaults.Margin)),
+                        ),
+                        defaultWindowInsetsPadding = false,
                     )
                 }
             }

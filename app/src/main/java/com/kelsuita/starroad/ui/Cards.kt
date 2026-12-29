@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -54,6 +56,8 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -348,8 +352,38 @@ internal val LocalOptionCardDividers = compositionLocalOf { false }
 /** True while a top bar is rendered as the OS4 glass bar, so its actions use [GlassIconButton]. */
 internal val LocalTopBarGlass = compositionLocalOf { false }
 
-/** Horizontal inset reserved for an overlaid wide-screen navigation rail. */
+/** Horizontal inset reserved for an overlaid wide-screen navigation rail (fixed/non-glass). */
 internal val LocalRailInset = compositionLocalOf { 0.dp }
+
+/** Active OS4 [GlassNavigationRailState] on wide screens, read in layout phase for smooth expand/collapse. */
+internal val LocalGlassRailState = compositionLocalOf<GlassNavigationRailState?> { null }
+
+/** Reads [GlassNavigationRailState.progress] during layout only, matching Miuix OS4 SettingsShell. */
+internal class GlassRailWindowInsets(private val rail: GlassNavigationRailState) : WindowInsets {
+    private fun width(density: Density): Int = with(density) {
+        ((GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * rail.progress).roundToPx()
+    }
+
+    override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
+        if (layoutDirection == LayoutDirection.Ltr) width(density) else 0
+
+    override fun getRight(density: Density, layoutDirection: LayoutDirection): Int =
+        if (layoutDirection == LayoutDirection.Rtl) width(density) else 0
+
+    override fun getTop(density: Density): Int = 0
+    override fun getBottom(density: Density): Int = 0
+}
+
+@Composable
+internal fun Modifier.railStartPadding(): Modifier {
+    val glassRail = LocalGlassRailState.current
+    if (glassRail != null) {
+        val insets = remember(glassRail) { GlassRailWindowInsets(glassRail) }
+        return this.padding(insets.asPaddingValues())
+    }
+    val staticInset = LocalRailInset.current
+    return if (staticInset > 0.dp) this.padding(start = staticInset) else this
+}
 
 /** True while content is hosted inside a glass bottom sheet, switching Card/TextField to Glass*. */
 internal val LocalSheetGlass = compositionLocalOf { false }
@@ -500,7 +534,7 @@ internal fun CenteredContentBox(
         modifier = modifier
             .fillMaxWidth()
             .horizontalCutoutPadding()
-            .padding(start = LocalRailInset.current),
+            .railStartPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(modifier = Modifier.fillMaxWidth().widthIn(max = AppMaxContentWidth)) {
