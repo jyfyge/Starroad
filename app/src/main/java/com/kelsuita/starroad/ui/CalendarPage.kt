@@ -417,22 +417,25 @@ internal fun CalendarPage(
         },
     ) { innerPadding ->
         val navBottom = navBarBottomPadding()
+        val topPad = innerPadding.calculateTopPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding()),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 if (wideLayout) {
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Box(
                             Modifier
                                 .weight(1f)
-                                .verticalScroll(rememberScrollState()),
+                                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                                .padding(top = topPad + 16.dp, bottom = 24.dp + navBottom),
                         ) { gridCard() }
                         LazyColumn(
                             state = scrollController.listState,
@@ -442,7 +445,7 @@ internal fun CalendarPage(
                                 .scrollEndHaptic()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(bottom = 88.dp + navBottom),
+                            contentPadding = PaddingValues(top = topPad + 16.dp, bottom = 88.dp + navBottom),
                         ) {
                             item { dayListCard() }
                         }
@@ -456,7 +459,7 @@ internal fun CalendarPage(
                             .scrollEndHaptic()
                             .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                             .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp + navBottom),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad + 8.dp, bottom = 96.dp + navBottom),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item { gridCard() }

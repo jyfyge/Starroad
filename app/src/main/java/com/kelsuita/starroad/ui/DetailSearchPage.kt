@@ -211,7 +211,7 @@ internal fun DetailSearchPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = 8.dp,
-                            bottom = 16.dp + navBarBottomPadding(),
+                            bottom = 16.dp + if (imeVisible()) 0.dp else navBarBottomPadding(),
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

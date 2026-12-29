@@ -1,13 +1,16 @@
 package com.kelsuita.starroad.auto
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -134,7 +137,19 @@ class AutoConfirmActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT,
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT,
+            ),
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
 
         val bookId = intent.getLongExtra(EXTRA_BOOK_ID, 1L)
         val initType = intent.getIntExtra(EXTRA_DETAIL_TYPE, 0).coerceIn(0, 3)
@@ -165,7 +180,13 @@ class AutoConfirmActivity : ComponentActivity() {
             StarroadThemeHost(
                 appearance = appearance,
                 forceBlurOff = true,
-            ) { _, _ ->
+            ) { dark, _ ->
+                LaunchedEffect(dark) {
+                    WindowInsetsControllerCompat(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !dark
+                        isAppearanceLightNavigationBars = !dark
+                    }
+                }
                 CompositionLocalProvider(
                     LocalModalBackdrop provides null,
                 ) {
@@ -655,14 +676,14 @@ internal fun AutoConfirmSheetHost(
                 SheetDismissAction.CLOSE -> onClose()
             }
         },
-    ) { _ ->
+    ) { inner ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(
                     animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
                 )
-                .padding(bottom = 14.dp),
+                .padding(top = inner.calculateTopPadding(), bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(

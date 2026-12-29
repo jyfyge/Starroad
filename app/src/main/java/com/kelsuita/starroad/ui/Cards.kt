@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -496,6 +497,10 @@ internal fun Modifier.horizontalCutoutPadding(): Modifier =
 @Composable
 internal fun navBarBottomPadding(): Dp =
     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+@Composable
+internal fun imeVisible(): Boolean =
+    WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 /** Safe bottom padding for scrollable secondary-page content so the last item clears the gesture bar. */
 @Composable

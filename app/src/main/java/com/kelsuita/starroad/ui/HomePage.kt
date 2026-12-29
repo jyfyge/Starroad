@@ -523,7 +523,11 @@ internal fun HomePage(
                                 start = 12.dp,
                                 end = 12.dp,
                                 top = innerPadding.calculateTopPadding() + 8.dp,
-                                bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 96.dp,
+                                bottom = maxOf(
+                                    innerPadding.calculateBottomPadding(),
+                                    contentPadding.calculateBottomPadding(),
+                                    navBarBottomPadding(),
+                                ) + 96.dp,
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {

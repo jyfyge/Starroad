@@ -3,6 +3,7 @@ package com.kelsuita.starroad.auto
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -251,6 +252,11 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 dialog.window?.apply {
                     setType(windowType)
                     setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                    @Suppress("DEPRECATION")
+                    navigationBarColor = Color.TRANSPARENT
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        isNavigationBarContrastEnforced = false
+                    }
                     clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
                     clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)

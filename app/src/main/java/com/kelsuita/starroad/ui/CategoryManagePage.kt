@@ -355,6 +355,7 @@ internal fun CategoryManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         )
                     }
+                    val listBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -362,7 +363,6 @@ internal fun CategoryManagePage(
                                 start = 12.dp,
                                 end = 12.dp,
                                 top = 12.dp,
-                                bottom = (if (batchMode) 112.dp else 16.dp) + navBottom,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -376,6 +376,7 @@ internal fun CategoryManagePage(
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
                                     .squircleClip(14.dp)
                                     .overScrollVertical(),
+                                contentPadding = PaddingValues(bottom = listBottomPad),
                             ) {
                                 if (!onlyIcon && !batchMode && migrateSource == null && filteredBigs.isNotEmpty()) {
                                     item(key = "big_drag_list") {
@@ -468,6 +469,7 @@ internal fun CategoryManagePage(
                                 .fillMaxHeight()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(bottom = listBottomPad),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             val listToDisplay = if (searchQuery.isNotBlank()) searchSmalls else activeSmalls

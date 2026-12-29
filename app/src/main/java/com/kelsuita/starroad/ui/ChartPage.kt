@@ -558,7 +558,11 @@ internal fun ChartPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 28.dp,
+                            bottom = maxOf(
+                                innerPadding.calculateBottomPadding(),
+                                contentPadding.calculateBottomPadding(),
+                                navBarBottomPadding(),
+                            ) + 28.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

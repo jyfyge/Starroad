@@ -284,7 +284,11 @@ internal fun AccountsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 24.dp,
+                        bottom = maxOf(
+                            innerPadding.calculateBottomPadding(),
+                            contentPadding.calculateBottomPadding(),
+                            navBarBottomPadding(),
+                        ) + 24.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

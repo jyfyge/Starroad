@@ -748,11 +748,22 @@ internal fun DetailCreatePage(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                    .padding(top = innerPadding.calculateTopPadding() + 16.dp, start = 12.dp, end = 12.dp),
+                    .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
             ) {
                 CenteredContentBox {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .overScrollVertical()
+                            .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                            .padding(
+                                start = 12.dp,
+                                end = 12.dp,
+                                top = innerPadding.calculateTopPadding() + 16.dp,
+                                bottom = pageBottomPadding(innerPadding, 28.dp),
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                             Text(
                                 text = tr("detail.create.system_readonly_tip"),
@@ -866,6 +877,7 @@ internal fun DetailCreatePage(
         val winWidthDp = with(density) { winSize.width.toDp() }
         val winHeightDp = with(density) { winSize.height.toDp() }
         val isLandscapeSplit = winWidthDp > winHeightDp && winHeightDp < 600.dp
+        val formBottomInset = if (isLandscapeSplit && !imeVisible()) navBarBottomPadding() else 0.dp
 
         val formArea: @Composable (Modifier) -> Unit = { areaModifier ->
             Box(modifier = areaModifier, contentAlignment = Alignment.TopCenter) {
@@ -876,7 +888,12 @@ internal fun DetailCreatePage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
                         .verticalScroll(scrollController.scrollState, overscrollEffect = null)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 10.dp,
+                            bottom = 10.dp + formBottomInset,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     SegmentedTypeRow(

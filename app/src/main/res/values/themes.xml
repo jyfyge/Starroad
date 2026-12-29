@@ -14,4 +14,11 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_starroad</item>
         <item name="postSplashScreenTheme">@style/Theme.Starroad</item>
     </style>
+
+    <style name="Theme.Starroad.Translucent" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+    </style>
 </resources>

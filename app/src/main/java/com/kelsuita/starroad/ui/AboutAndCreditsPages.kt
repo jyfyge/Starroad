@@ -204,7 +204,7 @@ internal fun AboutPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding(),
-                            bottom = navBottom,
+                            bottom = 24.dp + navBottom,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

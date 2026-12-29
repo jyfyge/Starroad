@@ -290,6 +290,7 @@ internal fun TagManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         )
                     }
+                    val tagListBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -297,7 +298,6 @@ internal fun TagManagePage(
                                 start = 12.dp,
                                 end = 12.dp,
                                 top = 12.dp,
-                                bottom = (if (batchMode) 112.dp else 16.dp) + navBottom,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -311,6 +311,7 @@ internal fun TagManagePage(
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
                                     .squircleClip(14.dp)
                                     .overScrollVertical(),
+                                contentPadding = PaddingValues(bottom = tagListBottomPad),
                             ) {
                                 if (tagGroups.isNotEmpty() && !batchMode && migrateSource == null) {
                                     item(key = "tag_groups_drag") {
@@ -408,6 +409,7 @@ internal fun TagManagePage(
                                 .fillMaxHeight()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(bottom = tagListBottomPad),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             val listToDisplay = if (searchQuery.isNotBlank()) searchTags else activeTags
@@ -1157,6 +1159,7 @@ internal fun ShopManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         )
                     }
+                    val shopListBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1164,7 +1167,6 @@ internal fun ShopManagePage(
                                 start = 12.dp,
                                 end = 12.dp,
                                 top = 12.dp,
-                                bottom = (if (batchMode) 112.dp else 16.dp) + navBottom,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -1178,6 +1180,7 @@ internal fun ShopManagePage(
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
                                     .squircleClip(14.dp)
                                     .overScrollVertical(),
+                                contentPadding = PaddingValues(bottom = shopListBottomPad),
                             ) {
                                 if (shopGroups.isNotEmpty() && !batchMode && migrateSource == null) {
                                     item(key = "shop_groups_drag") {
@@ -1275,6 +1278,7 @@ internal fun ShopManagePage(
                                 .fillMaxHeight()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(bottom = shopListBottomPad),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             val listToDisplay = if (searchQuery.isNotBlank()) searchShops else activeShops

@@ -115,7 +115,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:theme="@style/Theme.Starroad.Translucent"
             android:windowSoftInputMode="adjustResize" />
 
         <service
