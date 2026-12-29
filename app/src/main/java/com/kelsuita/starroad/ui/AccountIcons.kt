@@ -3,7 +3,6 @@ package com.kelsuita.starroad.ui
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -13,7 +12,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -564,6 +562,49 @@ internal fun AccountIconBadge(
     )
 }
 
+/**
+ * Vector drawables whose brand mark itself is a full-bleed solid square/squircle app icon.
+ * Rendered edge-to-edge inside `squircleClip` to eliminate double-box ("box in a box") framing.
+ */
+private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
+    "ic_acc_bank_bos",
+    "ic_acc_bank_crbank",
+    "ic_acc_bank_hrbb",
+    "ic_acc_bank_hubei",
+    "ic_acc_bank_shengjing",
+    "ic_acc_card_amex",
+    "ic_acc_douyin",
+    "ic_acc_medicare",
+    "ic_acc_xiaomi",
+)
+
+/**
+ * Vector logos containing pure black or deep-navy strokes/letterforms that would lose contrast
+ * against a dark card surface; given a muted light backing tile in dark mode while colorful
+ * logos rest directly on a calm dark slate tile.
+ */
+private val DARK_MODE_LIGHT_TILE_RES_NAMES = setOf(
+    "ic_acc_bank_bocom",
+    "ic_acc_bank_ceb",
+    "ic_acc_bank_cib",
+    "ic_acc_bank_citi",
+    "ic_acc_bank_cscb",
+    "ic_acc_bank_dazhou",
+    "ic_acc_bank_egbank",
+    "ic_acc_bank_hzbank",
+    "ic_acc_bank_lzbank",
+    "ic_acc_bank_qhb",
+    "ic_acc_bank_spdb",
+    "ic_acc_bank_webank",
+    "ic_acc_bank_xab",
+    "ic_acc_bank_zybank",
+    "ic_acc_card_mastercard",
+    "ic_acc_card_visa",
+    "ic_acc_huawei",
+    "ic_acc_qq_wallet",
+    "ic_acc_sinopec",
+)
+
 @Composable
 internal fun AccountIconSpecBadge(
     spec: AccountIconSpec,
@@ -575,67 +616,83 @@ internal fun AccountIconSpecBadge(
     val drawableId = remember(spec.resName) {
         AccountIconRegistry.drawableIdOrZero(context, spec.resName)
     }
+    val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     if (drawableId != 0) {
-        // Unified soft squircle tile matching fallback badges and custom photos in silhouette,
-        // while keeping dark brand logos crisp and legible in dark mode.
-        val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        val tileBg = if (isDarkSurface) Color(0xFFEDEEF2) else Color(0xFFF4F5F7)
-        val tileModifier = modifier
-            .size(sizeDp.dp)
-            .squircleSurface(color = tileBg, cornerRadius = cornerDp.dp)
-            .then(
-                if (isDarkSurface) {
-                    Modifier
-                } else {
-                    Modifier.squircleBorder(
-                        width = 0.5.dp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                        cornerRadius = cornerDp.dp,
-                    )
-                },
-            )
-        Box(
-            modifier = tileModifier,
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(id = drawableId),
-                contentDescription = spec.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
+        if (spec.resName in FULL_BLEED_SQUARE_RES_NAMES) {
+            // Full-bleed square brand mark: clip directly to squircle with white backing for
+            // cutout paths (e.g. Hubei/CRBank/Shengjing/Medicare) and subtle hairline for black
+            // marks (Douyin) on dark surfaces.
+            val backingColor = if (spec.resName == "ic_acc_douyin") Color.Black else Color.White
+            val tileModifier = modifier
+                .size(sizeDp.dp)
+                .squircleSurface(color = backingColor, cornerRadius = cornerDp.dp)
+                .then(
+                    if (isDarkSurface && spec.resName == "ic_acc_douyin") {
+                        Modifier.squircleBorder(
+                            width = 0.75.dp,
+                            color = Color.White.copy(alpha = 0.16f),
+                            cornerRadius = cornerDp.dp,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+            Box(
+                modifier = tileModifier,
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(id = drawableId),
+                    contentDescription = spec.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else {
+            // Standard brand emblem inside a soft brand-tinted light tile, or an adaptive dark
+            // tile (calm dark slate for colorful marks; muted light tile only for black/navy marks).
+            val tileBg = when {
+                !isDarkSurface -> spec.color.copy(alpha = 0.085f)
+                spec.resName in DARK_MODE_LIGHT_TILE_RES_NAMES -> Color(0xFFE2E4EA)
+                else -> Color(0xFF2B2D33)
+            }
+            Box(
+                modifier = modifier
+                    .size(sizeDp.dp)
+                    .squircleSurface(color = tileBg, cornerRadius = cornerDp.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(id = drawableId),
+                    contentDescription = spec.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     } else {
-        // Full-size gradient squircle badge aligned with vector logo tiles and CategoryIconBadge.
-        val brush = remember(spec.color) {
-            Brush.linearGradient(
-                colors = listOf(
-                    lerp(spec.color, Color.White, 0.18f),
-                    spec.color,
-                    lerp(spec.color, Color.Black, 0.14f),
-                ),
-            )
-        }
+        // Soft-tinted Miuix squircle badge aligned with CategoryIconBadge in both light and dark modes.
+        val badgeBg = spec.color.copy(alpha = if (isDarkSurface) 0.22f else 0.13f)
+        val badgeFg = if (isDarkSurface) lerp(spec.color, Color.White, 0.34f) else spec.color
         val symbol = accountTypeSymbol(spec.resName)
         Box(
             modifier = modifier
                 .size(sizeDp.dp)
-                .squircleClip(cornerDp.dp)
-                .background(brush),
+                .squircleSurface(color = badgeBg, cornerRadius = cornerDp.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (symbol != null) {
                 Icon(
                     imageVector = symbol,
                     contentDescription = spec.name,
-                    modifier = Modifier.size((sizeDp * 0.54f).dp),
-                    tint = Color.White,
+                    modifier = Modifier.size((sizeDp * 0.50f).dp),
+                    tint = badgeFg,
                 )
             } else {
                 val textSize = when {
-                    spec.monogram.length >= 3 -> (sizeDp * 0.28f).sp
-                    spec.monogram.length == 2 -> (sizeDp * 0.34f).sp
-                    else -> (sizeDp * 0.44f).sp
+                    spec.monogram.length >= 3 -> (sizeDp * 0.26f).sp
+                    spec.monogram.length == 2 -> (sizeDp * 0.32f).sp
+                    else -> (sizeDp * 0.40f).sp
                 }
                 Text(
                     text = spec.monogram,
@@ -643,7 +700,7 @@ internal fun AccountIconSpecBadge(
                         fontSize = textSize,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    color = Color.White,
+                    color = badgeFg,
                     maxLines = 1,
                 )
             }
