@@ -96,7 +96,7 @@ app/src/main/java/com/kelsuita/starroad/
 
 5. **分段切换器、维度 TabRow 与滚动性能规范**
    - 少量等宽分段切换统一使用 `SegmentedTypeRow`（账户选择器“单账户 / 组合付款”保持 `primaryFallback = true`）；多维度横向滚动切换（如报表/排行榜维度栏）统一使用 `ScrollableDimensionTabRow`（模糊开启走 `GlassScrollableTabRow` + 独立同级 `LayerBackdrop` + `shadow = null` + `GlassTabRowDefaults.primaryColors()`，模糊关闭回退 `TabRowWithContour`）。
-   - 列表/页面滚动状态 `isScrolled` 必须通过 `derivedStateOf`（或 `rememberLazyScrollController()` / `rememberSettingsScrollController()`）读取，**禁止**在组合体顶层裸读 `scrollBehavior.state.overscrollOffset`；配合 `overScrollVertical` 的 `LazyColumn` 需传 `overscrollEffect = null`。首页使用 `PullToRefresh(topAppBarScrollBehavior = ...)` 时由其统一协调顶栏滚动，**禁止**再给列表叠加重复 `nestedScroll(scrollBehavior)`。
+   - 列表/页面滚动状态 `isScrolled` 必须通过 `derivedStateOf`（或 `rememberLazyScrollController()` / `rememberSettingsScrollController()`）读取，**禁止**在组合体顶层裸读 `scrollBehavior.state.overscrollOffset`；配合 `overScrollVertical` 的 `LazyColumn` 需传 `overscrollEffect = null`。首页在 `PullToRefresh` 下按官方 Miuix 规范不传 `topAppBarScrollBehavior`，而由内层 `LazyColumn` 顺序挂 `overScrollVertical -> nestedScroll(scrollBehavior)`，确保越界回弹与下拉刷新协同且不重复嵌套。
    - 卡片内部的多维度切换胶囊（如报表卡片内维度切换）关闭玻璃管线，直接使用 Miuix 普通标签栏（`TabRowWithContour`）。
 
 6. **安全区、单双栏与 Edge-to-Edge 沉浸**
