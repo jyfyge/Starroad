@@ -1008,16 +1008,14 @@ internal fun AccountPickerSheet(
         },
         onDismissRequest = { allocationTarget = null },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = allocInput,
-                label = "0.00",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetTextField(
+            state = allocInput,
+            label = "0.00",
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (allocError.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text(allocError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
@@ -1052,15 +1050,13 @@ internal fun AccountPickerSheet(
         title = tr("picker.account.add_new"),
         onDismissRequest = { showAddAccount = false },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = newAccNameState,
-                label = tr("picker.account.add_name"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetTextField(
+            state = newAccNameState,
+            label = tr("picker.account.add_name"),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(10.dp))
         SheetCard(insideMargin = PaddingValues(0.dp)) {
             AppDropdownPreference(
@@ -1253,15 +1249,13 @@ internal fun SimpleItemPickerSheet(
             title = addNewLabel,
             onDismissRequest = { showAddDialog = false },
         ) {
-            SheetCard {
-                SheetTextField(
-                    state = newNameState,
-                    label = tr("picker.new_name"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = newNameState,
+                label = tr("picker.new_name"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(12.dp))
             DialogActionRow(
                 onDismiss = { showAddDialog = false },

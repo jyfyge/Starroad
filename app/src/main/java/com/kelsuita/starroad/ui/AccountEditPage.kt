@@ -60,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -582,16 +583,7 @@ internal fun AccountEditPage(
                                                 .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                         )
                                         Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .then(
-                                                    if (keypadVisible) {
-                                                        Modifier.squircleBorder(1.5.dp, MiuixTheme.colorScheme.primary, 16.dp)
-                                                    } else {
-                                                        Modifier
-                                                    },
-                                                )
-                                                .squircleClip(16.dp),
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             TextField(
                                                 state = balanceState,
@@ -608,6 +600,18 @@ internal fun AccountEditPage(
                                             Box(
                                                 modifier = Modifier
                                                     .matchParentSize()
+                                                    .squircleClip(TextFieldDefaults.CornerRadius)
+                                                    .then(
+                                                        if (keypadVisible) {
+                                                            Modifier.squircleBorder(
+                                                                2.dp,
+                                                                MiuixTheme.colorScheme.primary,
+                                                                TextFieldDefaults.CornerRadius,
+                                                            )
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    )
                                                     .clickable {
                                                         focusManager.clearFocus()
                                                         keyboardController?.hide()

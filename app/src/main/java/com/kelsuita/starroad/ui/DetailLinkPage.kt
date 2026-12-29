@@ -415,15 +415,13 @@ internal fun DetailLinkPage(
         title = tr("detail.link.rename_title"),
         onDismissRequest = { showRenameDialog = false },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = renameState,
-                label = tr("detail.link.rename_hint"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetTextField(
+            state = renameState,
+            label = tr("detail.link.rename_hint"),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showRenameDialog = false },

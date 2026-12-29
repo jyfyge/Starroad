@@ -1318,15 +1318,13 @@ internal fun AccountDetailPage(
         onDismissRequest = { showAdjustDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetCard {
-                SheetTextField(
-                    state = adjustInput,
-                    label = tr(if (isCreditAccount) "account.detail.target_debt" else "account.detail.target_balance"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = adjustInput,
+                label = tr(if (isCreditAccount) "account.detail.target_debt" else "account.detail.target_balance"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (!isBorrowAccount) {
                 SheetCard(insideMargin = PaddingValues(0.dp)) {
                     SwitchPreference(
@@ -1881,15 +1879,13 @@ internal fun AccountDetailPage(
             summary = tr("detail.link.create_dialog_summary", selectedIds.size),
             onDismissRequest = { showLinkDialog = false },
         ) {
-            SheetCard {
-                SheetTextField(
-                    state = linkNameState,
-                    label = tr("detail.link.create_name_hint"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = linkNameState,
+                label = tr("detail.link.create_name_hint"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(12.dp))
             DialogActionRow(
                 onDismiss = { showLinkDialog = false },

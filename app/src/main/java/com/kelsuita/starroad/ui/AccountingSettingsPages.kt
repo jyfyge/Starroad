@@ -539,15 +539,13 @@ internal fun CommonRemarkManagePage(
                 .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetCard {
-                SheetTextField(
-                    state = input,
-                    label = tr("acct_remark.add_common"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = input,
+                label = tr("acct_remark.add_common"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = {

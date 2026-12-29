@@ -274,20 +274,18 @@ internal fun XiaoxingPreferentialDialog(
                 onSelect = { inputMode = it },
                 insideCard = true,
             )
-            SheetCard {
-                SheetTextField(
-                    state = inputState,
-                    label = if (inputMode == 0) {
-                        tr("detail.create.preferential_input_discount", currencyCode)
-                    } else {
-                        tr("detail.create.preferential_input_raw")
-                    },
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = inputState,
+                label = if (inputMode == 0) {
+                    tr("detail.create.preferential_input_discount", currencyCode)
+                } else {
+                    tr("detail.create.preferential_input_raw")
+                },
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (computedPref > 0L || actualAmountCents > 0L) {
                 Text(
                     text = tr(
@@ -529,26 +527,24 @@ internal fun DetailRefundEditorSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetTextField(
+                    state = amountState,
+                    label = tr("detail.refund.amount_label", currencyCode, Money.format(maxAllowedCents, currencyCode)),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (crossCurrency) {
                     SheetTextField(
-                        state = amountState,
-                        label = tr("detail.refund.amount_label", currencyCode, Money.format(maxAllowedCents, currencyCode)),
+                        state = accountAmountState,
+                        label = tr("detail.refund.account_amount_label", accountCurCode),
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (crossCurrency) {
-                        SheetTextField(
-                            state = accountAmountState,
-                            label = tr("detail.refund.account_amount_label", accountCurCode),
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                 }
             }
             SheetCard(insideMargin = PaddingValues(0.dp)) {
@@ -570,15 +566,13 @@ internal fun DetailRefundEditorSheet(
                     onClick = { showRefundDatePicker = true },
                 )
             }
-            SheetCard {
-                SheetTextField(
-                    state = remarkState,
-                    label = tr("detail.refund.remark"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = remarkState,
+                label = tr("detail.refund.remark"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (!isEditMode) {
                 SheetCard(insideMargin = PaddingValues(0.dp)) {
                     BasicComponent(
@@ -795,15 +789,13 @@ internal fun DetailTagPickerSheet(
         title = tr("detail.picker.add_tag"),
         onDismissRequest = { showAddDialog = false },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = newNameState,
-                label = tr("detail.picker.tag_name"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetTextField(
+            state = newNameState,
+            label = tr("detail.picker.tag_name"),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showAddDialog = false },

@@ -695,15 +695,13 @@ internal fun DetailListPage(
         summary = tr("detail.link.create_dialog_summary", selectedIds.size),
         onDismissRequest = { showLinkDialog = false },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = linkNameState,
-                label = tr("detail.link.create_name_hint"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetTextField(
+            state = linkNameState,
+            label = tr("detail.link.create_name_hint"),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showLinkDialog = false },
@@ -1074,15 +1072,13 @@ internal fun BatchEditSheet(
                     onSelectedIndexChange = { pickedIncludeIdx = it },
                 )
             }
-            SheetCard {
-                SheetTextField(
-                    state = remarkState,
-                    label = tr("detail.batch.remark_hint"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = remarkState,
+                label = tr("detail.batch.remark_hint"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Button(
                 onClick = {
                     val accountId = if (pickedAccountIdx > 0) accounts.getOrNull(pickedAccountIdx - 1)?.id else null

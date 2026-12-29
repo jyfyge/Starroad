@@ -1922,15 +1922,13 @@ internal fun DetailCreatePage(
         onDismissRequest = { showHandlingFeeDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetCard {
-                SheetTextField(
-                    state = handlingFeeInput,
-                    label = tr("detail.create.fee_dialog_label", selectedCurrency?.code ?: "CNY"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = handlingFeeInput,
+                label = tr("detail.create.fee_dialog_label", selectedCurrency?.code ?: "CNY"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             SheetCard(insideMargin = PaddingValues(0.dp)) {
                 BasicComponent(
                     title = tr("detail.create.fee_discount"),
@@ -1973,15 +1971,13 @@ internal fun DetailCreatePage(
         onDismissRequest = { showInterestDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetCard {
-                SheetTextField(
-                    state = interestInput,
-                    label = tr("detail.create.interest_dialog_label", selectedCurrency?.code ?: "CNY"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            SheetTextField(
+                state = interestInput,
+                label = tr("detail.create.interest_dialog_label", selectedCurrency?.code ?: "CNY"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
             DialogActionRow(
                 onDismiss = { showInterestDialog = false },
                 onConfirm = {
@@ -2370,15 +2366,13 @@ internal fun DetailCreatePage(
         title = tr("template.save_current"),
         onDismissRequest = { showSaveTemplateDialog = false },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = templateNameInput,
-                label = tr("template.field_name"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        SheetTextField(
+            state = templateNameInput,
+            label = tr("template.field_name"),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showSaveTemplateDialog = false },
