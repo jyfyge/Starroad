@@ -1,9 +1,12 @@
 package com.kelsuita.starroad.ui
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,14 +26,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -55,6 +63,8 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -106,10 +116,16 @@ internal fun LazyListScope.settingsDirectoryItems(
     }
 }
 
+private const val SETTINGS_SEARCH_PREFS = "starroad_prefs"
+private const val KEY_SETTINGS_RECENT_SEARCHES = "settings_recent_searches"
+private const val MAX_RECENT_SEARCHES = 5
+private const val RECENT_SEARCH_SEPARATOR = "\u001F"
+
 /**
- * Full-screen Miuix 0.9.5 [GlassSearchOverlay] aligned with Starswish's search experience,
- * triggered from the Settings TopAppBar search action button.
+ * Full-screen Miuix 0.9.5-rc07 [GlassSearchOverlay] with hoisted [TextFieldState],
+ * persistent recent search chips, and exit-query snapshot to prevent list flash while closing.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsSearchOverlay(
     expanded: Boolean,
@@ -122,19 +138,69 @@ internal fun SettingsSearchOverlay(
     onSelect: (SettingsSearchEntry<StarroadRoute>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val layoutDirection = LocalLayoutDirection.current
     val listState = rememberLazyListState()
+    val queryState = remember { TextFieldState() }
+    val searchPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences(SETTINGS_SEARCH_PREFS, Context.MODE_PRIVATE)
+    }
+    var recentQueries by remember(searchPrefs) {
+        mutableStateOf(
+            searchPrefs.getString(KEY_SETTINGS_RECENT_SEARCHES, null)
+                ?.split(RECENT_SEARCH_SEPARATOR)
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                ?.take(MAX_RECENT_SEARCHES)
+                .orEmpty(),
+        )
+    }
+    var exitQuery by remember { mutableStateOf<String?>(null) }
 
-    AppBackHandler(enabled = expanded) {
+    fun saveRecentQuery(raw: String) {
+        val clean = raw.trim()
+        if (clean.isEmpty()) return
+        val updated = (listOf(clean) + recentQueries.filterNot { it.equals(clean, ignoreCase = true) })
+            .take(MAX_RECENT_SEARCHES)
+        recentQueries = updated
+        searchPrefs.edit().putString(KEY_SETTINGS_RECENT_SEARCHES, updated.joinToString(RECENT_SEARCH_SEPARATOR)).apply()
+    }
+
+    fun clearRecentQueries() {
+        recentQueries = emptyList()
+        searchPrefs.edit().remove(KEY_SETTINGS_RECENT_SEARCHES).apply()
+    }
+
+    fun dismissOverlay() {
+        val current = queryState.text.toString().trim()
+        if (current.isNotEmpty()) saveRecentQuery(current)
+        exitQuery = current
         focusManager.clearFocus()
         keyboardController?.hide()
         onDismiss()
     }
 
+    fun selectEntry(entry: SettingsSearchEntry<StarroadRoute>) {
+        val current = queryState.text.toString().trim()
+        if (current.isNotEmpty()) saveRecentQuery(current)
+        exitQuery = current
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        onSelect(entry)
+    }
+
+    AppBackHandler(enabled = expanded) {
+        dismissOverlay()
+    }
+
     LaunchedEffect(expanded) {
-        if (expanded) listState.scrollToItem(0)
+        if (expanded) {
+            exitQuery = null
+            listState.scrollToItem(0)
+        }
     }
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -150,9 +216,10 @@ internal fun SettingsSearchOverlay(
 
     GlassSearchOverlay(
         expanded = expanded,
-        onDismissRequest = onDismiss,
+        onDismissRequest = ::dismissOverlay,
         modifier = modifier.fillMaxSize(),
         label = tr("settings.search_hint"),
+        queryState = queryState,
         scrollOffset = {
             if (listState.firstVisibleItemIndex > 0) 100f
             else listState.firstVisibleItemScrollOffset.toFloat()
@@ -161,10 +228,10 @@ internal fun SettingsSearchOverlay(
         searchIcon = iconSearch,
         closeIcon = iconClose,
     ) { query ->
-        LaunchedEffect(query) {
+        val trimmed = (if (!expanded && exitQuery != null) exitQuery else query).orEmpty().trim()
+        LaunchedEffect(trimmed) {
             listState.scrollToItem(0)
         }
-        val trimmed = query.trim()
         val grouped = remember(trimmed, entries) {
             val matches = SettingsSearchEngine.filter(entries, trimmed)
             val byGroup = LinkedHashMap<StarroadRoute, MutableList<SettingsSearchEntry<StarroadRoute>>>()
@@ -188,6 +255,63 @@ internal fun SettingsSearchOverlay(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (trimmed.isEmpty() && recentQueries.isNotEmpty()) {
+                item(key = "settings_search_recent") {
+                    SearchResultWidthSlot(wideLayout = wideLayout) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = tr("settings.search_recent_title"),
+                                    style = MiuixTheme.textStyles.subtitle,
+                                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                                )
+                                Text(
+                                    text = tr("settings.search_clear_recent"),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .squircleClip(8.dp)
+                                        .clickable(onClick = ::clearRecentQueries)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(12.dp),
+                            ) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    recentQueries.forEach { term ->
+                                        Text(
+                                            text = term,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 10.dp)
+                                                .clickable(enabled = expanded) {
+                                                    queryState.setTextAndPlaceCursorAtEnd(term)
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (trimmed.isEmpty() && quickJumpEntries.isNotEmpty()) {
                 item(key = "settings_search_quick_jump") {
                     SearchResultWidthSlot(wideLayout = wideLayout) {
@@ -205,11 +329,7 @@ internal fun SettingsSearchOverlay(
                                             query = "",
                                             showIcon = true,
                                             showIcons = showIcons,
-                                            onClick = {
-                                                focusManager.clearFocus()
-                                                keyboardController?.hide()
-                                                onSelect(entry)
-                                            },
+                                            onClick = { selectEntry(entry) },
                                         )
                                     }
                                 }
@@ -266,11 +386,7 @@ internal fun SettingsSearchOverlay(
                                         query = trimmed,
                                         showIcon = idx == 0,
                                         showIcons = showIcons,
-                                        onClick = {
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                            onSelect(entry)
-                                        },
+                                        onClick = { selectEntry(entry) },
                                     )
                                 }
                             }
