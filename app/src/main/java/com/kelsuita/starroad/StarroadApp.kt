@@ -168,8 +168,6 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import ui.feice.mochi.effect.glass.mochiBackdropSource
-import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
@@ -347,7 +345,14 @@ internal fun StarroadApp(
     val blurActive = LocalBlurActive.current
     val modalBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val navBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val liquidNavBackdrop = rememberLiquidLayerBackdrop()
+    val liquidNavBackdrop = rememberLiquidLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
+    val liquidRailBackdrop = rememberLiquidLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
     val backInterceptor = remember { BackInterceptor() }
     val snackbarHostState = remember { SnackbarHostState() }
     val useSystemToastLatest by rememberUpdatedState(appearance.useSystemToast)
@@ -438,16 +443,6 @@ internal fun StarroadApp(
     val useGlassBar = appearance.floatingNavBar && effectiveNavStyle == 1 && blurActive
     val useLiquidBar = appearance.floatingNavBar && effectiveNavStyle == 2 && blurActive
     val useMochiBar = appearance.floatingNavBar && effectiveNavStyle == 3
-    val mochiNavBackdrop = if (useMochiBar && blurActive && !wideLayout) {
-        rememberMochiBackdrop(background = pageBackground)
-    } else {
-        null
-    }
-    val mochiRailBackdrop = if (useMochiBar && blurActive && wideLayout && appearance.mochiRailStyle == 1) {
-        rememberMochiBackdrop(background = pageBackground)
-    } else {
-        null
-    }
     val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
     val useFloatingMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 1
     val useDockedMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 0
@@ -895,7 +890,8 @@ internal fun StarroadApp(
                                 solidSelected = appearance.mochiRailSolidSelected,
                                 showDividers = appearance.mochiRailShowDividers,
                                 containerColor = pageBackground,
-                                mochiBackdrop = null,
+                                liquidBackdrop = null,
+                                blurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
                                 modifier = Modifier.fillMaxHeight(),
                             )
                             VerticalDivider(
@@ -937,7 +933,7 @@ internal fun StarroadApp(
                                 },
                             )
                             .then(if (wideLayout && blurActive && useGlassRail) Modifier.layerBackdrop(navBackdrop) else Modifier)
-                            .then(if (mochiRailBackdrop != null) Modifier.mochiBackdropSource(mochiRailBackdrop) else Modifier),
+                            .then(if (useFloatingMochiRail && blurActive) Modifier.liquidLayerBackdrop(liquidRailBackdrop) else Modifier),
                     ) {
                         NavDisplay(
                             backStack = backStack,
@@ -971,8 +967,7 @@ internal fun StarroadApp(
                                     .then(
                                         if (blurActive && !wideLayout) {
                                             when {
-                                                mochiNavBackdrop != null -> Modifier.mochiBackdropSource(mochiNavBackdrop)
-                                                useLiquidBar -> Modifier.liquidLayerBackdrop(liquidNavBackdrop)
+                                                useLiquidBar || useMochiBar -> Modifier.liquidLayerBackdrop(liquidNavBackdrop)
                                                 else -> Modifier.layerBackdrop(navBackdrop)
                                             }
                                         } else {
@@ -1215,7 +1210,6 @@ internal fun StarroadApp(
                                             background = MiuixTheme.colorScheme.surface,
                                             backdrop = if (blurActive) navBackdrop else null,
                                             liquidBackdrop = if (blurActive) liquidNavBackdrop else null,
-                                            mochiBackdrop = mochiNavBackdrop,
                                             blurActive = blurActive,
                                             mochiIconOnly = appearance.mochiTabBarIconOnly,
                                             mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
@@ -1949,7 +1943,8 @@ internal fun StarroadApp(
                         } else {
                             MiuixTheme.colorScheme.surfaceContainer
                         },
-                        mochiBackdrop = mochiRailBackdrop,
+                        liquidBackdrop = if (blurActive) liquidRailBackdrop else null,
+                        blurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .fillMaxHeight(),
