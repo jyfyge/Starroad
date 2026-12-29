@@ -9,6 +9,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.BackupData
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
 import top.yukonga.miuix.kmp.icon.symbol.BankCardFill
+import top.yukonga.miuix.kmp.icon.symbol.BillBankStatement
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
@@ -100,6 +101,7 @@ internal val iconMoveBook: ImageVector by lazy { MiuixIcons.Symbol.MoveFile.toIm
 internal val iconCurrency: ImageVector by lazy { MiuixIcons.Symbol.Currency.toImageVector() }
 internal val iconNotes: ImageVector by lazy { MiuixIcons.Symbol.Notes.toImageVector() }
 internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
+internal val iconReconcile: ImageVector by lazy { MiuixIcons.Symbol.BillBankStatement.toImageVector() }
 internal val iconEdit: ImageVector by lazy { MiuixIcons.Symbol.Edit.toImageVector() }
 internal val iconSort: ImageVector by lazy { MiuixIcons.Symbol.Sort1.toImageVector() }
 internal val iconDragHandle: ImageVector by lazy { MiuixIcons.Symbol.DrawerListHandle.toImageVector() }

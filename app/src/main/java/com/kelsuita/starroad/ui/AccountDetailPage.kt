@@ -216,7 +216,7 @@ internal fun AccountDetailPage(
                     Spacer(Modifier.width(8.dp))
                     TopBarIconButton(
                         onClick = { reconcileMode = !reconcileMode },
-                        icon = iconOk,
+                        icon = iconReconcile,
                         contentDescription = tr("account.detail.reconcile_mode"),
                         tint = if (reconcileMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     )

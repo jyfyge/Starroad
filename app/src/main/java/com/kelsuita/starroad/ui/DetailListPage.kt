@@ -954,7 +954,7 @@ internal fun DetailListPage(
                     enabled = selectedIds.isNotEmpty(),
                     startAction = {
                         Icon(
-                            imageVector = iconOk,
+                            imageVector = iconReconcile,
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.onSurface,
                         )
