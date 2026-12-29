@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.AutomaticTask
 import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.BackupData
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
@@ -84,6 +85,7 @@ internal val iconAccounting: ImageVector by lazy { MiuixIcons.Symbol.CreditSelec
 internal val iconNotifications: ImageVector by lazy { MiuixIcons.Symbol.Notifications.toImageVector() }
 internal val iconSecurity: ImageVector by lazy { MiuixIcons.Symbol.PrivacySecurity.toImageVector() }
 internal val iconExtension: ImageVector by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
+internal val iconAutoAccounting: ImageVector by lazy { MiuixIcons.Symbol.AutomaticTask.toImageVector() }
 internal val iconAbout: ImageVector by lazy { MiuixIcons.Symbol.Info.toImageVector() }
 internal val iconStore: ImageVector by lazy { MiuixIcons.Symbol.Store.toImageVector() }
 internal val iconTags: ImageVector by lazy { MiuixIcons.Symbol.Tags.toImageVector() }

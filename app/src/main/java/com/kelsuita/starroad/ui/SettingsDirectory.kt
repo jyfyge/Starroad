@@ -134,13 +134,24 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         ),
     ),
 
-    // Card 1: 记账 / 报表与统计 / 外观与交互 / 通知
+    // Card 1: 自动记账 (独立大卡片)
+    SettingsNode(
+        key = "dir.auto_accounting",
+        route = StarroadRoute.AutoAccounting,
+        titleKey = "more.auto_accounting",
+        keywords = listOf("自动记账", "无障碍", "通知识别", "草稿箱", "规则", "auto"),
+        cardGroup = 1,
+        iconAccent = SettingsAccents.Green,
+        icon = iconAutoAccounting,
+    ),
+
+    // Card 2: 记账 / 报表与统计 / 外观与交互 / 通知
     SettingsNode(
         key = "dir.accounting",
         route = StarroadRoute.AccountingSettings,
         titleKey = "settings.accounting",
         keywords = listOf("记账", "偏好", "键盘", "备注", "报销", "关联", "周期", "模板", "应收应付", "功能开关", "fab"),
-        cardGroup = 1,
+        cardGroup = 2,
         iconAccent = SettingsAccents.Orange,
         icon = iconAccounting,
         items = listOf(
@@ -251,7 +262,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         route = StarroadRoute.ChartSettings,
         titleKey = "settings.chart",
         keywords = listOf("报表", "统计", "图表", "月起始日", "周起始日", "chart"),
-        cardGroup = 1,
+        cardGroup = 2,
         iconAccent = SettingsAccents.Blue,
         icon = iconChart,
         items = listOf(
@@ -284,7 +295,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         route = StarroadRoute.ThemeSettings,
         titleKey = "settings.theme",
         keywords = listOf("主题", "外观", "交互", "深色", "浅色", "莫奈", "字体", "模糊", "导航栏", "缩放", "首页", "明细样式", "theme"),
-        cardGroup = 1,
+        cardGroup = 2,
         iconAccent = SettingsAccents.Purple,
         icon = iconTheme,
         items = listOf(
@@ -504,7 +515,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         route = StarroadRoute.Notifications,
         titleKey = "settings.notifications",
         keywords = listOf("通知", "提醒", "每日记账", "还款提醒", "借贷提醒", "常驻快捷栏", "notification"),
-        cardGroup = 1,
+        cardGroup = 2,
         iconAccent = SettingsAccents.Red,
         icon = iconNotifications,
         items = listOf(
@@ -535,14 +546,14 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         ),
     ),
 
-    // Card 2: 扩展与自动化 / 安全与隐私
+    // Card 3: 扩展与工具 / 安全与隐私
     SettingsNode(
         key = "dir.extension",
         route = StarroadRoute.Extension,
         titleKey = "settings.extension",
-        keywords = listOf("扩展", "自动化", "url scheme", "自动记账", "快捷指令", "scheme"),
+        keywords = listOf("扩展", "工具", "url scheme", "快捷指令", "scheme"),
         flashKey = "ext.url_scheme",
-        cardGroup = 2,
+        cardGroup = 3,
         iconAccent = SettingsAccents.Teal,
         icon = iconExtension,
         items = listOf(
@@ -560,12 +571,6 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 titleKey = "ext.url_scheme_docs",
                 keywords = listOf("url scheme", "文档", "api", "starroad://", "xxjz://"),
             ),
-            SettingsNode(
-                key = "ext.auto_accounting",
-                route = StarroadRoute.AutoAccounting,
-                titleKey = "more.auto_accounting",
-                keywords = listOf("自动记账", "无障碍", "通知识别", "草稿箱", "规则"),
-            ),
         ),
     ),
 
@@ -575,7 +580,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         titleKey = "settings.security",
         keywords = listOf("安全", "隐私", "应用锁", "密码", "指纹", "面容", "锁屏", "security"),
         flashKey = "app_lock.toggle",
-        cardGroup = 2,
+        cardGroup = 3,
         iconAccent = SettingsAccents.Green,
         icon = iconSecurity,
         items = listOf(
@@ -600,13 +605,13 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         ),
     ),
 
-    // Card 3: 数据管理 (备份与恢复 + 回收站)
+    // Card 4: 数据管理 (备份与恢复 + 回收站)
     SettingsNode(
         key = "dir.backup",
         route = StarroadRoute.Backup,
         titleKey = "settings.backup",
         keywords = listOf("数据管理", "备份", "恢复", "导入", "导出", "云盘", "webdav", "坚果云", "lch", "回收站"),
-        cardGroup = 3,
+        cardGroup = 4,
         iconAccent = SettingsAccents.Blue,
         icon = iconBackupData,
         items = listOf(
@@ -639,13 +644,13 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         ),
     ),
 
-    // Card 4: 通用与关于 (+ 开发者选项)
+    // Card 5: 通用与关于 (+ 开发者选项)
     SettingsNode(
         key = "dir.about",
         route = StarroadRoute.About,
         titleKey = "settings.about",
         keywords = listOf("通用", "关于", "版本", "更新", "语言", "鸣谢", "贡献者", "github", "gitee", "捐助"),
-        cardGroup = 4,
+        cardGroup = 5,
         iconAccent = SettingsAccents.Gray,
         icon = iconAbout,
         items = listOf(
@@ -684,7 +689,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         route = StarroadRoute.DeveloperOptions,
         titleKey = "settings.developer_options",
         keywords = listOf("开发者", "调试", "液态玻璃", "模糊半径", "developer"),
-        cardGroup = 4,
+        cardGroup = 5,
         iconAccent = SettingsAccents.Teal,
         icon = iconSettings,
         visibleWhen = { dev, _ -> dev },
@@ -821,6 +826,7 @@ internal fun buildSettingsQuickJumpEntries(
     developerMode: Boolean,
 ): List<SettingsSearchEntry<StarroadRoute>> = buildList {
     val rootTitle = tr("settings.title")
+    add(SettingsSearchEntry("quick.auto_accounting", tr("more.auto_accounting"), rootTitle, emptyList(), StarroadRoute.AutoAccounting))
     add(SettingsSearchEntry("quick.theme", tr("settings.theme"), rootTitle, emptyList(), StarroadRoute.ThemeSettings))
     add(SettingsSearchEntry("quick.accounting", tr("settings.accounting"), rootTitle, emptyList(), StarroadRoute.AccountingSettings))
     add(SettingsSearchEntry("quick.chart", tr("settings.chart"), rootTitle, emptyList(), StarroadRoute.ChartSettings))

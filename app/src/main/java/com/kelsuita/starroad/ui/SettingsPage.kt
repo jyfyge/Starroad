@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,6 +39,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -53,6 +58,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.BuildConfig
 import com.kelsuita.starroad.StarroadRoute
+import com.kelsuita.starroad.auto.AutoTrackConfig
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.tr
@@ -72,13 +78,45 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+@Composable
+internal fun rememberAutoAccountingStatusText(): String {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    fun computeActive(): Boolean =
+        AutoTrackConfig.isEnabled(context) && AutoTrackConfig.isAccessibilityServiceEnabled(context)
+    var active by remember(context) { mutableStateOf(computeActive()) }
+    DisposableEffect(context, lifecycleOwner) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            "starroad_auto_track_prefs",
+            Context.MODE_PRIVATE,
+        )
+        val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            active = computeActive()
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                active = computeActive()
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        active = computeActive()
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+        }
+    }
+    return if (active) tr("auto.status_on") else tr("auto.status_off")
+}
+
 /**
- * Shared 5-card settings root directory rendered from [SETTINGS_DIRECTORY_ROOTS] with
+ * Shared 6-card settings root directory rendered from [SETTINGS_DIRECTORY_ROOTS] with
  * Starswish-style [SettingsEntryIcon] tiles. Reused verbatim by [SettingsHomeScreen]
  * (both bottom tab and pushed SettingsRoot) and [TabletSettingsScreen] left pane.
  */
 internal fun LazyListScope.settingsDirectoryItems(
     currentBookName: String,
+    autoAccountingStatus: String,
     developerMode: Boolean,
     features: FeatureSwitches,
     selectedRoot: StarroadRoute? = null,
@@ -94,6 +132,7 @@ internal fun LazyListScope.settingsDirectoryItems(
                     val iconVec = node.icon ?: iconSettings
                     val endText = when (node.route) {
                         StarroadRoute.BookData -> currentBookName
+                        StarroadRoute.AutoAccounting -> autoAccountingStatus
                         StarroadRoute.About -> BuildConfig.VERSION_NAME.takeIf { it.isNotBlank() }
                         else -> null
                     }
@@ -550,6 +589,7 @@ internal fun SettingsHomeScreen(
     val searchEntries = remember(developerMode, features, Languages.current) {
         buildSettingsSearchIndex(developerMode, features)
     }
+    val autoAccountingStatus = rememberAutoAccountingStatusText()
 
     CompositionLocalProvider(LocalOptionCardDividers provides LocalDividerConfig.current.showOtherOption) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -612,6 +652,7 @@ internal fun SettingsHomeScreen(
                     ) {
                         settingsDirectoryItems(
                             currentBookName = currentBookName,
+                            autoAccountingStatus = autoAccountingStatus,
                             developerMode = developerMode,
                             features = features,
                             selectedRoot = null,

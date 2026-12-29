@@ -38,7 +38,6 @@ internal fun ExtensionPage(
     settings: ExtensionSettings,
     onUpdate: (ExtensionSettings) -> Unit,
     onOpenUrlSchemeDocs: () -> Unit,
-    onOpenAutoAccounting: () -> Unit,
     onBack: () -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -100,14 +99,6 @@ internal fun ExtensionPage(
                             summary = tr("ext.exclude_from_recents_summary"),
                             checked = settings.excludeFromRecents,
                             onCheckedChange = { onUpdate(settings.copy(excludeFromRecents = it)) },
-                        )
-                    }
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        ArrowPreference(
-                            title = tr("more.auto_accounting"),
-                            modifier = Modifier.preferenceFlashTarget("ext.auto_accounting"),
-                            summary = tr("ext.auto_accounting_summary"),
-                            onClick = onOpenAutoAccounting,
                         )
                     }
                 }

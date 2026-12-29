@@ -143,6 +143,7 @@ internal fun TabletSettingsScreen(
         )
     }
 
+    val autoAccountingStatus = rememberAutoAccountingStatusText()
     val glassRail = LocalGlassRailState.current
     val staticRailInset = LocalRailInset.current
     val leftPaneWidthModifier = if (glassRail != null) {
@@ -229,6 +230,7 @@ internal fun TabletSettingsScreen(
                             ) {
                                 settingsDirectoryItems(
                                     currentBookName = currentBookName,
+                                    autoAccountingStatus = autoAccountingStatus,
                                     developerMode = developerMode,
                                     features = features,
                                     selectedRoot = activeRoot,

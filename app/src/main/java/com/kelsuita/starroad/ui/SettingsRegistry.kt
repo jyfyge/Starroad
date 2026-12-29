@@ -408,7 +408,6 @@ internal fun SettingsDetailContent(
             settings = deps.extensionSettings,
             onUpdate = deps.onUpdateExtensionSettings,
             onOpenUrlSchemeDocs = { onNavigate(StarroadRoute.UrlSchemeDocs) },
-            onOpenAutoAccounting = { onNavigate(StarroadRoute.AutoAccounting) },
             onBack = onBack,
         )
 
