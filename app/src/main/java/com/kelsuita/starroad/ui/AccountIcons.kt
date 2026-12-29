@@ -48,7 +48,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Scan
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -573,7 +572,6 @@ private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
     "ic_acc_bank_hubei",
     "ic_acc_bank_shengjing",
     "ic_acc_card_amex",
-    "ic_acc_douyin",
     "ic_acc_medicare",
     "ic_acc_xiaomi",
 )
@@ -600,6 +598,7 @@ private val DARK_MODE_LIGHT_TILE_RES_NAMES = setOf(
     "ic_acc_bank_zybank",
     "ic_acc_card_mastercard",
     "ic_acc_card_visa",
+    "ic_acc_douyin",
     "ic_acc_huawei",
     "ic_acc_qq_wallet",
     "ic_acc_sinopec",
@@ -620,25 +619,11 @@ internal fun AccountIconSpecBadge(
     if (drawableId != 0) {
         if (spec.resName in FULL_BLEED_SQUARE_RES_NAMES) {
             // Full-bleed square brand mark: clip directly to squircle with white backing for
-            // cutout paths (e.g. Hubei/CRBank/Shengjing/Medicare) and subtle hairline for black
-            // marks (Douyin) on dark surfaces.
-            val backingColor = if (spec.resName == "ic_acc_douyin") Color.Black else Color.White
-            val tileModifier = modifier
-                .size(sizeDp.dp)
-                .squircleSurface(color = backingColor, cornerRadius = cornerDp.dp)
-                .then(
-                    if (isDarkSurface && spec.resName == "ic_acc_douyin") {
-                        Modifier.squircleBorder(
-                            width = 0.75.dp,
-                            color = Color.White.copy(alpha = 0.16f),
-                            cornerRadius = cornerDp.dp,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
+            // cutout paths (e.g. Hubei/CRBank/Shengjing).
             Box(
-                modifier = tileModifier,
+                modifier = modifier
+                    .size(sizeDp.dp)
+                    .squircleSurface(color = Color.White, cornerRadius = cornerDp.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
