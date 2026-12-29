@@ -653,6 +653,9 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE is_deleted = 0 AND time_ms BETWEEN :startMs AND :endMs ORDER BY time_ms DESC")
     suspend fun findActiveInTimeRange(startMs: Long, endMs: Long): List<DetailEntity>
 
+    @Query("SELECT * FROM detail WHERE account_id = :accountId AND detail_type = :detailType AND source = 7 AND is_deleted = 0 ORDER BY id DESC LIMIT 1")
+    suspend fun getLatestBalanceDeltaDetail(accountId: Long, detailType: Int): DetailEntity?
+
     @Query("SELECT * FROM detail WHERE book_id = :bookId AND detail_type = :detailType AND currency_rate = :rate AND is_deleted = 0 ORDER BY time_ms DESC, id DESC LIMIT 1")
     suspend fun findLatestCompanion(bookId: Long, detailType: Int, rate: Double): DetailEntity?
 

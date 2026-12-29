@@ -50,6 +50,7 @@ object AccountExtrasStore {
     private const val PREFS = "starroad_account_extras_prefs"
     private const val KEY_FEE_PREFIX = "credit_fee_"
     private const val KEY_ALERT_PREFIX = "balance_alert_"
+    private const val KEY_BALANCE_DELTA_PREFIX = "balance_delta_record_"
     private const val KEY_ASSET_REPORT_PREFS = "asset_report_prefs"
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -72,6 +73,13 @@ object AccountExtrasStore {
 
     fun saveBalanceAlert(ctx: Context, accountId: Long, config: AccountBalanceAlertConfig) {
         prefs(ctx).edit { putString("$KEY_ALERT_PREFIX$accountId", json.encodeToString(config)) }
+    }
+
+    fun loadBalanceEditRecordDelta(ctx: Context, accountId: Long): Boolean =
+        prefs(ctx).getBoolean("$KEY_BALANCE_DELTA_PREFIX$accountId", false)
+
+    fun saveBalanceEditRecordDelta(ctx: Context, accountId: Long, checked: Boolean) {
+        prefs(ctx).edit { putBoolean("$KEY_BALANCE_DELTA_PREFIX$accountId", checked) }
     }
 
     fun hasAnyEnabledBalanceAlert(ctx: Context): Boolean =

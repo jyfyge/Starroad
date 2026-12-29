@@ -503,21 +503,162 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         targetCents: Long,
         currentCents: Long,
         bookId: Long,
+        recordAsIncomeExpense: Boolean = false,
         nowMs: Long = System.currentTimeMillis(),
     ) = withContext(Dispatchers.IO) {
         val delta = MasterDataRules.balanceAdjustmentDelta(targetCents, currentCents)
         if (delta == 0L) return@withContext
         database.withTransaction {
-            insertBalanceAdjustment(
-                accountId = accountId,
-                currencyId = currencyId,
-                deltaCents = delta,
-                bookId = bookId,
-                source = 0,
-                remark = tr("account.balance_adjust_remark"),
-                nowMs = nowMs,
-            )
+            if (recordAsIncomeExpense) {
+                insertBalanceDeltaAsIncomeExpense(
+                    accountId = accountId,
+                    currencyId = currencyId,
+                    deltaCents = delta,
+                    bookId = bookId,
+                    nowMs = nowMs,
+                )
+            } else {
+                insertBalanceAdjustment(
+                    accountId = accountId,
+                    currencyId = currencyId,
+                    deltaCents = delta,
+                    bookId = bookId,
+                    source = 0,
+                    remark = tr("account.balance_adjust_remark"),
+                    nowMs = nowMs,
+                )
+            }
         }
+    }
+
+    /**
+     * Records a balance adjustment delta as a real expense (`delta < 0`) or income (`delta > 0`)
+     * transaction (`source = 7`, matching Xiaoxing `DetailEntity.FROM_ACCOUNT_CHANGE`).
+     * Reuses the account's most recent `source = 7` record of the same direction if available;
+     * otherwise looks up or auto-creates `居家/漏记款` (expense) or `收入/漏记款` (income).
+     */
+    private suspend fun insertBalanceDeltaAsIncomeExpense(
+        accountId: Long,
+        currencyId: Int,
+        deltaCents: Long,
+        bookId: Long,
+        nowMs: Long,
+    ) {
+        val detailType = if (deltaCents < 0L) 0 else 1
+        val absAccDelta = kotlin.math.abs(deltaCents)
+        val accRate = database.currencyDao().getById(currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val prev = database.detailDao().getLatestBalanceDeltaDetail(accountId, detailType)
+
+        if (prev != null) {
+            val targetBookId = prev.bookId.takeIf { it > 0L } ?: bookId
+            val book = database.bookDao().getById(targetBookId)
+            val baseCurrencyId = book?.currencyId ?: 0
+            val baseRate = database.currencyDao().getById(baseCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+            val recordCurrencyId = prev.currencyId
+            val recordRate = database.currencyDao().getById(recordCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: accRate
+            val currencyAmt = if (recordCurrencyId == currencyId) {
+                absAccDelta
+            } else {
+                Money.convert(absAccDelta, accRate, recordRate)
+            }
+            val bookAmt = Money.convert(absAccDelta, accRate, baseRate)
+            database.detailDao().insertDetail(
+                prev.copy(
+                    id = 0L,
+                    bookId = targetBookId,
+                    timeMs = nowMs,
+                    detailType = detailType,
+                    source = 7,
+                    amountCents = bookAmt,
+                    baseCurrencyId = baseCurrencyId,
+                    currencyId = recordCurrencyId,
+                    currencyAmountCents = currencyAmt,
+                    currencyRate = if (baseRate > 0.0) recordRate / baseRate else 1.0,
+                    accountId = accountId,
+                    account2Id = 0L,
+                    accountAmountCents = absAccDelta,
+                    accountAmount2Cents = absAccDelta,
+                    baseCurrencyAmountCents = bookAmt,
+                    bx = 0,
+                    bxDetailId = 0L,
+                    bxAmountCents = 0L,
+                    isPre = 0,
+                    isDeleted = 0,
+                    cycleId = 0L,
+                    linkId = 0L,
+                    lastUpdateTimeMs = nowMs,
+                    createdAtMs = nowMs,
+                ),
+            )
+            return
+        }
+
+        val book = database.bookDao().getById(bookId)
+        val baseCurrencyId = book?.currencyId ?: 0
+        val baseRate = database.currencyDao().getById(baseCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val bookAmt = Money.convert(absAccDelta, accRate, baseRate)
+        val smallName = "漏记款"
+        val bigName = if (detailType == 0) "居家" else "收入"
+        val catDao = database.categoryDao()
+        var small = catDao.getSmallByNameAndType(bookId, smallName, detailType)
+        var big: CategoryBigEntity? = small?.let { catDao.getBigById(it.bigTypeId) }
+        if (small == null) {
+            big = catDao.getActiveBigByBookAndType(bookId, detailType)
+                .firstOrNull { it.name == bigName }
+                ?: run {
+                    val newBigId = catDao.insertBig(
+                        CategoryBigEntity(
+                            bookId = bookId,
+                            name = bigName,
+                            detailType = detailType,
+                            icon = if (detailType == 0) "Money" else "Income",
+                            sortOrder = catDao.maxBigSortOrder(bookId) + 1L,
+                        ),
+                    )
+                    catDao.getBigById(newBigId)
+                }
+            val resolvedBigId = big?.id ?: 0L
+            val newSmallId = catDao.insertSmall(
+                CategorySmallEntity(
+                    bookId = bookId,
+                    bigTypeId = resolvedBigId,
+                    name = smallName,
+                    detailType = detailType,
+                    icon = if (detailType == 0) "Money" else "Income",
+                    tint = big?.tint ?: 0,
+                    sortOrder = catDao.maxSmallSortOrder(bookId) + 1L,
+                ),
+            )
+            small = catDao.getSmallById(newSmallId)
+        }
+        val activeMembers = database.memberDao().getActiveByBook(bookId)
+        val defaultMember = activeMembers.firstOrNull { it.isDefault != 0 } ?: activeMembers.firstOrNull()
+        database.detailDao().insertDetail(
+            DetailEntity(
+                bookId = bookId,
+                timeMs = nowMs,
+                detailType = detailType,
+                source = 7,
+                amountCents = bookAmt,
+                baseCurrencyId = baseCurrencyId,
+                currencyId = currencyId,
+                currencyAmountCents = absAccDelta,
+                currencyRate = if (baseRate > 0.0) accRate / baseRate else 1.0,
+                bigTypeId = big?.id ?: small?.bigTypeId ?: 0L,
+                bigTypeName = big?.name ?: bigName,
+                smallTypeId = small?.id ?: 0L,
+                smallTypeName = small?.name ?: smallName,
+                accountId = accountId,
+                accountAmountCents = absAccDelta,
+                accountAmount2Cents = absAccDelta,
+                baseCurrencyAmountCents = bookAmt,
+                memberId = defaultMember?.id ?: 0L,
+                remark = null,
+                isNotInclude = 0,
+                lastUpdateTimeMs = nowMs,
+                createdAtMs = nowMs,
+            ),
+        )
     }
 
     private suspend fun insertBalanceAdjustment(

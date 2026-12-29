@@ -125,6 +125,9 @@ internal fun AccountDetailPage(
     val context = LocalContext.current
     var showAdjustDialog by remember { mutableStateOf(false) }
     val adjustInput = rememberTextFieldState()
+    var adjustRecordAsIncomeExpense by remember(account?.id) {
+        mutableStateOf(account?.let { AccountExtrasStore.loadBalanceEditRecordDelta(context, it.id) } ?: false)
+    }
     var reconcileMode by remember { mutableStateOf(false) }
     var showTrendSheet by remember { mutableStateOf(false) }
     var showAlertSheet by remember { mutableStateOf(false) }
@@ -339,9 +342,15 @@ internal fun AccountDetailPage(
                                     TextButton(
                                         text = tr("account.detail.adjust_balance"),
                                         onClick = {
+                                            val displayInitial = if (account.type == 2) -balanceCents else balanceCents
                                             adjustInput.setTextAndPlaceCursorAtEnd(
-                                                Money.format(balanceCents, showSymbol = false, grouping = false),
+                                                Money.format(displayInitial, showSymbol = false, grouping = false),
                                             )
+                                            adjustRecordAsIncomeExpense = if (account.type == 7) {
+                                                false
+                                            } else {
+                                                AccountExtrasStore.loadBalanceEditRecordDelta(context, account.id)
+                                            }
                                             showAdjustDialog = true
                                         },
                                         modifier = Modifier.weight(1f),
@@ -569,28 +578,72 @@ internal fun AccountDetailPage(
         }
     }
 
-    // Balance adjustment dialog
+    // Balance adjustment dialog (aligned with Xiaoxing: credit sign inversion + record delta as income/expense)
+    val isCreditAccount = account.type == 2
+    val isBorrowAccount = account.type == 7
+    val displayOldBalance = if (isCreditAccount) -balanceCents else balanceCents
+    val parsedAdjustInput = Money.yuanStringToCents(adjustInput.text.toString())
+    val resolvedTargetCents = parsedAdjustInput?.let { if (isCreditAccount) -it else it }
+    val previewDeltaCents = resolvedTargetCents?.let { it - balanceCents } ?: 0L
     AppDialog(
         show = showAdjustDialog,
         title = tr("account.detail.adjust_balance"),
-        summary = tr("account.detail.adjust_hint"),
+        summary = tr(
+            if (isCreditAccount) "account.detail.adjust_old_debt" else "account.detail.adjust_old_balance",
+            Money.format(displayOldBalance, accCode, hidden = false),
+        ),
         onDismissRequest = { showAdjustDialog = false },
     ) {
-        SheetCard {
-            SheetTextField(
-                state = adjustInput,
-                label = tr("account.detail.target_balance"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetCard {
+                SheetTextField(
+                    state = adjustInput,
+                    label = tr(if (isCreditAccount) "account.detail.target_debt" else "account.detail.target_balance"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (!isBorrowAccount) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
+                    SwitchPreference(
+                        title = tr("account.detail.record_delta_as_io"),
+                        summary = tr("account.detail.record_delta_as_io_sub"),
+                        checked = adjustRecordAsIncomeExpense,
+                        onCheckedChange = { adjustRecordAsIncomeExpense = it },
+                    )
+                }
+            }
+            if (previewDeltaCents != 0L) {
+                val previewText = if (!isBorrowAccount && adjustRecordAsIncomeExpense) {
+                    val absStr = Money.format(kotlin.math.abs(previewDeltaCents), accCode, hidden = false)
+                    if (previewDeltaCents < 0L) {
+                        tr("account.detail.adjust_preview_expense", absStr)
+                    } else {
+                        tr("account.detail.adjust_preview_income", absStr)
+                    }
+                } else {
+                    tr("account.detail.adjust_preview_system")
+                }
+                Text(
+                    text = previewText,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showAdjustDialog = false },
             onConfirm = {
-                val target = Money.yuanStringToCents(adjustInput.text.toString())
-                if (target != null) {
+                val parsed = Money.yuanStringToCents(adjustInput.text.toString())
+                if (parsed != null) {
+                    val target = if (isCreditAccount) -parsed else parsed
+                    val recordDelta = !isBorrowAccount && adjustRecordAsIncomeExpense
+                    if (!isBorrowAccount) {
+                        AccountExtrasStore.saveBalanceEditRecordDelta(context, account.id, recordDelta)
+                    }
                     scope.launch {
                         masterRepo.adjustAccountBalance(
                             accountId = account.id,
@@ -598,6 +651,7 @@ internal fun AccountDetailPage(
                             targetCents = target,
                             currentCents = balanceCents,
                             bookId = currentBookId,
+                            recordAsIncomeExpense = recordDelta,
                         )
                         showAdjustDialog = false
                         onShowNotice(tr("common.saved"))
