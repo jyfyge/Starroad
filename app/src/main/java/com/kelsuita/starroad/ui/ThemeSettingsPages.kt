@@ -291,6 +291,13 @@ internal fun ThemeSettingsPage(
                                     onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showSettingsIcons = it)))
                                 },
                             )
+                            SwitchPreference(
+                                title = tr("theme.use_system_toast"),
+                                modifier = Modifier.preferenceFlashTarget("theme.use_system_toast"),
+                                summary = tr("theme.use_system_toast_summary"),
+                                checked = appearance.useSystemToast,
+                                onCheckedChange = { onUpdateAppearance(appearance.copy(useSystemToast = it)) },
+                            )
                         }
                     }
 
@@ -364,13 +371,6 @@ internal fun ThemeSettingsPage(
                                 summary = tr("settings.swipe_back_summary"),
                                 checked = appearance.swipeBackEnabled,
                                 onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
-                            )
-                            SwitchPreference(
-                                title = tr("theme.use_system_toast"),
-                                modifier = Modifier.preferenceFlashTarget("theme.use_system_toast"),
-                                summary = tr("theme.use_system_toast_summary"),
-                                checked = appearance.useSystemToast,
-                                onCheckedChange = { onUpdateAppearance(appearance.copy(useSystemToast = it)) },
                             )
                             AppDropdownPreference(
                                 title = tr("settings.pager_gesture"),

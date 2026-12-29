@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -321,6 +323,14 @@ internal fun StarroadApp(
     val liquidNavBackdrop = rememberLiquidLayerBackdrop()
     val backInterceptor = remember { BackInterceptor() }
     val snackbarHostState = remember { SnackbarHostState() }
+    val useSystemToastLatest by rememberUpdatedState(appearance.useSystemToast)
+    var activeToast by remember { mutableStateOf<Toast?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            activeToast?.cancel()
+            activeToast = null
+        }
+    }
     val scope = rememberCoroutineScope()
 
     val backStack = rememberNavBackStack<StarroadRoute>(StarroadRoute.Root)
@@ -665,10 +675,19 @@ internal fun StarroadApp(
     }
 
     fun showNotice(message: String) {
-        if (appearance.useSystemToast) {
-            Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        if (useSystemToastLatest) {
+            scope.launch(Dispatchers.Main.immediate) {
+                activeToast?.cancel()
+                activeToast = Toast.makeText(
+                    context.applicationContext,
+                    message,
+                    Toast.LENGTH_SHORT,
+                ).also { it.show() }
+            }
         } else {
-            scope.launch {
+            scope.launch(Dispatchers.Main.immediate) {
+                activeToast?.cancel()
+                activeToast = null
                 snackbarHostState.showSnackbar(
                     message = message,
                     duration = SnackbarDuration.Custom(durationMillis = 2500),
@@ -791,16 +810,14 @@ internal fun StarroadApp(
             containerColor = pageBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
-                if (!appearance.useSystemToast) {
-                    SnackbarHost(
-                        state = snackbarHostState,
-                        modifier = Modifier
-                            .padding(
-                                bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
-                                    if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
-                            ),
-                    )
-                }
+                SnackbarHost(
+                    state = snackbarHostState,
+                    modifier = Modifier
+                        .padding(
+                            bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
+                                if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
+                        ),
+                )
             },
         ) { _ ->
             Box(

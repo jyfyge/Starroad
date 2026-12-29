@@ -355,6 +355,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 flashKey = "theme.settings_icons",
             ),
             SettingsItemSpec(
+                key = "theme.use_system_toast",
+                titleKey = "theme.use_system_toast",
+                keywords = listOf("Toast", "轻提示", "提示", "Snackbar", "系统提示"),
+                flashKey = "theme.use_system_toast",
+            ),
+            SettingsItemSpec(
                 key = "theme.nav_order",
                 titleKey = "theme.nav_order",
                 keywords = listOf("导航顺序", "底栏顺序", "首页", "账户", "图表"),
@@ -383,12 +389,6 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 titleKey = "settings.page_scale",
                 keywords = listOf("界面缩放", "缩放", "比例", "dpi", "大小"),
                 flashKey = "settings.page_scale",
-            ),
-            SettingsItemSpec(
-                key = "theme.use_system_toast",
-                titleKey = "theme.use_system_toast",
-                keywords = listOf("Toast", "轻提示", "提示", "Snackbar", "系统提示"),
-                flashKey = "theme.use_system_toast",
             ),
         ),
         children = listOf(
