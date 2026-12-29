@@ -709,6 +709,36 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         }
     }
 
+    suspend fun setAccountHidden(accountId: Long, hidden: Boolean) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val acc = database.accountDao().getById(accountId) ?: return@withTransaction
+            database.accountDao().updateAccount(acc.copy(isHidden = if (hidden) 1 else 0))
+        }
+    }
+
+    suspend fun updateAccountExpire(
+        accountId: Long,
+        expireDateMs: Long,
+        expireShowOnly: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val acc = database.accountDao().getById(accountId) ?: return@withTransaction
+            database.accountDao().updateAccount(
+                acc.copy(
+                    expireDateMs = expireDateMs.coerceAtLeast(0L),
+                    expireShowOnly = if (expireShowOnly) 1 else 0,
+                ),
+            )
+        }
+    }
+
+    suspend fun setAccountRepayMark(accountId: Long, mark: Int) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val acc = database.accountDao().getById(accountId) ?: return@withTransaction
+            database.accountDao().updateAccount(acc.copy(repayMark = mark))
+        }
+    }
+
     private suspend fun clearDefaultAccountIfMatches(accountId: Long) {
         val currentDefault = database.appConfigDao().get(DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID)?.toLongOrNull()
         if (currentDefault == accountId) {

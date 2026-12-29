@@ -189,7 +189,7 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         children = listOf(
             SettingsNode(
                 key = "acct.cycle",
-                route = StarroadRoute.CycleList,
+                route = StarroadRoute.CycleList(),
                 titleKey = "more.cycle",
                 keywords = listOf("周期", "周期记账", "分期", "定投", "定期", "cycle"),
                 isExternalRoute = true,

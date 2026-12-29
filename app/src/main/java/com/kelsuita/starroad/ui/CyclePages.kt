@@ -87,6 +87,8 @@ internal fun CycleListPage(
     accounts: List<AccountEntity>,
     currencies: Map<Int, CurrencyEntity>,
     cycleRepository: CycleRepository,
+    filterAccountId: Long? = null,
+    initialTab: Int = 0,
     onBack: () -> Unit,
     onCreatePlan: (Int) -> Unit,
     onEditPlan: (Long, Int) -> Unit,
@@ -103,7 +105,7 @@ internal fun CycleListPage(
         derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 all, 1 periodic, 2 installment
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) } // 0 all, 1 periodic, 2 installment
     var showCreateSheet by remember { mutableStateOf(false) }
     var actionTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var scheduleTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
@@ -125,11 +127,14 @@ internal fun CycleListPage(
     val accountNames = rememberAccountNames(accounts)
     val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
-    val filtered = remember(plans, selectedTab) {
+    val accountScopedPlans = remember(plans, filterAccountId) {
+        if (filterAccountId == null) plans else plans.filter { it.accountId == filterAccountId || it.account2Id == filterAccountId }
+    }
+    val filtered = remember(accountScopedPlans, selectedTab) {
         when (selectedTab) {
-            1 -> plans.filter { !CycleEngine.isInstallment(it.cycleType) }
-            2 -> plans.filter { CycleEngine.isInstallment(it.cycleType) }
-            else -> plans
+            1 -> accountScopedPlans.filter { !CycleEngine.isInstallment(it.cycleType) }
+            2 -> accountScopedPlans.filter { CycleEngine.isInstallment(it.cycleType) }
+            else -> accountScopedPlans
         }
     }
     val activePlans = remember(filtered) { filtered.filter { !CycleEngine.isFinished(it) } }

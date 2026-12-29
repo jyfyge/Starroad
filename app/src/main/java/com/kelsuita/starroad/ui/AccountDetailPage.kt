@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,11 +63,18 @@ import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DatePeriods
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -75,11 +84,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -105,6 +116,8 @@ internal fun AccountDetailPage(
     masterRepo: MasterDataRepository,
     onBack: () -> Unit,
     onEditAccount: (Long) -> Unit,
+    onOpenSearch: (Long) -> Unit = {},
+    onOpenInstallments: (Long) -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onAddRecord: (Long) -> Unit,
@@ -114,8 +127,10 @@ internal fun AccountDetailPage(
     val scope = rememberCoroutineScope()
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val moreAnchor = rememberGlassPopupAnchor()
+    var showMoreMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
     val isScrolled by remember(listState, scrollBehavior) {
@@ -132,6 +147,15 @@ internal fun AccountDetailPage(
     var showTrendSheet by remember { mutableStateOf(false) }
     var showAlertSheet by remember { mutableStateOf(false) }
     var showFeeSheet by remember { mutableStateOf(false) }
+    var showExpireSheet by remember { mutableStateOf(false) }
+    var showExpireDatePicker by remember { mutableStateOf(false) }
+    var expireDateDraftMs by remember(account?.id) { mutableLongStateOf(account?.expireDateMs ?: 0L) }
+    var expireShowOnlyDraft by remember(account?.id) { mutableStateOf((account?.expireShowOnly ?: 0) != 0) }
+    var showRepayMarkDialog by remember { mutableStateOf(false) }
+    var repayMarkMs by remember(account?.id) {
+        mutableLongStateOf(account?.let { AccountExtrasStore.loadRepayMarkMs(context, it.id) } ?: 0L)
+    }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
     if (account == null) {
@@ -194,54 +218,223 @@ internal fun AccountDetailPage(
     val feeAmountState = rememberTextFieldState()
     val feeCountState = rememberTextFieldState()
     val feeSpendState = rememberTextFieldState()
+    val expireDayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = pageBackground,
-        topBar = {
-            StarroadTopAppBar(
-                title = account.name,
-                glass = blurActive,
-                pageBackground = pageBackground,
-                backdrop = pageBackdrop,
-                isContentScrolled = isScrolled,
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
-                },
-                actions = {
-                    TopBarIconButton(
-                        onClick = { showTrendSheet = true },
-                        icon = iconChart,
-                        contentDescription = tr("account.detail.balance_trend"),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TopBarIconButton(
-                        onClick = { reconcileMode = !reconcileMode },
-                        icon = iconReconcile,
-                        contentDescription = tr("account.detail.reconcile_mode"),
-                        tint = if (reconcileMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TopBarIconButton(onClick = { onEditAccount(account.id) }, icon = iconEdit, contentDescription = tr("account.title_edit"), tint = MiuixTheme.colorScheme.onSurface)
-                },
+    fun openAlertSheet() {
+        alertEnabledDraft = alertConfig.enabled
+        val existingThreshold = alertConfig.thresholdCents
+        val legacyThreshold = existingThreshold ?: alertConfig.maxBalanceCents ?: alertConfig.minBalanceCents
+        alertIsGreater = if (existingThreshold != null) {
+            alertConfig.isGreater
+        } else if (alertConfig.maxBalanceCents != null) {
+            true
+        } else if (alertConfig.minBalanceCents != null) {
+            false
+        } else {
+            alertConfig.isGreater
+        }
+        alertThresholdState.setTextAndPlaceCursorAtEnd(
+            legacyThreshold?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+        )
+        showAlertSheet = true
+    }
+
+    fun openFeeSheet() {
+        feeAmountState.setTextAndPlaceCursorAtEnd(
+            feeConfig.annualFeeCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+        )
+        feeCountState.setTextAndPlaceCursorAtEnd(
+            feeConfig.waiveTargetCount.takeIf { it > 0 }?.toString().orEmpty(),
+        )
+        feeSpendState.setTextAndPlaceCursorAtEnd(
+            feeConfig.waiveTargetAmountCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+        )
+        showFeeSheet = true
+    }
+
+    fun openExpireSheet() {
+        expireDateDraftMs = account.expireDateMs
+        expireShowOnlyDraft = account.expireShowOnly != 0
+        showExpireSheet = true
+    }
+
+    val hasRepayMark = account.repayMark != 0 || repayMarkMs > 0L
+    val moreEntries = remember(
+        account.id,
+        account.type,
+        account.isHidden,
+        account.hideType,
+        reconcileMode,
+        hasRepayMark,
+        com.kelsuita.starroad.data.Languages.current,
+    ) {
+        buildList {
+            add(
+                DropdownEntry(
+                    listOf(
+                        DropdownItem(
+                            text = tr("account.detail.menu.search"),
+                            onClick = { onOpenSearch(account.id) },
+                        ),
+                        DropdownItem(
+                            text = if (reconcileMode) tr("account.detail.menu.reconcile_exit") else tr("account.detail.reconcile_mode"),
+                            selected = reconcileMode,
+                            onClick = { reconcileMode = !reconcileMode },
+                        ),
+                        DropdownItem(
+                            text = tr("account.detail.balance_trend"),
+                            onClick = { showTrendSheet = true },
+                        ),
+                    ),
+                ),
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { onAddRecord(account.id) },
-                modifier = Modifier.fabSafePadding(),
-            ) {
-                Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
-            }
-        },
-    ) { innerPadding ->
-        Box(
+            add(
+                DropdownEntry(
+                    buildList {
+                        if (account.type != 7) {
+                            add(
+                                DropdownItem(
+                                    text = tr("account.detail.balance_alert_off"),
+                                    onClick = ::openAlertSheet,
+                                ),
+                            )
+                        }
+                        add(
+                            DropdownItem(
+                                text = tr("account.detail.menu.expire"),
+                                onClick = ::openExpireSheet,
+                            ),
+                        )
+                        if (account.type == 2) {
+                            add(
+                                DropdownItem(
+                                    text = tr("account.detail.menu.credit_fee"),
+                                    onClick = ::openFeeSheet,
+                                ),
+                            )
+                            add(
+                                DropdownItem(
+                                    text = tr("account.detail.menu.installment"),
+                                    onClick = { onOpenInstallments(account.id) },
+                                ),
+                            )
+                            add(
+                                DropdownItem(
+                                    text = tr("account.detail.menu.repay_mark"),
+                                    selected = hasRepayMark,
+                                    onClick = { showRepayMarkDialog = true },
+                                ),
+                            )
+                        }
+                    },
+                ),
+            )
+            add(
+                DropdownEntry(
+                    buildList {
+                        if (account.hideType == 0) {
+                            val currentlyHidden = account.isHidden != 0
+                            add(
+                                DropdownItem(
+                                    text = tr(if (currentlyHidden) "account.detail.menu.show" else "account.detail.menu.hide"),
+                                    onClick = {
+                                        val nextHidden = !currentlyHidden
+                                        scope.launch {
+                                            masterRepo.setAccountHidden(account.id, nextHidden)
+                                            onShowNotice(
+                                                tr(if (nextHidden) "account.detail.hidden_done" else "account.detail.shown_done"),
+                                            )
+                                        }
+                                    },
+                                ),
+                            )
+                        }
+                        add(
+                            DropdownItem(
+                                text = tr("common.delete"),
+                                onClick = { showDeleteConfirm = true },
+                            ),
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
-        ) {
+            containerColor = pageBackground,
+            topBar = {
+                StarroadTopAppBar(
+                    title = account.name,
+                    subtitle = account.remark.orEmpty(),
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = contentBackdrop,
+                    isContentScrolled = isScrolled,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    },
+                    actions = {
+                        TopBarIconButton(
+                            onClick = { onEditAccount(account.id) },
+                            icon = iconEdit,
+                            contentDescription = tr("account.title_edit"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        val isTopBarGlass = LocalTopBarGlass.current
+                        if (isTopBarGlass) {
+                            GlassIconButton(
+                                onClick = { showMoreMenu = !showMoreMenu },
+                                modifier = Modifier.glassPopupAnchor(
+                                    anchor = moreAnchor,
+                                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                    floating = true,
+                                ),
+                                content = {
+                                    Icon(
+                                        imageVector = iconMore,
+                                        contentDescription = tr("common.more"),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(28.dp).glassPopupAnchorContent(moreAnchor),
+                                    )
+                                },
+                            )
+                        } else {
+                            OverlayIconDropdownMenu(
+                                entries = moreEntries,
+                                collapseOnSelection = true,
+                            ) {
+                                Icon(
+                                    imageVector = iconMore,
+                                    contentDescription = tr("common.more"),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = { onAddRecord(account.id) },
+                    modifier = Modifier.fabSafePadding(),
+                ) {
+                    Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
+                }
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurActive) Modifier.layerBackdrop(contentBackdrop) else Modifier),
+            ) {
             CenteredContentBox {
                 LazyColumn(
                     state = listState,
@@ -335,77 +528,22 @@ internal fun AccountDetailPage(
                                     )
                                 }
                                 Spacer(Modifier.height(2.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    TextButton(
-                                        text = tr("account.detail.adjust_balance"),
-                                        onClick = {
-                                            val displayInitial = if (account.type == 2) -balanceCents else balanceCents
-                                            adjustInput.setTextAndPlaceCursorAtEnd(
-                                                Money.format(displayInitial, showSymbol = false, grouping = false),
-                                            )
-                                            adjustRecordAsIncomeExpense = if (account.type == 7) {
-                                                false
-                                            } else {
-                                                AccountExtrasStore.loadBalanceEditRecordDelta(context, account.id)
-                                            }
-                                            showAdjustDialog = true
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    TextButton(
-                                        text = tr("account.title_edit"),
-                                        onClick = { onEditAccount(account.id) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    TextButton(
-                                        text = if (alertConfig.enabled) tr("account.detail.balance_alert_on") else tr("account.detail.balance_alert_off"),
-                                        onClick = {
-                                            alertEnabledDraft = alertConfig.enabled
-                                            val existingThreshold = alertConfig.thresholdCents
-                                            val legacyThreshold = existingThreshold ?: alertConfig.maxBalanceCents ?: alertConfig.minBalanceCents
-                                            alertIsGreater = if (existingThreshold != null) {
-                                                alertConfig.isGreater
-                                            } else if (alertConfig.maxBalanceCents != null) {
-                                                true
-                                            } else if (alertConfig.minBalanceCents != null) {
-                                                false
-                                            } else {
-                                                alertConfig.isGreater
-                                            }
-                                            alertThresholdState.setTextAndPlaceCursorAtEnd(
-                                                legacyThreshold?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
-                                            )
-                                            showAlertSheet = true
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (account.type == 2) {
-                                        TextButton(
-                                            text = tr("account.detail.annual_fee"),
-                                            onClick = {
-                                                feeAmountState.setTextAndPlaceCursorAtEnd(
-                                                    feeConfig.annualFeeCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
-                                                )
-                                                feeCountState.setTextAndPlaceCursorAtEnd(
-                                                    feeConfig.waiveTargetCount.takeIf { it > 0 }?.toString().orEmpty(),
-                                                )
-                                                feeSpendState.setTextAndPlaceCursorAtEnd(
-                                                    feeConfig.waiveTargetAmountCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
-                                                )
-                                                showFeeSheet = true
-                                            },
-                                            modifier = Modifier.weight(1f),
+                                TextButton(
+                                    text = tr("account.detail.adjust_balance"),
+                                    onClick = {
+                                        val displayInitial = if (account.type == 2) -balanceCents else balanceCents
+                                        adjustInput.setTextAndPlaceCursorAtEnd(
+                                            Money.format(displayInitial, showSymbol = false, grouping = false),
                                         )
-                                    }
-                                }
+                                        adjustRecordAsIncomeExpense = if (account.type == 7) {
+                                            false
+                                        } else {
+                                            AccountExtrasStore.loadBalanceEditRecordDelta(context, account.id)
+                                        }
+                                        showAdjustDialog = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 if (account.type == 2 && (feeConfig.waiveTargetCount > 0 || feeConfig.waiveTargetAmountCents > 0L)) {
                                     val countPart = if (feeConfig.waiveTargetCount > 0) tr("account.detail.year_swipe_count", yearSwipeCount, feeConfig.waiveTargetCount) else null
                                     val amtPart = if (feeConfig.waiveTargetAmountCents > 0L) {
@@ -575,6 +713,19 @@ internal fun AccountDetailPage(
                     }
                 }
             }
+        }
+        if (blurActive) {
+            GlassIconDropdownMenu(
+                show = showMoreMenu,
+                onDismissRequest = { showMoreMenu = false },
+                anchor = moreAnchor,
+                anchorContent = {
+                    Icon(iconMore, contentDescription = null, modifier = Modifier.size(28.dp))
+                },
+                entries = moreEntries,
+                backdrop = pageBackdrop,
+                collapseOnSelection = true,
+            )
         }
     }
 
@@ -807,6 +958,152 @@ internal fun AccountDetailPage(
             }
         }
     }
+
+    // Expire reminder sheet (aligned with Xiaoxing AccountExpireNotifyActivity)
+    AppBottomSheet(
+        show = showExpireSheet,
+        title = tr("account.detail.menu.expire"),
+        onDismissRequest = { showExpireSheet = false },
+    ) { p ->
+        fun shiftExpire(field: Int, amount: Int) {
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = if (expireDateDraftMs > 0L) expireDateDraftMs else System.currentTimeMillis()
+                add(field, amount)
+            }
+            expireDateDraftMs = cal.timeInMillis
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
+                ArrowPreference(
+                    title = tr("account.edit.expire_date"),
+                    summary = tr("account.edit.expire_date_summary"),
+                    endActions = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = if (expireDateDraftMs > 0L) expireDayFmt.format(Date(expireDateDraftMs)) else tr("account.edit.not_set"),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            if (expireDateDraftMs > 0L) {
+                                TextButton(
+                                    text = tr("common.clear"),
+                                    onClick = { expireDateDraftMs = 0L },
+                                )
+                            }
+                        }
+                    },
+                    onClick = { showExpireDatePicker = true },
+                )
+                SwitchPreference(
+                    title = tr("account.detail.expire_show_only_100"),
+                    summary = tr("account.detail.expire_show_only_100_sub"),
+                    checked = expireShowOnlyDraft,
+                    onCheckedChange = { expireShowOnlyDraft = it },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(text = "-1月", onClick = { shiftExpire(Calendar.MONTH, -1) }, modifier = Modifier.weight(1f))
+                TextButton(text = "+1月", onClick = { shiftExpire(Calendar.MONTH, 1) }, modifier = Modifier.weight(1f))
+                TextButton(text = "-1年", onClick = { shiftExpire(Calendar.YEAR, -1) }, modifier = Modifier.weight(1f))
+                TextButton(text = "+1年", onClick = { shiftExpire(Calendar.YEAR, 1) }, modifier = Modifier.weight(1f))
+            }
+            Button(
+                onClick = {
+                    scope.launch {
+                        masterRepo.updateAccountExpire(account.id, expireDateDraftMs, expireShowOnlyDraft)
+                        showExpireSheet = false
+                        onShowNotice(tr("common.saved"))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+
+    DateTimePickerSheet(
+        show = showExpireDatePicker,
+        initialTimeMs = if (expireDateDraftMs > 0L) expireDateDraftMs else System.currentTimeMillis(),
+        initialTab = 0,
+        onConfirm = { picked -> expireDateDraftMs = picked },
+        onDismiss = { showExpireDatePicker = false },
+    )
+
+    // Credit card mark-as-repaid dialog (aligned with Xiaoxing action_mask)
+    AppDialog(
+        show = showRepayMarkDialog,
+        title = tr("account.detail.menu.repay_mark"),
+        summary = if (hasRepayMark && repayMarkMs > 0L) {
+            tr("account.detail.repay_mark_marked_at", expireDayFmt.format(Date(repayMarkMs)))
+        } else {
+            tr("account.detail.repay_mark_msg")
+        },
+        onDismissRequest = { showRepayMarkDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (hasRepayMark) {
+                TextButton(
+                    text = tr("account.detail.repay_mark_clear"),
+                    onClick = {
+                        AccountExtrasStore.saveRepayMarkMs(context, account.id, 0L)
+                        repayMarkMs = 0L
+                        scope.launch {
+                            masterRepo.setAccountRepayMark(account.id, 0)
+                            showRepayMarkDialog = false
+                            onShowNotice(tr("account.detail.repay_mark_cleared"))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            DialogActionRow(
+                onDismiss = { showRepayMarkDialog = false },
+                confirmText = tr("account.detail.menu.repay_mark"),
+                onConfirm = {
+                    val now = System.currentTimeMillis()
+                    AccountExtrasStore.saveRepayMarkMs(context, account.id, now)
+                    repayMarkMs = now
+                    scope.launch {
+                        masterRepo.setAccountRepayMark(account.id, 1)
+                        showRepayMarkDialog = false
+                        onShowNotice(tr("account.detail.repay_mark_done"))
+                    }
+                },
+            )
+        }
+    }
+
+    AppConfirmDialog(
+        show = showDeleteConfirm,
+        title = tr("account.edit.delete"),
+        summary = tr("account.edit.delete_confirm"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showDeleteConfirm = false
+            scope.launch {
+                masterRepo.softDeleteAccount(account.id)
+                onShowNotice(tr("common.deleted"))
+                onBack()
+            }
+        },
+        onDismissRequest = { showDeleteConfirm = false },
+    )
 }
 
 @Composable

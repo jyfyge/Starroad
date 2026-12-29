@@ -81,6 +81,7 @@ internal fun DetailSearchPage(
     linkPriorityView: Boolean = true,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     amountsHidden: Boolean,
+    initialAccountId: Long? = null,
     initialHistory: List<String> = emptyList(),
     onSaveHistory: (List<String>) -> Unit = {},
     onBack: () -> Unit,
@@ -98,7 +99,12 @@ internal fun DetailSearchPage(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var searchHistory by remember(initialHistory) { mutableStateOf(initialHistory) }
-    var criteria by remember { mutableStateOf(DetailFilterCriteria()) }
+    var criteria by remember(initialAccountId) {
+        mutableStateOf(
+            if (initialAccountId != null) DetailFilterCriteria(accountIds = setOf(initialAccountId))
+            else DetailFilterCriteria(),
+        )
+    }
     var onlyRefunds by remember { mutableStateOf(false) }
     var savedPresets by remember { mutableStateOf(DetailMediaAndFilterStore.loadFilterPresets(context)) }
     var showSavePresetDialog by remember { mutableStateOf(false) }

@@ -196,7 +196,10 @@ internal sealed interface StarroadRoute : NavKey {
     ) : StarroadRoute
     @Serializable data object TemplateList : StarroadRoute
     @Serializable data class TemplateEdit(val templateId: Long? = null) : StarroadRoute
-    @Serializable data object CycleList : StarroadRoute
+    @Serializable data class CycleList(
+        val accountId: Long? = null,
+        val initialTab: Int = 0,
+    ) : StarroadRoute
     @Serializable data class CycleEdit(
         val planId: Long? = null,
         val initialCycleType: Int = 0,
@@ -239,7 +242,7 @@ internal sealed interface StarroadRoute : NavKey {
         val allBooks: Boolean = false,
         val bookIds: List<Long> = emptyList(),
     ) : StarroadRoute
-    @Serializable data object DetailSearch : StarroadRoute
+    @Serializable data class DetailSearch(val initialAccountId: Long? = null) : StarroadRoute
     @Serializable data class DetailLink(
         val linkId: Long,
         val fromDetailId: Long? = null,
@@ -384,7 +387,7 @@ internal fun StarroadApp(
         when {
             target == "detail_create" -> pushRoute(StarroadRoute.DetailCreate())
             target == "template_list" -> pushRoute(StarroadRoute.TemplateList)
-            target == "detail_search" -> pushRoute(StarroadRoute.DetailSearch)
+            target == "detail_search" -> pushRoute(StarroadRoute.DetailSearch())
             target == "custom_font" -> {
                 settingsRootFromFlattenedTab = false
                 pushRoute(StarroadRoute.SettingsRoot)
@@ -713,7 +716,7 @@ internal fun StarroadApp(
                 topRoute == StarroadRoute.AccountSort ||
                 topRoute == StarroadRoute.AssetReport ->
                 tabOrder.indexOf(1).coerceAtLeast(0)
-            topRoute == StarroadRoute.Calendar || topRoute == StarroadRoute.DetailSearch || topRoute is StarroadRoute.DetailList ->
+            topRoute == StarroadRoute.Calendar || topRoute is StarroadRoute.DetailSearch || topRoute is StarroadRoute.DetailList ->
                 tabOrder.indexOf(0).coerceAtLeast(0)
             else -> selectedTab
         }
@@ -1012,7 +1015,7 @@ internal fun StarroadApp(
                                         onSelectBook = { target ->
                                             scope.launch { detailRepository.switchCurrentBook(target.id) }
                                         },
-                                        onOpenSearch = { pushRoute(StarroadRoute.DetailSearch) },
+                                        onOpenSearch = { pushRoute(StarroadRoute.DetailSearch()) },
                                         onOpenCalendar = { pushRoute(StarroadRoute.Calendar) },
                                         onOpenBackup = { pushRoute(StarroadRoute.Backup) },
                                         onOpenDetailList = { pushRoute(StarroadRoute.DetailList()) },
@@ -1022,7 +1025,7 @@ internal fun StarroadApp(
                                         onOpenShops = { pushRoute(StarroadRoute.ShopManage) },
                                         onOpenBudgetList = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
-                                        onOpenCyclePlans = { pushRoute(StarroadRoute.CycleList) },
+                                        onOpenCyclePlans = { pushRoute(StarroadRoute.CycleList()) },
                                         onOpenRecycle = { pushRoute(StarroadRoute.RecycleBin) },
                                         onOpenSettings = {
                                             settingsRootFromFlattenedTab = false
@@ -1236,7 +1239,7 @@ internal fun StarroadApp(
                             onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
                             accountingSettings = accountingSettings,
                             showRecordTime = displaySettings.dataDisplay.showRecordTime,
-                            onOpenInstallmentPlans = { pushRoute(StarroadRoute.CycleList) },
+                            onOpenInstallmentPlans = { pushRoute(StarroadRoute.CycleList()) },
                             cycleRepository = cycleRepository,
                             currentBook = currentBook,
                             books = books,
@@ -1265,12 +1268,14 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.CycleList>(swipeDismiss = swipeDismissDir) {
+                    entry<StarroadRoute.CycleList>(swipeDismiss = swipeDismissDir) { route ->
                         CycleListPage(
                             plans = cyclePlans,
                             accounts = accounts,
                             currencies = currencies,
                             cycleRepository = cycleRepository,
+                            filterAccountId = route.accountId,
+                            initialTab = route.initialTab,
                             onBack = { backStack.removeLastOrNull() },
                             onCreatePlan = { type ->
                                 pushRoute(StarroadRoute.CycleEdit(planId = null, initialCycleType = type))
@@ -1541,7 +1546,7 @@ internal fun StarroadApp(
                             fixedRange = range,
                             detailRepository = detailRepository,
                             onBack = { backStack.removeLastOrNull() },
-                            onOpenSearch = { pushRoute(StarroadRoute.DetailSearch) },
+                            onOpenSearch = { pushRoute(StarroadRoute.DetailSearch()) },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateDetail = { pushRoute(StarroadRoute.DetailCreate()) },
@@ -1615,7 +1620,7 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.DetailSearch>(swipeDismiss = swipeDismissDir) {
+                    entry<StarroadRoute.DetailSearch>(swipeDismiss = swipeDismissDir) { route ->
                         val persistedHistory = remember(configMap[DatabaseSeeder.KEY_SEARCH_HISTORY]) {
                             configMap[DatabaseSeeder.KEY_SEARCH_HISTORY]?.let { raw ->
                                 runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
@@ -1623,7 +1628,7 @@ internal fun StarroadApp(
                         }
                         DetailSearchPage(
                             currentBook = currentBook,
-                            details = bookDetails,
+                            details = if (route.initialAccountId != null) allDetails else bookDetails,
                             accounts = accounts,
                             smallCategories = smallCategories,
                             tags = tags,
@@ -1635,6 +1640,7 @@ internal fun StarroadApp(
                             linkPriorityView = accountingSettings.linkPriorityView,
                             dataDisplay = displaySettings.dataDisplay,
                             amountsHidden = appearance.amountsHidden,
+                            initialAccountId = route.initialAccountId,
                             initialHistory = persistedHistory,
                             onSaveHistory = { terms ->
                                 scope.launch {
@@ -1694,6 +1700,8 @@ internal fun StarroadApp(
                             masterRepo = masterDataRepository,
                             onBack = { backStack.removeLastOrNull() },
                             onEditAccount = { id -> pushRoute(StarroadRoute.AccountEdit(id)) },
+                            onOpenSearch = { id -> pushRoute(StarroadRoute.DetailSearch(initialAccountId = id)) },
+                            onOpenInstallments = { id -> pushRoute(StarroadRoute.CycleList(accountId = id, initialTab = 2)) },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onAddRecord = { id -> pushRoute(StarroadRoute.DetailCreate(initialAccountId = id)) },

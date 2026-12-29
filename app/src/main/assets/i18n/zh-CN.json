@@ -2109,5 +2109,22 @@
   "account.detail.record_delta_as_io_sub": "开启后差额将作为漏记款计入收支统计与预算",
   "account.detail.adjust_preview_expense": "将补记一笔支出 %1$s（余额变更差额）",
   "account.detail.adjust_preview_income": "将补记一笔收入 %1$s（余额变更差额）",
-  "account.detail.adjust_preview_system": "将生成系统余额变更记录，不计入收支统计"
+  "account.detail.adjust_preview_system": "将生成系统余额变更记录，不计入收支统计",
+  "account.detail.menu.search": "搜索明细",
+  "account.detail.menu.reconcile_exit": "退出对账模式",
+  "account.detail.menu.expire": "到期提醒",
+  "account.detail.menu.credit_fee": "年费管理",
+  "account.detail.menu.installment": "分期管理",
+  "account.detail.menu.repay_mark": "标记已还",
+  "account.detail.menu.hide": "隐藏账户",
+  "account.detail.menu.show": "显示账户",
+  "account.detail.hidden_done": "账户已隐藏",
+  "account.detail.shown_done": "账户已显示",
+  "account.detail.expire_show_only_100": "仅在到期前 100 天内显示",
+  "account.detail.expire_show_only_100_sub": "开启后，距到期日 100 天及以上时隐藏详情页到期提醒横幅",
+  "account.detail.repay_mark_msg": "将本期账单标记为已还，便于区分当前还款状态。",
+  "account.detail.repay_mark_marked_at": "已于 %1$s 标记为已还，可重新标记或清除标记。",
+  "account.detail.repay_mark_clear": "清除标记",
+  "account.detail.repay_mark_done": "已标记本期已还",
+  "account.detail.repay_mark_cleared": "已清除还款标记"
 }

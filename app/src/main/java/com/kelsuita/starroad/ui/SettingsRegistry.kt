@@ -248,7 +248,7 @@ internal fun SettingsDetailContent(
             settings = deps.accountingSettings,
             onUpdate = deps.onUpdateAccountingSettings,
             onBack = onBack,
-            onOpenCycle = { onNavigate(StarroadRoute.CycleList) },
+            onOpenCycle = { onNavigate(StarroadRoute.CycleList()) },
             onOpenReimbursement = { onNavigate(StarroadRoute.Reimbursement) },
             onOpenReceivablePayable = { onNavigate(StarroadRoute.ReceivablePayable()) },
             onOpenTemplates = { onNavigate(StarroadRoute.TemplateList) },

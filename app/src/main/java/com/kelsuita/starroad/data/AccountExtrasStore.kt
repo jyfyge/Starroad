@@ -51,6 +51,7 @@ object AccountExtrasStore {
     private const val KEY_FEE_PREFIX = "credit_fee_"
     private const val KEY_ALERT_PREFIX = "balance_alert_"
     private const val KEY_BALANCE_DELTA_PREFIX = "balance_delta_record_"
+    private const val KEY_REPAY_MARK_PREFIX = "repay_mark_ms_"
     private const val KEY_ASSET_REPORT_PREFS = "asset_report_prefs"
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -80,6 +81,16 @@ object AccountExtrasStore {
 
     fun saveBalanceEditRecordDelta(ctx: Context, accountId: Long, checked: Boolean) {
         prefs(ctx).edit { putBoolean("$KEY_BALANCE_DELTA_PREFIX$accountId", checked) }
+    }
+
+    fun loadRepayMarkMs(ctx: Context, accountId: Long): Long =
+        prefs(ctx).getLong("$KEY_REPAY_MARK_PREFIX$accountId", 0L)
+
+    fun saveRepayMarkMs(ctx: Context, accountId: Long, ms: Long) {
+        prefs(ctx).edit {
+            if (ms > 0L) putLong("$KEY_REPAY_MARK_PREFIX$accountId", ms)
+            else remove("$KEY_REPAY_MARK_PREFIX$accountId")
+        }
     }
 
     fun hasAnyEnabledBalanceAlert(ctx: Context): Boolean =
