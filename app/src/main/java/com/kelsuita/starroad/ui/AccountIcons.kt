@@ -127,7 +127,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("微粒贷", "ic_acc_weilidai", AccountIconGroup.INTERNET, Color(0xFF16A34A), "粒"),
         AccountIconSpec("分付", "ic_acc_fenfu", AccountIconGroup.INTERNET, Color(0xFF059669), "分", iconResCode = 1037),
         AccountIconSpec("小鹅花钱", "ic_acc_xiaoe", AccountIconGroup.INTERNET, Color(0xFF0EA5E9), "鹅", iconResCode = 1021),
-        AccountIconSpec("云闪付", "ic_acc_unionpay", AccountIconGroup.INTERNET, Color(0xFFE11D48), "闪", iconResCode = 1004),
+        AccountIconSpec("云闪付", "ic_acc_unionpay", AccountIconGroup.INTERNET, Color(0xFF004677), "闪", iconResCode = 1004),
         AccountIconSpec("京东金融", "ic_acc_jd_finance", AccountIconGroup.INTERNET, Color(0xFFE1251B), "京", iconResCode = 1033),
         AccountIconSpec("京东小金库", "ic_acc_jd_jinku", AccountIconGroup.INTERNET, Color(0xFFDC2626), "金", iconResCode = 1034),
         AccountIconSpec("数字人民币", "ic_acc_ecny", AccountIconGroup.INTERNET, Color(0xFFD92D20), "数", iconResCode = 1017),
@@ -572,7 +572,6 @@ private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
     "ic_acc_bank_shengjing",
     "ic_acc_card_amex",
     "ic_acc_jd_jinku",
-    "ic_acc_unionpay",
     "ic_acc_xiaomi",
 )
 
