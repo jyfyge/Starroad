@@ -5,20 +5,10 @@
     android:viewportWidth="128"
     android:viewportHeight="128">
     <group
-        android:scaleX="0.952558"
-        android:scaleY="0.952558"
-        android:translateX="3.036299"
-        android:translateY="3.065984">
-    <group
-        android:scaleX="0.943158"
-        android:scaleY="0.943158"
-        android:translateX="3.637895"
-        android:translateY="3.637895">
-    <group
-        android:translateX="7"
-        android:translateY="45.52"
-        android:scaleX="0.445"
-        android:scaleY="0.445">
+        android:scaleX="0.427275"
+        android:scaleY="0.427275"
+        android:translateX="10.339200"
+        android:translateY="46.822215">
         <group
             android:translateY="82.668"
             android:scaleY="-1">
@@ -37,7 +27,5 @@
                 </aapt:attr>
             </path>
         </group>
-    </group>
-    </group>
     </group>
 </vector>

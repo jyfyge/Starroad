@@ -5,20 +5,10 @@
     android:viewportWidth="128"
     android:viewportHeight="128">
     <group
-        android:scaleX="0.952558"
-        android:scaleY="0.952558"
-        android:translateX="3.036299"
-        android:translateY="3.036299">
-    <group
-        android:scaleX="0.943158"
-        android:scaleY="0.943158"
-        android:translateX="3.637895"
-        android:translateY="3.873684">
-    <group
-        android:translateX="7"
-        android:translateY="19.914"
-        android:scaleX="0.445"
-        android:scaleY="0.445">
+        android:scaleX="0.354750"
+        android:scaleY="0.354750"
+        android:translateX="19.003806"
+        android:translateY="29.498026">
         <path
             android:pathData="M256 157.418c0 21.907-17.839 39.746-39.746 39.746H0V39.746C0 17.839 17.839 0 39.746 0H256z"
             android:fillColor="#FFFFFFFF" />
@@ -103,7 +93,5 @@
                 </gradient>
             </aapt:attr>
         </path>
-    </group>
-    </group>
     </group>
 </vector>

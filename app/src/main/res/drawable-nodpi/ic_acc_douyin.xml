@@ -4,10 +4,10 @@
     android:viewportWidth="50"
     android:viewportHeight="50">
   <group
-      android:scaleX="1.111111"
-      android:scaleY="1.111111"
-      android:translateX="-1.666667"
-      android:translateY="-2.222222">
+        android:scaleX="0.939351"
+        android:scaleY="0.939351"
+        android:translateX="2.620683"
+        android:translateY="2.151008">
   <path
       android:pathData="M6,14.5a8,8 0,0 1,8 -8h20a8,8 0,0 1,8 8v20a8,8 0,0 1,-8 8L14,42.5a8,8 0,0 1,-8 -8z"
       android:fillColor="#000"/>
@@ -23,5 +23,5 @@
       android:pathData="M34.5,17.48a6,6 0,0 1,-4.213 -2.267A6,6 0,0 1,28.083 11.5L24,11.5v18.5a3.5,3.5 0,0 1,-6.424 1.924A3.5,3.5 0,0 1,19.5 25.5L21,25.5v-4h-0.5a8.5,8.5 0,0 0,-6.49 13.99A8.5,8.5 0,0 0,28 29v-9.279A10.95,10.95 0,0 0,34 21.5h0.5z"
       android:fillColor="#fff"
       android:fillType="evenOdd"/>
-  </group>
+    </group>
 </vector>

@@ -4,15 +4,10 @@
     android:viewportWidth="46"
     android:viewportHeight="46">
     <group
-        android:scaleX="0.952558"
-        android:scaleY="0.952558"
-        android:translateX="1.091170"
-        android:translateY="1.091170">
-    <group
-        android:scaleX="0.840000"
-        android:scaleY="0.840000"
-        android:translateX="3.680000"
-        android:translateY="3.680000">
+        android:scaleX="0.703015"
+        android:scaleY="0.703015"
+        android:translateX="6.988541"
+        android:translateY="6.988541">
     <group>
         <clip-path android:pathData="M0 0h46v46H0z" />
         <path
@@ -24,7 +19,6 @@
         <path
             android:pathData="M28.988 31.524a.29.29 0 0 1 -.29.284h-3.734a.283.283 0 0 1 -.29-.284v-8.85c-.004-1.546-.093-3.132-.89-3.932-.684-.689-1.965-.846-3.296-.88H13.72a.283.283 0 0 0 -.288.285v13.379a.29.29 0 0 1 -.292.285H9.403a.286.286 0 0 1 -.288-.285V14.478a.285.285 0 0 1 .288-.285h10.78c2.818 0 5.763.129 7.215 1.584 1.453 1.454 1.59 4.4 1.59 7.221zm7.692 0a.29.29 0 0 1 -.29.284h-3.736a.286.286 0 0 1 -.29-.284V14.478a.284.284 0 0 1 .29-.285h3.736a.29.29 0 0 1 .29.285z"
             android:fillColor="#FFFFFFFF" />
-    </group>
     </group>
     </group>
 </vector>

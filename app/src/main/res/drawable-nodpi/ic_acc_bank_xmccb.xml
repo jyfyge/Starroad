@@ -5,10 +5,10 @@
     android:viewportWidth="128"
     android:viewportHeight="128">
   <group
-      android:scaleX="1.204706"
-      android:scaleY="1.204706"
-      android:translateX="-19.124706"
-      android:translateY="-7.077647">
+        android:scaleX="1.067555"
+        android:scaleY="1.067555"
+        android:translateX="-5.441413"
+        android:translateY="-2.873287">
   <path
       android:pathData="M26.5,26.49h74.99v74.99H26.5z"
       android:fillColor="#005c9c"
@@ -66,5 +66,5 @@
       </gradient>
     </aapt:attr>
   </path>
-  </group>
+    </group>
 </vector>
