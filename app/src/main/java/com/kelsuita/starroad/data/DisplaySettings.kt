@@ -95,11 +95,13 @@ data class DividerConfig(
     val detailDividers: Boolean = false,
     val budgetDividers: Boolean = false,
     val accountDividers: Boolean = false,
+    val reportDividers: Boolean = false,
     val otherOptionDividers: Boolean = false,
 ) {
     val showDetail: Boolean get() = enabled && detailDividers
     val showBudget: Boolean get() = enabled && budgetDividers
     val showAccount: Boolean get() = enabled && accountDividers
+    val showReport: Boolean get() = enabled && reportDividers
     val showOtherOption: Boolean get() = enabled && otherOptionDividers
 }
 

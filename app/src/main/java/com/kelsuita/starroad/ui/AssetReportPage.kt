@@ -429,6 +429,7 @@ internal fun AssetReportPage(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(vertical = 8.dp),
+                                showDividers = LocalDividerConfig.current.showReport,
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -551,7 +552,10 @@ internal fun AssetReportPage(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetCard(modifier = Modifier.fillMaxWidth()) {
+            SheetCard(
+                modifier = Modifier.fillMaxWidth(),
+                showDividers = LocalDividerConfig.current.showReport,
+            ) {
                 SwitchPreference(
                     title = tr("asset_report.setting_show_assets"),
                     checked = prefs.showAssetsPie,

@@ -370,6 +370,7 @@ internal fun ChartRankPage(
                                     modifier = Modifier.fillMaxWidth(),
                                     cornerRadius = AppCardRadius,
                                     insideMargin = PaddingValues(0.dp),
+                                    showDividers = LocalDividerConfig.current.showReport,
                                 ) {
                                     breakdown.slices.forEachIndexed { idx, slice ->
                                         val barColor = palette[idx % palette.size]
@@ -482,6 +483,7 @@ internal fun ChartRankPage(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = LocalDividerConfig.current.showReport,
                             ) {
                                 nonZeroMonths.forEach { pt ->
                                     val v = valFn(pt)
@@ -605,6 +607,7 @@ internal fun ChartRankPage(
                                     modifier = Modifier.fillMaxWidth(),
                                     cornerRadius = AppCardRadius,
                                     insideMargin = PaddingValues(0.dp),
+                                    showDividers = LocalDividerConfig.current.showReport,
                                 ) {
                                     dayGroups.forEach { g ->
                                         val bal = g.incomeCents - g.expenseCents

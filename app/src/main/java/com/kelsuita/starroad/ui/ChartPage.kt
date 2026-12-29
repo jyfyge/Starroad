@@ -164,7 +164,13 @@ internal fun chartLineColor(isExpense: Boolean, isBalance: Boolean = false): Col
 
 @Composable
 private fun ChartSectionSpacer() {
-    Spacer(Modifier.height(8.dp))
+    if (LocalDividerConfig.current.showReport) {
+        Spacer(Modifier.height(4.dp))
+        ItemDivider()
+        Spacer(Modifier.height(4.dp))
+    } else {
+        Spacer(Modifier.height(8.dp))
+    }
 }
 
 /**
@@ -782,7 +788,11 @@ internal fun ChartPage(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+            SheetCard(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(0.dp),
+                showDividers = LocalDividerConfig.current.showReport,
+            ) {
                 BasicComponent(
                     title = currentBook?.name ?: tr("common.default_book"),
                     endActions = {
@@ -808,7 +818,11 @@ internal fun ChartPage(
             }
             if (activeBooks.size > 1) {
                 CardSection(title = tr("chart.scope_custom_books")) {
-                    SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                    SheetCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp),
+                        showDividers = LocalDividerConfig.current.showReport,
+                    ) {
                         activeBooks.forEach { b ->
                             val checked = b.id in customBookIds
                             BasicComponent(

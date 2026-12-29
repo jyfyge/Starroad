@@ -870,6 +870,7 @@
   "divider_settings.detail": "明细分隔线",
   "divider_settings.budget": "预算分隔线",
   "divider_settings.account": "账户分隔线",
+  "divider_settings.report": "报表分隔线",
   "divider_settings.other_options": "其他选项分隔线",
   "divider_settings.other_options_summary": "在设置页等选项卡片的条目之间显示分隔线",
   "features.title": "功能开关",

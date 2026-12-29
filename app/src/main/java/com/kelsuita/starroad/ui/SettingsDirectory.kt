@@ -438,6 +438,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                         flashKey = "divider_settings.account",
                     ),
                     SettingsItemSpec(
+                        key = "divider_settings.report",
+                        titleKey = "divider_settings.report",
+                        keywords = listOf("报表分隔线", "图表分隔线", "统计分隔线", "分隔线"),
+                        flashKey = "divider_settings.report",
+                    ),
+                    SettingsItemSpec(
                         key = "divider_settings.other_options",
                         titleKey = "divider_settings.other_options",
                         keywords = listOf("其他选项分隔线", "设置分隔线", "选项分隔线", "分隔线"),

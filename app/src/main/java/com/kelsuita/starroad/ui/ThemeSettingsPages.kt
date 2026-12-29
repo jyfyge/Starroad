@@ -1048,6 +1048,12 @@ internal fun DividerSettingsPage(
                         onCheckedChange = { updateDividers { copy(accountDividers = it) } },
                     )
                     SwitchPreference(
+                        title = tr("divider_settings.report"),
+                        modifier = Modifier.preferenceFlashTarget("divider_settings.report"),
+                        checked = dividers.reportDividers,
+                        onCheckedChange = { updateDividers { copy(reportDividers = it) } },
+                    )
+                    SwitchPreference(
                         title = tr("divider_settings.other_options"),
                         modifier = Modifier.preferenceFlashTarget("divider_settings.other_options"),
                         summary = tr("divider_settings.other_options_summary"),
