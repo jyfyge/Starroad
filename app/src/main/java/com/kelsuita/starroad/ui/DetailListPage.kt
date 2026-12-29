@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,11 +103,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassActionBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -170,6 +170,7 @@ internal fun DetailListPage(
     var showLinkDialog by remember { mutableStateOf(false) }
     val linkNameState = rememberTextFieldState()
     var showBatchEditSheet by remember { mutableStateOf(false) }
+    var showMoreBatchSheet by remember { mutableStateOf(false) }
     var longPressedDetail by remember { mutableStateOf<DetailEntity?>(null) }
     var lastLongPressedDetail by remember { mutableStateOf<DetailEntity?>(null) }
     LaunchedEffect(longPressedDetail) {
@@ -183,6 +184,9 @@ internal fun DetailListPage(
     AppBackHandler(enabled = selectionMode) {
         selectionMode = false
         selectedIds = emptySet()
+    }
+    LaunchedEffect(selectionMode) {
+        if (!selectionMode) showMoreBatchSheet = false
     }
     LaunchedEffect(viewMode, anchorDate, customRange) {
         if (selectionMode) {
@@ -233,60 +237,63 @@ internal fun DetailListPage(
         else -> detailCustomRangeLabel(customRange, todayDate, zone)
     }
 
+    val batchBarItems = remember(com.kelsuita.starroad.data.Languages.current) {
+        listOf(
+            GlassNavigationItem(icon = iconEdit, label = tr("detail.batch.short_edit")),
+            GlassNavigationItem(icon = iconBook, label = tr("detail.batch.short_migrate")),
+            GlassNavigationItem(icon = iconDelete, label = tr("detail.batch.short_delete")),
+            GlassNavigationItem(icon = iconMore, label = tr("common.more")),
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
-            if (selectionMode) {
-                StarroadTopAppBar(
-                    title = tr("detail.list.selected_count", selectedIds.size),
-                    expandable = false,
-                    glass = blurActive,
-                    pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
-                    isContentScrolled = isScrolled,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        TopBarIconButton(
-                            onClick = { selectionMode = false; selectedIds = emptySet() },
-                            icon = iconClose,
-                            contentDescription = tr("common.cancel"),
-                        )
-                    },
-                    actions = {
-                        TopBarIconButton(
-                            onClick = {
-                                val all = filtered.map { it.id }.toSet()
-                                selectedIds = if (selectedIds.size == all.size) emptySet() else all
-                            },
-                            icon = iconSelectAll,
-                            contentDescription = tr("common.select_all"),
-                        )
-                    },
-                )
-            } else {
-                StarroadTopAppBar(
-                    title = periodLabel,
-                    glass = blurActive,
-                    pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
-                    isContentScrolled = isScrolled,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
-                    },
-                    actions = {
-                        TopBarIconButton(onClick = onOpenSearch, icon = iconSearch, contentDescription = tr("common.search"))
-                        Spacer(Modifier.width(8.dp))
-                        TopBarIconButton(
-                            onClick = { showFilterSheet = true },
-                            icon = iconFilter,
-                            contentDescription = tr("common.filter"),
-                            tint = if (filterCriteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                        )
-                    },
-                )
-            }
+            StarroadTopAppBar(
+                title = if (selectionMode) tr("detail.list.selected_count", selectedIds.size) else periodLabel,
+                subtitle = if (selectionMode && selectedIds.isNotEmpty()) {
+                    Money.format(selectedSummary, baseCode, hidden = amountsHidden)
+                } else {
+                    ""
+                },
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = isScrolled,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                },
+                actions = {
+                    TopBarIconButton(onClick = onOpenSearch, icon = iconSearch, contentDescription = tr("common.search"))
+                    Spacer(Modifier.width(8.dp))
+                    TopBarIconButton(
+                        onClick = { showFilterSheet = true },
+                        icon = iconFilter,
+                        contentDescription = tr("common.filter"),
+                        tint = if (filterCriteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                    )
+                },
+                showAlternateButtons = selectionMode,
+                alternateNavigationIcon = {
+                    TopBarIconButton(
+                        onClick = { selectionMode = false; selectedIds = emptySet() },
+                        icon = iconClose,
+                        contentDescription = tr("common.cancel"),
+                    )
+                },
+                alternateActions = {
+                    TopBarIconButton(
+                        onClick = {
+                            val all = filtered.map { it.id }.toSet()
+                            selectedIds = if (selectedIds.size == all.size) emptySet() else all
+                        },
+                        icon = iconSelectAll,
+                        contentDescription = tr("common.select_all"),
+                    )
+                },
+            )
         },
         floatingActionButton = {
             if (!selectionMode) {
@@ -299,111 +306,29 @@ internal fun DetailListPage(
             }
         },
         bottomBar = {
-            if (selectionMode) {
-                val hasSelection = selectedIds.isNotEmpty()
-                Surface(
-                    color = MiuixTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = tr("detail.list.selected_count", selectedIds.size),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                            if (hasSelection) {
-                                Text(
-                                    text = Money.format(selectedSummary, baseCode, hidden = amountsHidden),
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (selectedSummary < 0L) expenseColor() else if (selectedSummary > 0L) incomeColor() else MiuixTheme.colorScheme.onSurface,
-                                )
+            GlassActionBar(
+                items = batchBarItems,
+                onAction = { idx ->
+                    if (selectedIds.isEmpty()) return@GlassActionBar
+                    when (idx) {
+                        0 -> {
+                            if (selectedIds.size == 1) {
+                                val id = selectedIds.first()
+                                selectionMode = false
+                                selectedIds = emptySet()
+                                onEditDetail(id)
+                            } else {
+                                showBatchEditSheet = true
                             }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            BatchActionButton(
-                                icon = iconBook,
-                                label = tr("detail.batch.short_migrate"),
-                                enabled = hasSelection,
-                                onClick = { showMoveBookSheet = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                            BatchActionButton(
-                                icon = iconEdit,
-                                label = tr("detail.batch.short_edit"),
-                                enabled = hasSelection,
-                                onClick = {
-                                    if (selectedIds.size == 1) {
-                                        val id = selectedIds.first()
-                                        selectionMode = false
-                                        selectedIds = emptySet()
-                                        onEditDetail(id)
-                                    } else {
-                                        showBatchEditSheet = true
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            BatchActionButton(
-                                icon = iconMoveBook,
-                                label = tr("detail.batch.short_merge"),
-                                enabled = selectedIds.size >= 2,
-                                onClick = { showMergeConfirm = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                            BatchActionButton(
-                                icon = iconLink,
-                                label = tr("detail.batch.short_link"),
-                                enabled = selectedIds.size >= 2,
-                                onClick = {
-                                    linkNameState.setTextAndPlaceCursorAtEnd(tr("detail.link.title"))
-                                    showLinkDialog = true
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            BatchActionButton(
-                                icon = iconOk,
-                                label = tr("detail.batch.short_reconcile"),
-                                enabled = hasSelection,
-                                onClick = {
-                                    val ids = selectedIds
-                                    scope.launch {
-                                        val count = detailRepository.toggleReconciled(ids)
-                                        onShowNotice(tr("detail.list.reconcile_done", count))
-                                        selectionMode = false
-                                        selectedIds = emptySet()
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            BatchActionButton(
-                                icon = iconDelete,
-                                label = tr("detail.batch.short_delete"),
-                                enabled = hasSelection,
-                                tint = MiuixTheme.colorScheme.error,
-                                onClick = { showDeleteConfirm = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        1 -> showMoveBookSheet = true
+                        2 -> showDeleteConfirm = true
+                        3 -> showMoreBatchSheet = true
                     }
-                }
-            }
+                },
+                backdrop = if (blurActive) pageBackdrop else null,
+                visible = selectionMode && selectedIds.isNotEmpty(),
+            )
         },
     ) { innerPadding ->
         Box(
@@ -958,6 +883,83 @@ internal fun DetailListPage(
         onDismiss = { showPeriodSheet = false },
     )
 
+    AppBottomSheet(
+        show = showMoreBatchSheet,
+        title = tr("detail.batch.more_title"),
+        onDismissRequest = { showMoreBatchSheet = false },
+    ) { sheetPadding ->
+        val canCombine = selectedIds.size >= 2
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 20.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = tr("detail.batch.short_merge"),
+                    summary = if (canCombine) null else tr("detail.batch.need_two_items"),
+                    enabled = canCombine,
+                    startAction = {
+                        Icon(
+                            imageVector = iconMoveBook,
+                            contentDescription = null,
+                            tint = if (canCombine) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                        )
+                    },
+                    onClick = {
+                        showMoreBatchSheet = false
+                        showMergeConfirm = true
+                    },
+                )
+                BasicComponent(
+                    title = tr("detail.batch.short_link"),
+                    summary = if (canCombine) null else tr("detail.batch.need_two_items"),
+                    enabled = canCombine,
+                    startAction = {
+                        Icon(
+                            imageVector = iconLink,
+                            contentDescription = null,
+                            tint = if (canCombine) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                        )
+                    },
+                    onClick = {
+                        showMoreBatchSheet = false
+                        linkNameState.setTextAndPlaceCursorAtEnd(tr("detail.link.title"))
+                        showLinkDialog = true
+                    },
+                )
+                BasicComponent(
+                    title = tr("detail.batch.short_reconcile"),
+                    summary = tr("detail.batch.reconcile_sub"),
+                    enabled = selectedIds.isNotEmpty(),
+                    startAction = {
+                        Icon(
+                            imageVector = iconOk,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    },
+                    onClick = {
+                        val ids = selectedIds
+                        showMoreBatchSheet = false
+                        scope.launch {
+                            val count = detailRepository.toggleReconciled(ids)
+                            onShowNotice(tr("detail.list.reconcile_done", count))
+                            selectionMode = false
+                            selectedIds = emptySet()
+                        }
+                    },
+                )
+            }
+        }
+    }
+
     AppConfirmDialog(
         show = pendingSingleDelete != null,
         title = tr("detail.list.delete_title"),
@@ -976,40 +978,6 @@ internal fun DetailListPage(
         },
         onDismissRequest = { pendingSingleDelete = null },
     )
-}
-
-@Composable
-private fun BatchActionButton(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    tint: Color = MiuixTheme.colorScheme.onSurface,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val effectiveTint = if (enabled) tint else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.4f)
-    Column(
-        modifier = modifier
-            .squircleClip(10.dp)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = effectiveTint,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = effectiveTint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 @Composable
