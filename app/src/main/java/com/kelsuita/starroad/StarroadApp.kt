@@ -263,7 +263,6 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object CustomFont : StarroadRoute
     @Serializable data object NavBarSettings : StarroadRoute
     @Serializable data object MochiRailSettings : StarroadRoute
-    @Serializable data object MochiTabBarSettings : StarroadRoute
     @Serializable data object CustomHome : StarroadRoute
     @Serializable data object DetailListStyle : StarroadRoute
     @Serializable data object DividerSettings : StarroadRoute

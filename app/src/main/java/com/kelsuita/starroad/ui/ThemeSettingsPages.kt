@@ -481,7 +481,6 @@ internal fun NavigationBarSettingsPage(
     dark: Boolean,
     onUpdateAppearance: (Appearance) -> Unit,
     onOpenMochiRail: () -> Unit = {},
-    onOpenMochiTabBar: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -638,17 +637,31 @@ internal fun NavigationBarSettingsPage(
                                     exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                                 ) {
                                     OptionDividerColumn {
+                                        AppDropdownPreference(
+                                            title = tr("theme.mochi_tabbar_layout"),
+                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_layout"),
+                                            items = listOf(
+                                                tr("theme.mochi_tabbar_layout_standard"),
+                                                tr("theme.mochi_tabbar_layout_icon_only"),
+                                            ),
+                                            selectedIndex = if (appearance.mochiTabBarIconOnly) 1 else 0,
+                                            onSelectedIndexChange = { idx ->
+                                                onUpdateAppearance(appearance.copy(mochiTabBarIconOnly = idx == 1))
+                                            },
+                                        )
+                                        SwitchPreference(
+                                            title = tr("theme.mochi_tabbar_selected_label_only"),
+                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_selected_label_only"),
+                                            checked = appearance.mochiTabBarSelectedLabelOnly,
+                                            onCheckedChange = {
+                                                onUpdateAppearance(appearance.copy(mochiTabBarSelectedLabelOnly = it))
+                                            },
+                                        )
                                         ArrowPreference(
                                             title = tr("theme.mochi_rail_title"),
                                             modifier = Modifier.preferenceFlashTarget("theme.mochi_rail_entry"),
                                             summary = tr("theme.mochi_rail_summary"),
                                             onClick = onOpenMochiRail,
-                                        )
-                                        ArrowPreference(
-                                            title = tr("theme.mochi_tabbar_title"),
-                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_entry"),
-                                            summary = tr("theme.mochi_tabbar_summary"),
-                                            onClick = onOpenMochiTabBar,
                                         )
                                     }
                                 }
@@ -950,102 +963,6 @@ internal fun MochiNavigationRailSettingsPage(
                     onCheckedChange = { onUpdateAppearance(appearance.copy(mochiRailShowDividers = it)) },
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun MochiTabBarSettingsPage(
-    appearance: Appearance,
-    navItems: List<Pair<String, ImageVector>>,
-    dark: Boolean,
-    onUpdateAppearance: (Appearance) -> Unit,
-    onBack: () -> Unit,
-) {
-    val blurActive = LocalBlurActive.current
-    val previewSurface = if (dark) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.surfaceContainerHigh
-    val previewMochiBackdrop = if (blurActive) {
-        rememberMochiBackdrop(background = previewSurface)
-    } else {
-        null
-    }
-    var previewIndex by remember { mutableIntStateOf(0) }
-
-    SettingsScaffold(
-        title = tr("theme.mochi_tabbar_title"),
-        onBack = onBack,
-    ) {
-        CardSection(tr("theme.mochi_tabbar_preview")) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = AppCardRadius,
-                insideMargin = PaddingValues(12.dp),
-                showDividers = false,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(148.dp)
-                        .squircleSurface(previewSurface, 16.dp)
-                        .squircleClip(16.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .then(
-                                if (previewMochiBackdrop != null) {
-                                    Modifier.mochiBackdropSource(previewMochiBackdrop)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .background(previewSurface),
-                    ) {
-                        NavBarPreviewBackdropContent(isDark = dark)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxWidth(),
-                    ) {
-                        MochiBottomNavigationBar(
-                            items = navItems,
-                            selectedIndex = previewIndex,
-                            onSelect = { previewIndex = it },
-                            selectedColor = MiuixTheme.colorScheme.primary,
-                            isDark = dark,
-                            blurActive = blurActive,
-                            mochiBackdrop = previewMochiBackdrop,
-                            iconOnly = appearance.mochiTabBarIconOnly,
-                            selectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
-                            defaultWindowInsetsPadding = false,
-                        )
-                    }
-                }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = AppCardRadius,
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            AppDropdownPreference(
-                title = tr("theme.mochi_tabbar_layout"),
-                items = listOf(
-                    tr("theme.mochi_tabbar_layout_standard"),
-                    tr("theme.mochi_tabbar_layout_icon_only"),
-                ),
-                selectedIndex = if (appearance.mochiTabBarIconOnly) 1 else 0,
-                onSelectedIndexChange = { idx ->
-                    onUpdateAppearance(appearance.copy(mochiTabBarIconOnly = idx == 1))
-                },
-            )
-            SwitchPreference(
-                title = tr("theme.mochi_tabbar_selected_label_only"),
-                checked = appearance.mochiTabBarSelectedLabelOnly,
-                onCheckedChange = { onUpdateAppearance(appearance.copy(mochiTabBarSelectedLabelOnly = it)) },
-            )
         }
     }
 }

@@ -455,7 +455,21 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 key = "settings.navigation",
                 route = StarroadRoute.NavBarSettings,
                 titleKey = "settings.navigation",
-                keywords = listOf("底部导航栏", "悬浮底栏", "玻璃", "液态玻璃", "Mochi", "navigation"),
+                keywords = listOf("底部导航栏", "悬浮底栏", "玻璃", "液态玻璃", "Mochi", "标签栏", "navigation"),
+                items = listOf(
+                    SettingsItemSpec(
+                        key = "theme.mochi_tabbar_layout",
+                        titleKey = "theme.mochi_tabbar_layout",
+                        keywords = listOf("标签栏", "布局", "仅图标", "标准", "Mochi", "tabbar"),
+                        flashKey = "theme.mochi_tabbar_layout",
+                    ),
+                    SettingsItemSpec(
+                        key = "theme.mochi_tabbar_selected_label_only",
+                        titleKey = "theme.mochi_tabbar_selected_label_only",
+                        keywords = listOf("仅选中显示标签", "标签栏", "Mochi", "tabbar"),
+                        flashKey = "theme.mochi_tabbar_selected_label_only",
+                    ),
+                ),
                 children = listOf(
                     SettingsNode(
                         key = "theme.mochi_rail",
@@ -463,13 +477,6 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                         titleKey = "theme.mochi_rail_title",
                         keywords = listOf("常驻侧栏", "侧栏", "Mochi", "导航栏", "预设", "胶囊", "方块", "rail"),
                         flashKey = "theme.mochi_rail_entry",
-                    ),
-                    SettingsNode(
-                        key = "theme.mochi_tabbar",
-                        route = StarroadRoute.MochiTabBarSettings,
-                        titleKey = "theme.mochi_tabbar_title",
-                        keywords = listOf("标签栏编辑", "标签栏", "Mochi", "导航栏", "仅图标", "仅选中显示标签", "tabbar"),
-                        flashKey = "theme.mochi_tabbar_entry",
                     ),
                 ),
             ),
