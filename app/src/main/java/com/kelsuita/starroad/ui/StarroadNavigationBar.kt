@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.effectiveFloatingNavBarStyle
 import com.kelsuita.starroad.liquidglass.LiquidGlassNavigationBar
 import com.kyant.backdrop.Backdrop as LiquidBackdrop
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
@@ -33,6 +34,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import ui.feice.mochi.effect.glass.MochiBackdrop
 
 @Composable
 internal fun StarroadNavigationBar(
@@ -45,6 +47,10 @@ internal fun StarroadNavigationBar(
     background: Color,
     backdrop: LayerBackdrop?,
     liquidBackdrop: LiquidBackdrop? = null,
+    mochiBackdrop: MochiBackdrop? = null,
+    blurActive: Boolean = backdrop != null || liquidBackdrop != null || mochiBackdrop != null,
+    mochiIconOnly: Boolean = false,
+    mochiSelectedLabelOnly: Boolean = false,
     isDark: Boolean,
     liquidBarBlurRadiusPx: Float,
     modifier: Modifier = Modifier,
@@ -56,6 +62,7 @@ internal fun StarroadNavigationBar(
     val glassItems = remember(items) {
         items.map { (label, icon) -> GlassNavigationItem(icon, label, label) }
     }
+    val effectiveStyle = effectiveFloatingNavBarStyle(style, blurActive)
     when {
         !floating -> Box(
             modifier = modifier
@@ -92,7 +99,21 @@ internal fun StarroadNavigationBar(
             }
         }
 
-        style == 0 || (backdrop == null && liquidBackdrop == null) -> Box(
+        effectiveStyle == 3 -> MochiBottomNavigationBar(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            selectedColor = selectedColor,
+            isDark = isDark,
+            blurActive = blurActive,
+            mochiBackdrop = mochiBackdrop,
+            iconOnly = mochiIconOnly,
+            selectedLabelOnly = mochiSelectedLabelOnly,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            modifier = modifier.fillMaxWidth(),
+        )
+
+        effectiveStyle == 0 -> Box(
             modifier = modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
@@ -109,7 +130,7 @@ internal fun StarroadNavigationBar(
             }
         }
 
-        style == 2 -> LiquidGlassNavigationBar(
+        effectiveStyle == 2 && liquidBackdrop != null -> LiquidGlassNavigationBar(
             items = items,
             badges = badges,
             selectedIndex = selectedIndex,
@@ -130,7 +151,7 @@ internal fun StarroadNavigationBar(
                 items = glassItems,
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
-                backdrop = backdrop,
+                backdrop = if (blurActive) backdrop else null,
                 selectedColor = selectedColor,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
                 modifier = Modifier.width(floatingGlassBarWidth(maxWidth)),

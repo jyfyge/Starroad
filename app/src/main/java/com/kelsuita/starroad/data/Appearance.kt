@@ -41,6 +41,17 @@ const val UI_SCALE_DEFAULT = 1.0f
 fun normalizeUiScale(value: Float): Float =
     if (value.isFinite()) value.coerceIn(UI_SCALE_MIN, UI_SCALE_MAX) else UI_SCALE_DEFAULT
 
+/**
+ * Resolves the effective floating navigation bar style for the current blur availability:
+ * - Blur off + Liquid glass (2) -> automatically falls back to Miuix glass (1) without mutating
+ *   the stored preference, so turning blur back on restores Liquid glass unless the user changes it.
+ * - Miuix glass (1) and Mochi (3) remain selectable when blur is off (using non-blur fallbacks).
+ */
+fun effectiveFloatingNavBarStyle(style: Int, blurActive: Boolean): Int {
+    val clamped = style.coerceIn(0, 3)
+    return if (!blurActive && clamped == 2) 1 else clamped
+}
+
 /** Devices without a wallpaper palette can still generate a scheme from a fixed seed. */
 internal fun Appearance.withMonet(enabled: Boolean, wallpaperAvailable: Boolean): Appearance = copy(
     monetEnabled = enabled,
