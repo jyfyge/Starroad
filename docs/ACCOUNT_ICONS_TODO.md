@@ -9,12 +9,12 @@
 ## 放置说明
 
 - **存放目录**：`app/src/main/res/drawable-nodpi/`
-- **支持格式**：Android Vector Drawable（`.xml`，推荐 24dp 尺寸、视觉主体居中归一化至视口 **80%**）或位图（`.png` / `.webp`，推荐 `96×96 px` 或 `128×128 px`）。
+- **支持格式**：Android Vector Drawable（`.xml`，推荐 24dp 尺寸；圆形/开放/字标类按光学权重居中归一化至视口 **59%–73%** 留白区间，实心方块类 App 图标按 **100%–102%** 满版铺满视口并加入 `FULL_BLEED_SQUARE_RES_NAMES`）或位图（`.png` / `.webp`，推荐 `96×96 px` 或 `128×128 px`）。
 - **命名规则**：必须与下表「Drawable 资源名」列完全一致（不含扩展名），全部以 `ic_acc_` 开头。
 - **自动生效机制**：
-  - 放入对应资源文件并重新编译后，[`AccountIconRegistry`](../app/src/main/java/com/kelsuita/starroad/ui/AccountIcons.kt) 会自动识别加载，**无需修改任何 Kotlin 代码**；
+  - 放入对应资源文件并重新编译后，[`AccountIconRegistry`](../app/src/main/java/com/kelsuita/starroad/ui/AccountIcons.kt) 会自动识别加载（若为满版方块标或深黑/深蓝标，可在 `FULL_BLEED_SQUARE_RES_NAMES` / `DARK_MODE_LIGHT_TILE_RES_NAMES` 中登记以获得最佳浅色/深色观感）；
   - [`keep.xml`](../app/src/main/res/raw/keep.xml) 已声明 `tools:keep="@drawable/ic_acc_*,@drawable/ic_member_*"`，Release 构建开启 R8 资源压缩时不会被误删；
-  - 尚未补齐的图标会自动回退为统一样式与 80% 视觉尺寸的彩色 G2 圆角徽章（通用类型用 Miuix 矢量符号，品牌项用首字徽章），且完整兼容 `.lch` 备份中的 `icon`（中文预设名/别名）与 `iconRes`（整数编码）。
+  - 尚未补齐的图标会自动回退为与分类图标一致的满尺寸 Miuix 柔和浅底 G2 圆角徽章（通用类型用 `0.58f` Miuix 矢量符号，品牌项用 `0.44f/0.34f/0.28f` 首字徽章），且完整兼容 `.lch` 备份中的 `icon`（中文预设名/别名）与 `iconRes`（整数编码）。
 
 ---
 
