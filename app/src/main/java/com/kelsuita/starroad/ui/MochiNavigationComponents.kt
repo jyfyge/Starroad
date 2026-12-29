@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import ui.feice.mochi.basic.MochiSwitchColors
 import ui.feice.mochi.basic.MochiTabBar
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiBackdrop
 import ui.feice.mochi.navigation.MochiNavigationRail
 import ui.feice.mochi.navigation.MochiNavigationRailDefaults
@@ -296,12 +298,14 @@ internal fun MochiSideNavigationRail(
     solidSelected: Boolean,
     showDividers: Boolean,
     containerColor: Color,
+    mochiBackdrop: MochiBackdrop? = null,
     applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val tabItems = remember(items) { items.toMochiTabItems() }
     val style = if (railStyle == 1) MochiNavigationRailStyle.Floating else MochiNavigationRailStyle.Docked
     val indicator = if (railIndicator == 1) MochiNavigationRailIndicator.Tile else MochiNavigationRailIndicator.Pill
+    val useFloatingGlass = blurActive && style == MochiNavigationRailStyle.Floating && mochiBackdrop != null
     val behavior = remember(railLabelMode) {
         when (railLabelMode) {
             0 -> MochiNavigationRailDefaults.behavior(showLabels = true, selectedLabelOnly = false)
@@ -324,29 +328,41 @@ internal fun MochiSideNavigationRail(
     MochiNavThemeBridge(
         selectedColor = selectedColor,
         isDark = isDark,
-        glassEnabled = blurActive,
+        glassEnabled = useFloatingGlass,
     ) {
-        val railColors = MochiNavigationRailDefaults.colors(
-            solidSelected = solidSelected,
-            style = style,
-            container = containerColor,
-            selectedContent = if (solidSelected) MiuixTheme.colorScheme.onTertiaryContainer else selectedColor,
-            content = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            indicator = MiuixTheme.colorScheme.tertiaryContainer,
-        )
-        MochiNavigationRail(
-            items = tabItems,
-            selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
-            onSelect = onSelect,
-            modifier = modifier.then(insetsModifier),
-            behavior = behavior,
-            style = style,
-            indicator = indicator,
-            solidSelected = solidSelected,
-            colors = railColors,
-            dividersAfter = dividersAfter,
-            footer = null,
-        )
+        CompositionLocalProvider(
+            LocalMochiBackdrop provides (if (useFloatingGlass) mochiBackdrop else null),
+        ) {
+            val railColors = MochiNavigationRailDefaults.colors(
+                solidSelected = solidSelected,
+                style = style,
+                container = containerColor,
+                selectedContent = if (solidSelected && !useFloatingGlass) {
+                    MiuixTheme.colorScheme.onTertiaryContainer
+                } else {
+                    selectedColor
+                },
+                content = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                indicator = if (solidSelected) {
+                    MiuixTheme.colorScheme.tertiaryContainer
+                } else {
+                    Color.Transparent
+                },
+            )
+            MochiNavigationRail(
+                items = tabItems,
+                selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
+                onSelect = onSelect,
+                modifier = modifier.then(insetsModifier),
+                behavior = behavior,
+                style = style,
+                indicator = indicator,
+                solidSelected = solidSelected,
+                colors = railColors,
+                dividersAfter = dividersAfter,
+                footer = null,
+            )
+        }
     }
 }
 

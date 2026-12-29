@@ -2,6 +2,7 @@ package com.kelsuita.starroad
 
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -420,6 +421,11 @@ internal fun StarroadApp(
     val useLiquidBar = appearance.floatingNavBar && effectiveNavStyle == 2 && blurActive
     val useMochiBar = appearance.floatingNavBar && effectiveNavStyle == 3
     val mochiNavBackdrop = if (useMochiBar && blurActive && !wideLayout) {
+        rememberMochiBackdrop(background = pageBackground)
+    } else {
+        null
+    }
+    val mochiRailBackdrop = if (useMochiBar && blurActive && wideLayout && appearance.mochiRailStyle == 1) {
         rememberMochiBackdrop(background = pageBackground)
     } else {
         null
@@ -844,25 +850,40 @@ internal fun StarroadApp(
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (wideLayout && !useGlassRail) {
                         if (useMochiBar) {
-                            MochiSideNavigationRail(
-                                items = navItems,
-                                selectedIndex = railSelectedIndex.coerceAtLeast(0),
-                                onSelect = ::selectTab,
-                                selectedColor = MiuixTheme.colorScheme.primary,
-                                isDark = dark,
-                                blurActive = blurActive,
-                                railStyle = appearance.mochiRailStyle,
-                                railIndicator = appearance.mochiRailIndicator,
-                                railLabelMode = appearance.mochiRailLabelMode,
-                                solidSelected = appearance.mochiRailSolidSelected,
-                                showDividers = appearance.mochiRailShowDividers,
-                                containerColor = if (appearance.mochiRailStyle == 1) {
-                                    MiuixTheme.colorScheme.surfaceContainer
-                                } else {
-                                    pageBackground
-                                },
-                                modifier = Modifier.fillMaxHeight(),
-                            )
+                            Box(modifier = Modifier.fillMaxHeight()) {
+                                if (mochiRailBackdrop != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .mochiBackdropSource(mochiRailBackdrop)
+                                            .background(pageBackground),
+                                    )
+                                }
+                                MochiSideNavigationRail(
+                                    items = navItems,
+                                    selectedIndex = railSelectedIndex.coerceAtLeast(0),
+                                    onSelect = ::selectTab,
+                                    selectedColor = MiuixTheme.colorScheme.primary,
+                                    isDark = dark,
+                                    blurActive = blurActive,
+                                    railStyle = appearance.mochiRailStyle,
+                                    railIndicator = appearance.mochiRailIndicator,
+                                    railLabelMode = appearance.mochiRailLabelMode,
+                                    solidSelected = appearance.mochiRailSolidSelected,
+                                    showDividers = appearance.mochiRailShowDividers,
+                                    containerColor = if (appearance.mochiRailStyle == 1) {
+                                        if (dark) {
+                                            MiuixTheme.colorScheme.surfaceContainerHigh
+                                        } else {
+                                            MiuixTheme.colorScheme.surfaceContainer
+                                        }
+                                    } else {
+                                        pageBackground
+                                    },
+                                    mochiBackdrop = mochiRailBackdrop,
+                                    modifier = Modifier.fillMaxHeight(),
+                                )
+                            }
                         } else {
                             NavigationRail(
                                 state = railState,
