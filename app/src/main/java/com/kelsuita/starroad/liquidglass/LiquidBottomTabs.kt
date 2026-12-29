@@ -77,6 +77,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import com.kelsuita.starroad.ui.lockBarGestures
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
@@ -157,6 +158,7 @@ internal fun LiquidBottomTabs(
     containerBase: Color,
     blurRadiusPx: Float,
     modifier: Modifier = Modifier,
+    onInteractingChange: ((Boolean) -> Unit)? = null,
     content: @Composable RowScope.(activate: (Int) -> Unit) -> Unit,
 ) {
     val isLightTheme = !isDark
@@ -279,6 +281,7 @@ internal fun LiquidBottomTabs(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .lockBarGestures(onInteractingChange)
                 .then(interactiveHighlight.gestureModifier)
                 .then(dampedDragAnimation.modifier),
             contentAlignment = Alignment.CenterStart,
@@ -432,6 +435,7 @@ internal fun LiquidGlassNavigationBar(
     isDark: Boolean,
     blurRadiusPx: Float,
     defaultWindowInsetsPadding: Boolean,
+    onInteractingChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
@@ -464,6 +468,7 @@ internal fun LiquidGlassNavigationBar(
             accentColor = selectedColor,
             containerBase = containerBase,
             blurRadiusPx = blurRadiusPx,
+            onInteractingChange = onInteractingChange,
             modifier = Modifier
                 .padding(bottom = bottomPadding)
                 .width(barWidth),

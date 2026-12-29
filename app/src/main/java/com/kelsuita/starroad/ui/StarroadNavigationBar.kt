@@ -64,14 +64,10 @@ internal fun StarroadNavigationBar(
         items.map { (label, icon) -> GlassNavigationItem(icon, label, label) }
     }
     val effectiveStyle = effectiveFloatingNavBarStyle(style, blurActive)
-    val barModifier = if (onInteractingChange != null) {
-        modifier.lockBarGestures(onInteractingChange)
-    } else {
-        modifier
-    }
     when {
         !floating -> Box(
-            modifier = barModifier
+            modifier = modifier
+                .lockBarGestures(onInteractingChange)
                 .fillMaxWidth()
                 .then(
                     if (backdrop != null) {
@@ -121,10 +117,13 @@ internal fun StarroadNavigationBar(
         )
 
         effectiveStyle == 0 -> Box(
-            modifier = barModifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            FloatingNavigationBar(defaultWindowInsetsPadding = defaultWindowInsetsPadding) {
+            FloatingNavigationBar(
+                defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+                modifier = Modifier.lockBarGestures(onInteractingChange),
+            ) {
                 items.forEachIndexed { index, item ->
                     FloatingNavigationBarItem(
                         selected = selectedIndex == index,
@@ -147,11 +146,12 @@ internal fun StarroadNavigationBar(
             isDark = isDark,
             blurRadiusPx = liquidBarBlurRadiusPx,
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-            modifier = barModifier.fillMaxWidth(),
+            onInteractingChange = onInteractingChange,
+            modifier = modifier.fillMaxWidth(),
         )
 
         else -> BoxWithConstraints(
-            modifier = barModifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             GlassNavigationBar(
@@ -161,7 +161,9 @@ internal fun StarroadNavigationBar(
                 backdrop = if (blurActive) backdrop else null,
                 selectedColor = selectedColor,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-                modifier = Modifier.width(floatingGlassBarWidth(maxWidth)),
+                modifier = Modifier
+                    .width(floatingGlassBarWidth(maxWidth))
+                    .lockBarGestures(onInteractingChange),
             )
         }
     }
@@ -172,13 +174,13 @@ internal fun floatingGlassBarWidth(availableWidth: Dp): Dp =
 
 @Composable
 internal fun Modifier.lockBarGestures(
-    onInteractingChange: (Boolean) -> Unit,
+    onInteractingChange: ((Boolean) -> Unit)? = null,
 ): Modifier {
     val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            onInteractingUpdated(true)
+            onInteractingUpdated?.invoke(true)
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Main)
@@ -189,7 +191,7 @@ internal fun Modifier.lockBarGestures(
                     }
                 }
             } finally {
-                onInteractingUpdated(false)
+                onInteractingUpdated?.invoke(false)
             }
         }
     }
