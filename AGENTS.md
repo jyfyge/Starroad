@@ -35,9 +35,9 @@ app/src/main/java/com/kelsuita/starroad/
 ├── StarroadApp.kt                # 根组合：Backdrop 层次、NavDisplay、底栏/侧边栏、单双栏迁移
 ├── RootBackCoordinator.kt        # 根返回调度（Android 14+ NavigationBackHandler）
 ├── data/                         # Room DB (v6)、Repository、Preferences、AppLock (Argon2id)、SchemeRouter (/create & /dialog)、CustomFontManager、FontDownloads、BackupArchive、i18n
-├── domain/                       # 纯业务引擎（Money、ChartEngine、AssetReportEngine、CycleEngine、BudgetEngine（含日/法定工作日/法定节假日周期）、DetailFilterEngine、ReimbursementEngine、HomeSummaryCalculator 等）
+├── domain/                       # 纯业务引擎（Money、ChartEngine、AssetReportEngine、CycleEngine、BudgetEngine（含日/法定工作日/法定节假日周期）、DetailFilterEngine、ReimbursementEngine、HomeSummaryCalculator、DetailImageCodec、MemberSplitCodec、AccountCurrencyRules、RecycleBinRules、CreditRecommendationEngine 等）
 ├── provider/                     # StarswishAccountProvider（signature|knownSigner + knownCerts 只读账户余额 ContentProvider，接入文档见 docs/STARSWISH_PROVIDER_GUIDE.md）
-├── sync/                         # 万事达汇率自动更新、中国法定节假日更新、本地/WebDAV 备份、LCH 导入（严格对齐小星标准输出规范）、提醒调度
+├── sync/                         # 万事达汇率自动更新、中国法定节假日更新、本地/WebDAV 备份、纯 Kotlin 账单导出/Excel 导入（sync/bill/{XlsxReader,BillExportWriter,ExternalBillImporter}）、LCH 导入与自定义图片恢复（sync/lch/{LchImportRepository,LchImageImporter}）、提醒调度（ReminderWorker：含信用卡还款与独立余额阈值通知渠道）
 ├── auto/                         # 自动记账模块（Tally 规则内核 + 独立隔离增强层）
 │   ├── StarroadAccessibilityService.kt  # 无障碍监听 + 防饥饿防抖 + 5 层去重（服务名「星程 · 自动记账」）
 │   ├── AutoKeepAliveHelper.kt    # 独立保活层：前台保活通知（系统标准通知模板，依赖系统自带应用图标 + 记一笔/模板开关 + 账本范围 + 数据一/二四种内容 + 点击通知四种操作）+ 1×1 透明视图（默认关闭）+ 动态 serviceInfo.packageNames
@@ -55,17 +55,17 @@ app/src/main/java/com/kelsuita/starroad/
     ├── PreferenceFlash.kt        # LazyScrollController / SettingsScrollController（derivedStateOf isScrolled）与搜索闪烁定位
     ├── StarroadTheme.kt          # StarroadThemeHost 共享主题宿主（全量继承主题模式/莫奈/纯黑/界面缩放/自定义字体与字重/收支色，供 MainActivity、AutoConfirmActivity 与 AutoOverlayHost 复用）
     ├── StarroadTopAppBar.kt      # GlassTopAppBar / TopAppBar / SmallTopAppBar 统一封装
-    ├── HomePage.kt / HomeBookPicker.kt  # 首页与 Eta 风格账本胶囊/玻璃弹层（超 8 本回落搜索弹窗）、无预算空态卡
-    ├── AccountsPage.kt / AssetReportPage.kt / AccountIcons.kt / AccountCreateFlowPages.kt / AccountEditPage.kt  # 账户页（含 hideType==1 零余额自动隐藏）、独立资产报表页、126 项小星兼容账户图标注册表与占位徽章（缺失名单见 docs/ACCOUNT_ICONS_TODO.md）、小星三步新建账户流（含自定义类型编辑/删除与 1:1 裁剪自定义图标）与四分组账户编辑页
+    ├── HomePage.kt / HomeBookPicker.kt / CoverBannerComponents.kt  # 首页、Eta 风格账本胶囊/玻璃弹层（超 8 本回落搜索弹窗）、1152:403 首页/账户自适应横幅与无预算空态卡
+    ├── AccountsPage.kt / AssetReportPage.kt / AccountIcons.kt / AccountNameLocals.kt / AccountCreateFlowPages.kt / AccountEditPage.kt  # 账户页（含 hideType==1 零余额自动隐藏）、独立资产报表页、126 项小星兼容账户图标注册表（含 drawable-nodpi/ic_acc_*.xml 矢量品牌图标）与占位徽章（缺失名单见 docs/ACCOUNT_ICONS_TODO.md）、小星三步新建账户流（含自定义类型编辑/删除与 1:1 裁剪自定义图标）与四分组账户编辑页（含单阈值余额提醒）
     ├── MasterAvatars.kt / MasterManageComponents.kt / MasterListPages.kt / TagShopManagePages.kt / CategoryManagePage.kt / BookManagePage.kt / CoverPicker.kt  # 角色/标签/商家/分类/账本/币种管理（对齐小星：角色 9 内置头像+相册裁剪、商家分组+首字/相册圆头像、标签分组+8预设/ARGB色、分类大类排序/改大类/收入大类联动/tint 0..14/自定义图标、全局统一 1:1 裁剪器、搜索/批量跨账本复制&删&改分组/查看明细/转移明细）
     ├── CalendarPage.kt           # 日历页（对齐小星模式胶囊、数字格式、红绿颜色与 5 档热力图）
     ├── BudgetPages.kt / AccountSortPage.kt  # 预算管理（含日/法定工作日/法定节假日）与分组内拖拽排序
     ├── SettingsDirectory.kt / SettingsEntryComponents.kt / SettingsPage.kt / TabletSettingsScreen.kt / SettingsRegistry.kt  # 声明式唯一目录树、星愿风格彩色图标（随莫奈统一）、SettingsScaffold、统一根页 SettingsHomeScreen、GlassSearchOverlay 搜索与单双栏复用
     ├── Pickers.kt                # 账本/分类/账户(单账户+组合付款+快速新建)/日期时间等选择器
-    ├── DetailCreatePage.kt       # 记一笔主页面
-    ├── DetailCreateSheets.kt     # 记一笔独立弹窗（币种、优惠、退款列表/编辑、标签/角色选择器、memberAmount `{"data":[...]}` 解析）
-    ├── DetailListPage.kt         # 统一 DetailListRow（全站复用）与多选批处理栏（长按 ActionSheet、选择态返回优先退出）
+    ├── DetailCreatePage.kt / DetailCreateSheets.kt / NumericKeypad.kt  # 记一笔主页面、独立弹窗（币种、优惠、退款列表/编辑、标签/角色选择器、memberAmount `{"data":[...]}` 解析）与对齐小星的记账计算器键盘
+    ├── DetailListPage.kt / RecycleBinPage.kt  # 统一 DetailListRow（全站复用，含设置页预览卡）、更多明细自定义日期范围、多选批处理栏（长按 ActionSheet、选择态返回优先退出）与回收站成组还原/彻底删除多选
     ├── DetailLinkPage.kt         # 交易关联详情页（汇总/重命名/复制/取消关联/批量移出）
+    ├── BackupPage.kt / BackupSheets.kt  # 本地/WebDAV 备份、账单导出（Excel .xlsx / CSV）、外部账单导入（含 .xlsx）与小星自定义图片恢复（SAF 目录/zip）
     ├── ChartPage.kt / ChartComponents.kt / ChartRankPage.kt  # 报表首页（标准折叠顶栏「报表」+ Eta 账本胶囊 + 顶部周期卡片 + 小星 3 Tab 周期选择器 + ScrollableDimensionTabRow + 关闭 MPAndroidChart 触摸拦截）与完整图表排行详情页
     ├── CustomFontSettingsPage.kt # 对齐星愿的自定义字体页（跟随系统/梦源宋体下载/本地导入/fvar 字重，无作用范围，硬编码预览文案）
     ├── ContributorsPage.kt       # 关于页 HyperCeiler 风格作者卡 + 贡献者二级页
@@ -88,7 +88,7 @@ app/src/main/java/com/kelsuita/starroad/
    - 底部弹窗内需要卡片或输入框时，统一使用 `SheetCard` / `SheetTextField`（自动适配玻璃与非玻璃态）；选择账户统一弹出 `AccountPickerSheet`（包括退款编辑弹窗）。
 
 3. **BottomSheet 高度必须响应式，禁止写死绝对 dp 上限**
-   - 统一使用 `Modifier.sheetMaxHeight(fraction = ...)`（自动扣减顶部状态栏与底部导航栏/IME 高度），禁止写死 `heightIn(max = 520.dp)` 等在横屏或弹键盘时会截断的值。
+   - 统一使用 `Modifier.sheetMaxHeight(fraction = ...)`（自动扣减顶部状态栏、底部导航栏/IME 与 `16.dp` 边距；当可用高度 `< 480.dp`（短屏/横屏/弹键盘）时自动按 `1f` 展开避免列表被压成 0），禁止写死 `heightIn(max = 520.dp)` 等绝对上限。
 
 4. **全站统一 Miuix 原生 G2 连续圆角，卡片内不画分割线**
    - 卡片圆角统一 `AppCardRadius`（`20.dp`）；局部容器/徽章/胶囊/日历格/拖拽浮起态使用 `squircleClip` / `squircleSurface` / `squircleBorder` / `squircleBackground`。
@@ -96,7 +96,8 @@ app/src/main/java/com/kelsuita/starroad/
 
 5. **分段切换器、维度 TabRow 与滚动性能规范**
    - 少量等宽分段切换统一使用 `SegmentedTypeRow`（账户选择器“单账户 / 组合付款”保持 `primaryFallback = true`）；多维度横向滚动切换（如报表/排行榜维度栏）统一使用 `ScrollableDimensionTabRow`（模糊开启走 `GlassScrollableTabRow` + 独立同级 `LayerBackdrop` + `shadow = null` + `GlassTabRowDefaults.primaryColors()`，模糊关闭回退 `TabRowWithContour`）。
-   - 列表/页面滚动状态 `isScrolled` 必须通过 `derivedStateOf`（或 `rememberLazyScrollController()` / `rememberSettingsScrollController()`）读取，**禁止**在组合体顶层裸读 `scrollBehavior.state.overscrollOffset`；配合 `overScrollVertical` 的 `LazyColumn` 需传 `overscrollEffect = null`。
+   - 列表/页面滚动状态 `isScrolled` 必须通过 `derivedStateOf`（或 `rememberLazyScrollController()` / `rememberSettingsScrollController()`）读取，**禁止**在组合体顶层裸读 `scrollBehavior.state.overscrollOffset`；配合 `overScrollVertical` 的 `LazyColumn` 需传 `overscrollEffect = null`。首页使用 `PullToRefresh(topAppBarScrollBehavior = ...)` 时由其统一协调顶栏滚动，**禁止**再给列表叠加重复 `nestedScroll(scrollBehavior)`。
+   - 卡片内部的多维度切换胶囊（如报表卡片内维度切换）关闭玻璃管线，直接使用 Miuix 普通标签栏（`TabRowWithContour`）。
 
 6. **安全区、单双栏与 Edge-to-Edge 沉浸**
    - 顶栏统一用 `StarroadTopAppBar`（内置 `horizontalCutoutPadding()`）；页面主内容用 `CenteredContentBox`；二级页底部留白用 `pageBottomPadding(innerPadding, extra)`，右下角 FAB 用 `Modifier.fabSafePadding()`。
@@ -104,14 +105,15 @@ app/src/main/java/com/kelsuita/starroad/
    - 顶栏存在多个操作按钮时，对照 Miuix 0.9.5 官方 Demo `MainPageTopBarActions`：相邻操作之间加 `Spacer(Modifier.width(8.dp))`；玻璃态图标 28dp，非玻璃态图标 24dp（如账户页搜索与「更多」）。
 
 7. **返回键与预测性返回**
-   - 页面内返回拦截一律使用 `AppBackHandler(enabled) { ... }`（底层 `NavigationBackHandler`），**禁止**混用旧版 `androidx.activity.compose.BackHandler`（仅 `RootBackCoordinator.kt` 保留一处兼容低版本/关闭预测性返回时的回退分支作为明确例外）。
-   - `StarroadBackPreview` 仅在应用内存在可返回目标时注册，不得在根首页拦截系统返回桌面动画。
+   - 页面内返回拦截一律使用 `AppBackHandler(enabled) { ... }`（底层 `NavigationBackHandler`），**禁止**混用旧版 `androidx.activity.compose.BackHandler`（仅 `RootBackCoordinator.kt` 保留一处兼容低版本/关闭预测性返回时的回退分支作为明确例外），且不得在同一页面同时注册 `InterceptBack` 与 `AppBackHandler` 造成双 pop。
+   - `RootBackCoordinator` 必须置于 `NavDisplay` 之前组合（保证页面内弹窗/覆盖层具备更高 LIFO 返回优先级），且其 `homePageIndex` 需适配用户自定义导航顺序；`StarroadBackPreview` 仅在应用内存在可返回目标时注册，不得在根首页拦截系统返回桌面动画。
 
 8. **列表、表单状态与主题设置约定**
    - 所有 `LazyColumn` / `LazyRow` 的 `items(...)` 必须提供稳定 `key`；主线程禁止同步解码原图、加解密或执行大文件磁盘 IO。
-   - `DetailCreatePage` 的金额 `calcState` 及核心草稿字段使用 `rememberSaveable`；编辑明细必须完整回填 `memberAmount`（单成员与多人分摊）。
-   - **全站明细卡片与多选约定**：
-     - 首页、明细页、关联页、报销管理、应收应付、回收站一律复用 `DetailListRow`（`DetailListPage.kt`）；`linkPriorityView` 开启且 `linkId` 指向有效关联时点击优先进入 `DetailLinkPage`。
+   - `DetailCreatePage` 的金额 `calcState` 及核心草稿字段使用 `rememberSaveable`；切换账本时需重置旧账本关联状态，编辑明细必须完整回填 `memberAmount`（单成员与多人分摊），记账键盘与计算器模式对齐小星原版（错误态确认不重置）。
+   - **全站明细卡片、回收站与多选约定**：
+     - 首页、明细页、关联页、报销管理、应收应付、回收站及设置页列表样式预览卡一律复用 `DetailListRow`（`DetailListPage.kt`）；`linkPriorityView` 开启且 `linkId` 指向有效关联时点击优先进入 `DetailLinkPage`；更多明细支持自定义日期范围（顶栏不放日历按钮）。
+     - 回收站隐藏伴随行并随主单成组还原/彻底删除（`RecycleBinRules`），支持 Miuix 多选批量还原与彻底删除，并通过 `AccountNameLocals` 保留已删除账户名称。
      - 明细页长按弹出与小星对齐的操作 `AppBottomSheet`（复制/编辑/关联/删除等）；进入选择模式后右上角「全选」已足够，底部不再重复放「全选」按钮。
      - 选择模式/多选模式下按系统返回键必须先退出选择模式而不是退出页面（`AppBackHandler` 同步在 `StarroadApp.kt` 中拦截侧滑 `swipeDismiss`）。
      - 周期记账图标徽章使用 `MiuixIcons.Symbol.Replace`；已彻底删除语音记账功能。
@@ -124,7 +126,7 @@ app/src/main/java/com/kelsuita/starroad/
        - 商家管理（`TagShopManagePages.kt`）：双栏分组（`ShopGroupEntity`）+ 圆形首字头像 / 相册裁剪头像，禁止命名为「无商家」。
        - 分类管理（`CategoryManagePage.kt`）：支出常显大类、收入按 `features.incomeBigCategory` 联动显隐左栏大类；支持大类拖拽排序与操作菜单、小类改所属大类并同步更新明细、行内一键星标常用、相册自定义图标、`tint` 完整 `0..14`（不做 `.mod(14)` 截断）、恢复默认分类并自动按同名小类迁移明细、转账仅锁定「账户互转」「信用还款」。
        - 账本管理与币种管理：账本列表展示各账本明细数与「当前使用」标识、支持隐藏账本独立弹窗与清空账本明细；币种管理支持搜索与已启用币种拖拽排序。
-     - 预算周期支持 每年 / 每月 / 每周 / 每日 / 法定工作日 / 法定节假日 / 自定义，周期切换在下方弹出底部选择菜单；日/法定工作日/法定节假日支持基准重置周期与剩余日均额度计算。
+     - 预算周期支持 每年 / 每月 / 每周 / 每日 / 法定工作日 / 法定节假日 / 自定义，周期切换在下方弹出底部选择菜单；按账本月份起始日计算，进度条展示当前应到达的时间进度点，日/法定工作日/法定节假日支持基准重置周期与剩余日均额度计算。
    - **日历（对齐小星）**：
      - 模式胶囊为 `收支 / 支出 / 收入 / 结余`（默认 `收支`，索引 `0..3`）。
      - 金额固定两位小数（`HALF_UP`，不去掉 `.00`，无千分位），满 `100 万` 用 `万`、满 `1 亿` 用 `亿`，`9.sp` 等宽 `tnum`，格高 `60.dp`。
@@ -132,23 +134,24 @@ app/src/main/java/com/kelsuita/starroad/
    - **账户页与资产报表（对齐小星）**：
      - 账户页顶栏右侧按钮顺序为 `添加账户 (iconAdd)` + `8.dp` + `资产报表 (iconChart)` + `8.dp` + `更多`（收纳搜索账户、隐藏账户、账户排序、展开/收起所有）；支持 `hideType == 1`（余额为 0 时自动归入隐藏账户）。
      - **账户图标与新建/编辑流（对齐小星）**：
-       - 新建账户走三步流：`AccountTypeSelect`（选类型/新建与编辑删除自定义类型，自定义 ID 从 `101` 起且若仍有活跃账户使用则拒绝删除）→ 储蓄卡/信用卡/网络账户经 `AccountBankSelect`（可搜索银行与互联网平台预设）→ `AccountEdit`（四组 `CardSection`：基础信息含图标与余额/信用卡欠款编辑、信用卡设置、账户设置含零余额自动隐藏与到期提醒、其他信息含备注/卡号/`otherInfo`）。
-       - `AccountIconRegistry`（`ui/AccountIcons.kt`）完整映射 126 个小星账户图标（兼容 `.lch` 导入的中文 `icon` 名称、别名与历史整数 `iconRes` 编码），优先加载 `res/drawable/ic_acc_*.xml|.png|.webp`（`res/raw/keep.xml` 声明 `tools:keep="@drawable/ic_acc_*,@drawable/ic_member_*"` 防止 R8 资源压缩误删），未补齐图标自动回退为彩色 G2 圆角占位徽章；缺失图标清单见 `docs/ACCOUNT_ICONS_TODO.md`。相册自定义图标经 1:1 裁剪后保存至 `filesDir/account_icons/`，并已纳入 `BackupArchive` 备份与 `ImageStorageCleaner` 孤儿清理。
+       - 新建账户走三步流：`AccountTypeSelect`（选类型/新建与编辑删除自定义类型，自定义 ID 从 `101` 起且若仍有活跃或回收站账户使用则拦截删除，空类型物理删除）→ 储蓄卡/信用卡/网络账户经 `AccountBankSelect`（可搜索银行与互联网平台预设）→ `AccountEdit`（四组 `CardSection`：基础信息含图标与余额/信用卡欠款编辑、信用卡设置、账户设置含零余额自动隐藏与到期提醒、其他信息含备注/卡号/`otherInfo`）。修改已有账户币种时需提示并重算明细账户金额。
+       - **余额阈值与信用卡还款提醒**：余额阈值提醒（`AccountExtrasStore` / `AccountDetailPage` / `ReminderWorker`）对齐小星单阈值 + 大于/小于（`thresholdCents` + `isGreater`，信用账户按欠款比较），使用独立通知渠道 `CHANNEL_BALANCE` 且不依赖信用卡还款提醒开关；信用卡还款提醒支持账单日后 N 天并统一按目标币种换算。
+       - `AccountIconRegistry`（`ui/AccountIcons.kt`）完整映射 126 个小星账户图标（兼容 `.lch` 导入的中文 `icon` 名称、别名与历史整数 `iconRes` 编码），优先加载 `res/drawable*/ic_acc_*.xml|.png|.webp`（含 `drawable-nodpi/ic_acc_*.xml` iconfont 矢量品牌图标，`res/raw/keep.xml` 声明 `tools:keep="@drawable/ic_acc_*,@drawable/ic_member_*"` 防止 R8 资源压缩误删），未补齐图标自动回退为彩色 G2 圆角占位徽章；缺失图标清单见 `docs/ACCOUNT_ICONS_TODO.md`。相册自定义图标经 1:1 裁剪后保存至 `filesDir/account_icons/`，并已纳入 `BackupArchive` 备份与 `ImageStorageCleaner` 孤儿清理。
      - 资产报表为独立二级页（`StarroadRoute.AssetReport` / `AssetReportPage.kt` + `AssetReportEngine.kt`）：包含资产构成饼图、负债构成饼图（中心切换占比/金额）、净资产趋势折线图（可点击查点）、历期净资产变化明细表（默认展示最近 12 期并按需展开更多）与右上角报表设置弹窗（显示开关与 5–10 切片数）；三张大卡片的标题统一外提为 Miuix `CardSection(SmallTitle)`，卡片内部顶部的 `SegmentedTypeRow`（`insideCard = true`）置于图表上方，历期表头（截止日期 / 本期变化 / 净资产）合入历期卡片内部。
-     - **资产报表统计口径**：资产/负债饼图按净资产账户实际正负分流（正余额进资产、负余额取绝对值进负债，确保总额等于分项之和）；外币历史变动与当前净资产统一采用「当前汇率重述」；开启「待报销计入净资产」时，历史趋势按待报销支出入账日与关联报销回款日建模变动（支持批量合并报销不重复扣减）。
+     - **资产报表统计口径**：资产/负债饼图按净资产账户实际正负分流（正余额进资产、负余额取绝对值进负债，确保总额等于分项之和）；外币历史变动与当前净资产统一采用「当前汇率重述」；历史趋势扣除未入账分期承诺以与当前余额口径一致；开启「待报销计入净资产」时，历史趋势按待报销支出入账日与关联报销回款日建模变动（支持批量合并报销不重复扣减，待报销资产统一按目标账本本位币换算）。
    - **报表页与图表排行（Miuix 化与小星对齐）**：
      - 底栏标签与页面标题统一为「报表」；`ChartPage.kt` 使用标准可折叠 `StarroadTopAppBar(title = "报表", expandable = true)` + 双 `LayerBackdrop` + `MiuixScrollBehavior` + `overScrollVertical` 滚动联动，右侧操作为规范 `TopBarIconButton`（隐藏金额 + `8.dp` + 报表设置）。
      - 多账本时顶栏左侧放置 Eta 风格玻璃账本范围胶囊（模糊开启走 `ChartScopePopup` / `GlassTransformPopup`，关闭走 `ChartScopeDropdownPopup` / `OverlayListPopup`），不再在列表中重复放置账本卡片，支持全部账本 / 单账本 / 多账本组合。
      - 列表首项为紧凑 Miuix 周期控制卡 `ChartPeriodControlCard`（左箭头 / 周期胶囊 / 右箭头，支持横滑切期并用 `rememberUpdatedState` 防闭包过期；模糊开启时卡片内部整行记录 `LayerBackdrop`，仅中间周期胶囊在独立背景层使用 `glassPanel(shading = false, shadow = GlassShadows.Float)` + `GlassTabRowDefaults.shape(36.dp)` 半圆胶囊 + `glassPress`，左右箭头保持普通 `IconButton`），点击弹出对齐小星的 `ChartPeriodPickerSheet`（按月 3×4 + 本月、按年 5×3 + 今年、自定义含全部/今日/本周/近7~365天及起止日期滚轮）；按月/按年切换必须按 `DatePeriods.clampMonthStart(monthStart)` 构造锚点，自定义区间需按实际区间重算 `ChartSummary`。
-     - 报表主页各卡片（支出/收入/对比/小结）外层统一使用 `CardSection(SmallTitle)` 分区，内部摘要行使用 `squircleSurface(surfaceContainerHigh, 14.dp)` 柔和横幅与 `tnum` 等宽数字，底部弹窗均用 `SheetCard` 包裹；`ChartPage` 与 `ChartRankPage` 统一使用 `ScrollableDimensionTabRow`（旧 `ChartDimensionTabBar` 已移除）。
-   - **声明式设置架构、星愿风格图标与首页预算卡约定**：
-     - 「深色模式纯黑背景」开关保留在 `monetEnabled` 折叠区内（用户明确要求）；界面缩放默认值 `UI_SCALE_DEFAULT = 1.0f`（100%）。
-     - 自定义首页在开启「Eta 风格账本选择」时下方折叠展开「大标题显示」开关（默认关闭），开启后首页在保留 Eta 账本胶囊的同时展开大标题「首页」。
+     - 报表主页各卡片（支出/收入/对比/小结）外层统一使用 `CardSection(SmallTitle)` 分区，内部摘要行使用 `squircleSurface(surfaceContainerHigh, 14.dp)` 柔和横幅与 `tnum` 等宽数字，支持图表金额折叠为 `k/w`（可在报表设置中开关），下钻列表透传成员与多账本子集筛选；底部弹窗均用 `SheetCard` 包裹；`ChartPage` 与 `ChartRankPage` 统一使用 `ScrollableDimensionTabRow`（旧 `ChartDimensionTabBar` 已移除）。
+   - **声明式设置架构、星愿风格图标、账本主题色与首页约定**：
+     - 「深色模式纯黑背景」开关保留在 `monetEnabled` 折叠区内（用户明确要求）；界面缩放默认值 `UI_SCALE_DEFAULT = 1.0f`（100%）；账本独立主题色通过 `bookThemeIndex` 应用到 `StarroadThemeHost` 全局配色。
+     - 自定义首页在开启「Eta 风格账本选择」时下方折叠展开「大标题显示」开关（默认关闭），开启后首页在保留 Eta 账本胶囊的同时展开大标题「首页」；首页与账户横幅统一采用 `1152:403` 比例与最小高度自适应（`CoverBannerComponents.kt`）；首页快捷入口合并待报销/应收并包含草稿箱与商家。
      - 设置搜索空查询时展示 `buildSettingsQuickJumpEntries` 常用设置快捷入口；紧凑模式下搜索深层设置会按 `settingsRouteChain` 补齐父级返回栈（外部路由直接入栈）。
      - 「自定义字体」入口位于「外观与交互 → 主题」卡片内（模糊效果与收支配色之间），完整对齐星愿（跟随系统 / 梦源宋体 Full VF 前台服务下载 / 本地导入 / `fvar` 字重滑块），**不提供作用范围选项**（始终全局生效），预览文案硬编码为中文 `睡起觉微寒 梅花鬓上残`、英文 `The Quick Brown Fox Jumps`、数字 `0123456789 !@#$%&`。
      - 设置架构由 `SettingsDirectory.kt` 的 `SETTINGS_DIRECTORY_ROOTS` 作为**唯一数据源**驱动：`SETTINGS_SECONDARY_ROOTS`、父子归属、单双栏 `settingsRouteChain`、标题与 `buildSettingsSearchIndex` 全部自动派生，禁止再手写平行映射或搜索表；`MorePage.kt` 已移除，底栏第 4 项、入栈 `SettingsRoot` 与平板左栏统一复用 `SettingsHomeScreen` + `settingsDirectoryItems`。
      - 设置根页 5 卡排布为：① `账本与基础资料`（含账本管理、预算管理、5 类分类、标签/角色/商家、唯一币种与汇率入口）；② `记账`（直接铺偏好 section，并收入周期/报销/应收应付/模板工具卡与功能开关，不再套「偏好设置」中间层）/ `报表与统计` / `外观与交互`（主题 / 显示与格式 / 导航与首页 / 交互）/ `通知`；③ `扩展与自动化`（唯一自动记账入口）/ `安全与隐私`；④ `数据管理`（备份、导入与回收站）；⑤ `通用与关于`（语言 + 作者卡/贡献者/鸣谢）+ `开发者选项`。全设置树最多两级，仅「备注设置 → 常用备注」为第三级列表管理。
-     - 设置图标完全对齐星愿（`SettingsEntryComponents.kt` 的 `SettingsAccentResolver` + `SettingsEntryIcon`）：`28.dp` G2 圆角方块 + `18.dp` 符号，默认配色下各模块彩色，开启莫奈或自定义主题色时自动统一为 `primary` / `onPrimary`；仅设置根页与搜索分组首行显示图标块，二级设置页保持纯文字。
+     - 设置图标完全对齐星愿（`SettingsEntryComponents.kt` 的 `SettingsAccentResolver` + `SettingsEntryIcon`）：`28.dp` G2 圆角方块 + `18.dp` 符号，默认配色下各模块彩色，开启莫奈或自定义主题色时自动统一为 `primary` / `onPrimary`；仅设置根页与搜索分组首行显示图标块（可在设置中开关图标显示，默认开启），二级设置页保持纯文字。
      - 首页预算卡只要 `showBudgetFeature && homeConfig.showBudgetCard` 就显示，无预算时展示空态卡（`home.budget_empty` = `暂无显示在首页的预算或目标`），点击卡片或右上角「更多预算」（`home.more_budget`）跳转预算管理。
      - 折叠区、开关与新增项应使用 `AnimatedVisibility` 或 `MiuixExpandableContent` 提供展开/收起动画，避免死开关（如已移除的 `hideBudgetMore`）或快捷入口重复胶囊（如重复的「日历」）。
      - 账户排序页（`AccountSortPage.kt`）按分组各自独立拖拽重排并持久化顺序，不再使用混乱的全局自定义排序。
@@ -162,7 +165,8 @@ app/src/main/java/com/kelsuita/starroad/
    - 图表首页的 `PieChart` / `LineChart` 必须 `setTouchEnabled(false)`，避免拦截外层卡片点击跳转 `ChartRankPage`；封面图自定义图片遮罩统一采用浅色 `#26000000` / 深色 `#55000000` 均匀暗罩；图表数值统一两位小数。
    - 默认汇率接口为万事达汇率（GitHub / 简中优先 Gitee `starwish-rates`），默认开启自动联网更新；中国法定工作日支持联网更新节假日数据。
    - 星愿只读余额查询通过 `StarswishAccountProvider`（`signature|knownSigner` + `res/values/starswish_certs.xml` + 运行时 UID 证书校验）提供，接入规范见 `docs/STARSWISH_PROVIDER_GUIDE.md`。
-   - `LchMapper` 导入小星 `.lch` 备份时严格对齐 `C:\Users\28644\Documents\项目\小星解密\lch_标准输出_2026-12-19\小星lch标准输出规范.md`（含 `weekStart` 0=周日转 7、`accountSort` 1/2 修正、默认角色保留、`home_quick_entry` 裸数组与 `313`、`click_detail_to_link -> linkPriorityView`、缺失 `AppConfigEntity` 键补齐、跳过旧版自动记账规则表等）。
+   - `LchMapper` 导入小星 `.lch` 备份时严格对齐 `C:\Users\28644\Documents\项目\小星解密\lch_标准输出_2026-12-19\小星lch标准输出规范.md`（含 `weekStart` 0=周日转 7、`accountSort` 1/2 修正、默认角色保留、`home_quick_entry` 裸数组与 `313`、`click_detail_to_link -> linkPriorityView`、缺失 `AppConfigEntity` 键补齐、跳过旧版自动记账规则表等）；备份页同时支持通过 `LchImageImporter` 从 SAF 目录或 zip 恢复小星自定义图片，并支持纯 Kotlin 账单导出（Excel `.xlsx` / CSV）与 Excel `.xlsx` / CSV 账单导入；`BackupArchive` 与 `ImageStorageCleaner` 已纳入分类向量（`CategoryVectorEntity`）与多图账单附图（`DetailImageCodec`）。
+   - 首次启动在 `DatabaseSeeder` 等待建库完成后再对外提供数据，且不再重建用户已删除的默认账本。
 
 10. **合规、许可与文案红线**
     - 项目采用 Apache-2.0（SPDX：`Apache-2.0`）；分发或修改时须保留版权与许可证声明、提供协议全文并标注修改过的文件。
