@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +50,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Scan
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -540,21 +542,14 @@ internal fun AccountIconBadge(
 
     val bmp = customBitmap
     if (bmp != null) {
-        val innerSizeDp = sizeDp * ACCOUNT_ICON_VISUAL_SCALE
-        val innerCornerDp = cornerDp * ACCOUNT_ICON_VISUAL_SCALE
-        Box(
-            modifier = modifier.size(sizeDp.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                bitmap = bmp,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(innerSizeDp.dp)
-                    .squircleClip(innerCornerDp.dp),
-            )
-        }
+        Image(
+            bitmap = bmp,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(sizeDp.dp)
+                .squircleClip(cornerDp.dp),
+        )
         return
     }
 
@@ -569,8 +564,6 @@ internal fun AccountIconBadge(
     )
 }
 
-private const val ACCOUNT_ICON_VISUAL_SCALE = 0.80f
-
 @Composable
 internal fun AccountIconSpecBadge(
     spec: AccountIconSpec,
@@ -583,9 +576,26 @@ internal fun AccountIconSpecBadge(
         AccountIconRegistry.drawableIdOrZero(context, spec.resName)
     }
     if (drawableId != 0) {
-        // Vector logos are normalized to 80% visual occupancy inside their viewport.
+        // Unified soft squircle tile matching fallback badges and custom photos in silhouette,
+        // while keeping dark brand logos crisp and legible in dark mode.
+        val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+        val tileBg = if (isDarkSurface) Color(0xFFEDEEF2) else Color(0xFFF4F5F7)
+        val tileModifier = modifier
+            .size(sizeDp.dp)
+            .squircleSurface(color = tileBg, cornerRadius = cornerDp.dp)
+            .then(
+                if (isDarkSurface) {
+                    Modifier
+                } else {
+                    Modifier.squircleBorder(
+                        width = 0.5.dp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        cornerRadius = cornerDp.dp,
+                    )
+                },
+            )
         Box(
-            modifier = modifier.size(sizeDp.dp),
+            modifier = tileModifier,
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -596,9 +606,7 @@ internal fun AccountIconSpecBadge(
             )
         }
     } else {
-        // Refined badge scaled to match the 80% visual footprint of vector brand logos.
-        val innerSizeDp = sizeDp * ACCOUNT_ICON_VISUAL_SCALE
-        val innerCornerDp = cornerDp * ACCOUNT_ICON_VISUAL_SCALE
+        // Full-size gradient squircle badge aligned with vector logo tiles and CategoryIconBadge.
         val brush = remember(spec.color) {
             Brush.linearGradient(
                 colors = listOf(
@@ -610,39 +618,34 @@ internal fun AccountIconSpecBadge(
         }
         val symbol = accountTypeSymbol(spec.resName)
         Box(
-            modifier = modifier.size(sizeDp.dp),
+            modifier = modifier
+                .size(sizeDp.dp)
+                .squircleClip(cornerDp.dp)
+                .background(brush),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(innerSizeDp.dp)
-                    .squircleClip(innerCornerDp.dp)
-                    .background(brush),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (symbol != null) {
-                    Icon(
-                        imageVector = symbol,
-                        contentDescription = spec.name,
-                        modifier = Modifier.size((innerSizeDp * 0.58f).dp),
-                        tint = Color.White,
-                    )
-                } else {
-                    val textSize = when {
-                        spec.monogram.length >= 3 -> (innerSizeDp * 0.28f).sp
-                        spec.monogram.length == 2 -> (innerSizeDp * 0.34f).sp
-                        else -> (innerSizeDp * 0.44f).sp
-                    }
-                    Text(
-                        text = spec.monogram,
-                        style = MiuixTheme.textStyles.body2.copy(
-                            fontSize = textSize,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = Color.White,
-                        maxLines = 1,
-                    )
+            if (symbol != null) {
+                Icon(
+                    imageVector = symbol,
+                    contentDescription = spec.name,
+                    modifier = Modifier.size((sizeDp * 0.54f).dp),
+                    tint = Color.White,
+                )
+            } else {
+                val textSize = when {
+                    spec.monogram.length >= 3 -> (sizeDp * 0.28f).sp
+                    spec.monogram.length == 2 -> (sizeDp * 0.34f).sp
+                    else -> (sizeDp * 0.44f).sp
                 }
+                Text(
+                    text = spec.monogram,
+                    style = MiuixTheme.textStyles.body2.copy(
+                        fontSize = textSize,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                )
             }
         }
     }
