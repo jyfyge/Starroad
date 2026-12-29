@@ -34,16 +34,15 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
 import top.yukonga.miuix.kmp.icon.symbol.Battery
 import top.yukonga.miuix.kmp.icon.symbol.Card12
-import top.yukonga.miuix.kmp.icon.symbol.Card22
 import top.yukonga.miuix.kmp.icon.symbol.Car
 import top.yukonga.miuix.kmp.icon.symbol.CreditSelection
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.ECard
 import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.IdCard
-import top.yukonga.miuix.kmp.icon.symbol.InsuranceFinance
+import top.yukonga.miuix.kmp.icon.symbol.MedicalIdCard
 import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.RealEstateAgency
 import top.yukonga.miuix.kmp.icon.symbol.Scan
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -572,7 +571,6 @@ private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
     "ic_acc_bank_hubei",
     "ic_acc_bank_shengjing",
     "ic_acc_card_amex",
-    "ic_acc_medicare",
     "ic_acc_xiaomi",
 )
 
@@ -703,12 +701,11 @@ private fun accountTypeSymbol(resName: String): ImageVector? = when (resName) {
     "ic_acc_investment" -> symbolCache.getOrPut("stats") { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }
     "ic_acc_virtual" -> symbolCache.getOrPut("idcard") { MiuixIcons.Symbol.IdCard.toImageVector() }
     "ic_acc_borrow" -> symbolCache.getOrPut("notes") { MiuixIcons.Symbol.Notes.toImageVector() }
-    "ic_acc_gjj" -> symbolCache.getOrPut("home") { MiuixIcons.Symbol.HomeScreen.toImageVector() }
-    "ic_acc_medicare" -> symbolCache.getOrPut("insurance") { MiuixIcons.Symbol.InsuranceFinance.toImageVector() }
+    "ic_acc_gjj" -> symbolCache.getOrPut("real_estate") { MiuixIcons.Symbol.RealEstateAgency.toImageVector() }
+    "ic_acc_medicare" -> symbolCache.getOrPut("medical_id_card") { MiuixIcons.Symbol.MedicalIdCard.toImageVector() }
     "ic_acc_fuel" -> symbolCache.getOrPut("car") { MiuixIcons.Symbol.Car.toImageVector() }
     "ic_acc_charge" -> symbolCache.getOrPut("battery") { MiuixIcons.Symbol.Battery.toImageVector() }
     "ic_acc_nfc" -> symbolCache.getOrPut("scan") { MiuixIcons.Symbol.Scan.toImageVector() }
-    "ic_acc_tunion" -> symbolCache.getOrPut("card22") { MiuixIcons.Symbol.Card22.toImageVector() }
     "ic_acc_custom" -> symbolCache.getOrPut("edit") { MiuixIcons.Symbol.Edit.toImageVector() }
     else -> null
 }
