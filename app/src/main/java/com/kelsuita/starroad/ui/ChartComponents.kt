@@ -311,9 +311,7 @@ internal fun ChartPeriodControlCard(
                                     stroke = pillStroke,
                                     shadow = GlassShadows.Float,
                                     shading = false,
-                                    fallback = Modifier
-                                        .clip(CircleShape)
-                                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                    fallback = Modifier.background(MiuixTheme.colorScheme.surfaceContainerHigh),
                                 ),
                         )
                         Row(

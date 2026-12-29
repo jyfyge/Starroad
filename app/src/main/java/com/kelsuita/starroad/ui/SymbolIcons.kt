@@ -7,7 +7,7 @@ import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.BackupData
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
-import top.yukonga.miuix.kmp.icon.symbol.BankCards
+import top.yukonga.miuix.kmp.icon.symbol.BankCardFill
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
@@ -61,7 +61,7 @@ internal val iconBack: ImageVector by lazy { MiuixIcons.Symbol.ChevronBackward.t
 internal val iconChevronForward: ImageVector by lazy { MiuixIcons.Symbol.ChevronForward.toImageVector() }
 internal val iconClose: ImageVector by lazy { MiuixIcons.Symbol.Close1.toImageVector() }
 internal val iconHome: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
-internal val iconAccounts: ImageVector by lazy { MiuixIcons.Symbol.BankCards.toImageVector() }
+internal val iconAccounts: ImageVector by lazy { MiuixIcons.Symbol.BankCardFill.toImageVector() }
 internal val iconBankCard: ImageVector by lazy { MiuixIcons.Symbol.BankCard.toImageVector() }
 internal val iconWallet: ImageVector by lazy { MiuixIcons.Symbol.Wallet.toImageVector() }
 internal val iconChart: ImageVector by lazy { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }

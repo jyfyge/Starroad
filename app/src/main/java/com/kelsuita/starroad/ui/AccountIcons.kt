@@ -33,7 +33,6 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
-import top.yukonga.miuix.kmp.icon.symbol.BankCards
 import top.yukonga.miuix.kmp.icon.symbol.Battery
 import top.yukonga.miuix.kmp.icon.symbol.Card12
 import top.yukonga.miuix.kmp.icon.symbol.Card22
