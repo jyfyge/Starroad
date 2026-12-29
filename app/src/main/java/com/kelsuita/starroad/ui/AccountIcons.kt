@@ -459,14 +459,21 @@ internal fun AccountIconBadge(
 
     val bmp = customBitmap
     if (bmp != null) {
-        Image(
-            bitmap = bmp,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-                .size(sizeDp.dp)
-                .squircleClip(cornerDp.dp),
-        )
+        val innerSizeDp = sizeDp * ACCOUNT_ICON_VISUAL_SCALE
+        val innerCornerDp = cornerDp * ACCOUNT_ICON_VISUAL_SCALE
+        Box(
+            modifier = modifier.size(sizeDp.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                bitmap = bmp,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(innerSizeDp.dp)
+                    .squircleClip(innerCornerDp.dp),
+            )
+        }
         return
     }
 
@@ -481,6 +488,8 @@ internal fun AccountIconBadge(
     )
 }
 
+private const val ACCOUNT_ICON_VISUAL_SCALE = 0.80f
+
 @Composable
 internal fun AccountIconSpecBadge(
     spec: AccountIconSpec,
@@ -493,16 +502,22 @@ internal fun AccountIconSpecBadge(
         AccountIconRegistry.drawableIdOrZero(context, spec.resName)
     }
     if (drawableId != 0) {
-        // Brand logos from iconfont: colored vector logos scaled to fill the icon slot.
-        Image(
-            painter = painterResource(id = drawableId),
-            contentDescription = spec.name,
-            contentScale = ContentScale.Fit,
+        // Vector logos are normalized to 80% visual occupancy inside their viewport.
+        Box(
             modifier = modifier.size(sizeDp.dp),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = drawableId),
+                contentDescription = spec.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     } else {
-        // Refined badge: vertical gradient squircle + Miuix symbol for built-in account types,
-        // or a clean monogram for banks / internet platforms.
+        // Refined badge scaled to match the 80% visual footprint of vector brand logos.
+        val innerSizeDp = sizeDp * ACCOUNT_ICON_VISUAL_SCALE
+        val innerCornerDp = cornerDp * ACCOUNT_ICON_VISUAL_SCALE
         val brush = remember(spec.color) {
             Brush.linearGradient(
                 colors = listOf(
@@ -514,34 +529,39 @@ internal fun AccountIconSpecBadge(
         }
         val symbol = accountTypeSymbol(spec.resName)
         Box(
-            modifier = modifier
-                .size(sizeDp.dp)
-                .squircleClip(cornerDp.dp)
-                .background(brush),
+            modifier = modifier.size(sizeDp.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (symbol != null) {
-                Icon(
-                    imageVector = symbol,
-                    contentDescription = spec.name,
-                    modifier = Modifier.size((sizeDp * 0.58f).dp),
-                    tint = Color.White,
-                )
-            } else {
-                val textSize = when {
-                    spec.monogram.length >= 3 -> (sizeDp * 0.28f).sp
-                    spec.monogram.length == 2 -> (sizeDp * 0.34f).sp
-                    else -> (sizeDp * 0.44f).sp
+            Box(
+                modifier = Modifier
+                    .size(innerSizeDp.dp)
+                    .squircleClip(innerCornerDp.dp)
+                    .background(brush),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (symbol != null) {
+                    Icon(
+                        imageVector = symbol,
+                        contentDescription = spec.name,
+                        modifier = Modifier.size((innerSizeDp * 0.58f).dp),
+                        tint = Color.White,
+                    )
+                } else {
+                    val textSize = when {
+                        spec.monogram.length >= 3 -> (innerSizeDp * 0.28f).sp
+                        spec.monogram.length == 2 -> (innerSizeDp * 0.34f).sp
+                        else -> (innerSizeDp * 0.44f).sp
+                    }
+                    Text(
+                        text = spec.monogram,
+                        style = MiuixTheme.textStyles.body2.copy(
+                            fontSize = textSize,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                    )
                 }
-                Text(
-                    text = spec.monogram,
-                    style = MiuixTheme.textStyles.body2.copy(
-                        fontSize = textSize,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = Color.White,
-                    maxLines = 1,
-                )
             }
         }
     }
