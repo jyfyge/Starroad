@@ -266,7 +266,7 @@ internal fun RecycleBinPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = pageBottomPadding(innerPadding, if (selectionMode) 96.dp else 28.dp),
+                        bottom = pageBottomPadding(innerPadding, 28.dp),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

@@ -349,7 +349,8 @@ internal fun DetailListPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = maxOf(innerPadding.calculateBottomPadding(), navBarBottomPadding()) + 96.dp,
+                        bottom = maxOf(innerPadding.calculateBottomPadding(), navBarBottomPadding()) +
+                            if (selectionMode) 28.dp else 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
