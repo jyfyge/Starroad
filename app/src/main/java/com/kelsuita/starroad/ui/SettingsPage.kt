@@ -170,11 +170,13 @@ internal fun SettingsSearchOverlay(
     }
 
     fun clearRecentQueries() {
+        if (!expanded) return
         recentQueries = emptyList()
         searchPrefs.edit().remove(KEY_SETTINGS_RECENT_SEARCHES).apply()
     }
 
     fun dismissOverlay() {
+        if (!expanded) return
         val current = queryState.text.toString().trim()
         if (current.isNotEmpty()) saveRecentQuery(current)
         exitQuery = current
@@ -184,6 +186,7 @@ internal fun SettingsSearchOverlay(
     }
 
     fun selectEntry(entry: SettingsSearchEntry<StarroadRoute>) {
+        if (!expanded) return
         val current = queryState.text.toString().trim()
         if (current.isNotEmpty()) saveRecentQuery(current)
         exitQuery = current
