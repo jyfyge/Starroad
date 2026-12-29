@@ -10,14 +10,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -40,7 +43,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -147,6 +152,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.VerticalDivider
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -164,6 +170,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
@@ -437,6 +444,9 @@ internal fun StarroadApp(
         null
     }
     val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
+    val useFloatingMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 1
+    val useDockedMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 0
+    val hasDockedStartRail = wideLayout && !useGlassRail && !useFloatingMochiRail
     val railState = rememberNavigationRailState(
         initialValue = if (expandedRail) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
     )
@@ -453,12 +463,14 @@ internal fun StarroadApp(
     val targetGlassRailInset = if (useGlassRail && glassRailState.expanded) {
         GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
     } else 0.dp
-    val contentPaneWidth = (windowWidthDp - targetGlassRailInset).coerceAtLeast(0.dp)
+    val floatingMochiRailInset = if (useFloatingMochiRail) MochiNavigationRailDefaults.Width else 0.dp
+    val effectiveTargetRailInset = if (useGlassRail) targetGlassRailInset else floatingMochiRailInset
+    val contentPaneWidth = (windowWidthDp - effectiveTargetRailInset).coerceAtLeast(0.dp)
     val layoutDirection = LocalLayoutDirection.current
     val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
     val cutoutStart = cutoutInsets.calculateStartPadding(layoutDirection)
     val cutoutEnd = cutoutInsets.calculateEndPadding(layoutDirection)
-    val contentRailInset = 0.dp
+    val contentRailInset = floatingMochiRailInset
 
     // Preserve active settings stack and search state across compact <-> wide window resizes.
     var lastWideLayout by rememberSaveable { mutableStateOf(wideLayout) }
@@ -863,42 +875,28 @@ internal fun StarroadApp(
                     .then(if (blurActive) Modifier.layerBackdrop(modalBackdrop) else Modifier),
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (wideLayout && !useGlassRail) {
-                        if (useMochiBar) {
-                            Box(modifier = Modifier.fillMaxHeight()) {
-                                if (mochiRailBackdrop != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .matchParentSize()
-                                            .mochiBackdropSource(mochiRailBackdrop)
-                                            .background(pageBackground),
-                                    )
-                                }
-                                MochiSideNavigationRail(
-                                    items = navItems,
-                                    selectedIndex = railSelectedIndex.coerceAtLeast(0),
-                                    onSelect = ::selectTab,
-                                    selectedColor = MiuixTheme.colorScheme.primary,
-                                    isDark = dark,
-                                    blurActive = blurActive,
-                                    railStyle = appearance.mochiRailStyle,
-                                    railIndicator = appearance.mochiRailIndicator,
-                                    railLabelMode = appearance.mochiRailLabelMode,
-                                    solidSelected = appearance.mochiRailSolidSelected,
-                                    showDividers = appearance.mochiRailShowDividers,
-                                    containerColor = if (appearance.mochiRailStyle == 1) {
-                                        if (dark) {
-                                            MiuixTheme.colorScheme.surfaceContainerHigh
-                                        } else {
-                                            MiuixTheme.colorScheme.surfaceContainer
-                                        }
-                                    } else {
-                                        pageBackground
-                                    },
-                                    mochiBackdrop = mochiRailBackdrop,
-                                    modifier = Modifier.fillMaxHeight(),
-                                )
-                            }
+                    if (hasDockedStartRail) {
+                        if (useDockedMochiRail) {
+                            MochiSideNavigationRail(
+                                items = navItems,
+                                selectedIndex = railSelectedIndex.coerceAtLeast(0),
+                                onSelect = ::selectTab,
+                                selectedColor = MiuixTheme.colorScheme.primary,
+                                isDark = dark,
+                                blurActive = blurActive,
+                                railStyle = 0,
+                                railIndicator = appearance.mochiRailIndicator,
+                                railLabelMode = appearance.mochiRailLabelMode,
+                                solidSelected = appearance.mochiRailSolidSelected,
+                                showDividers = appearance.mochiRailShowDividers,
+                                containerColor = pageBackground,
+                                mochiBackdrop = null,
+                                modifier = Modifier.fillMaxHeight(),
+                            )
+                            VerticalDivider(
+                                thickness = 0.5.dp,
+                                color = MiuixTheme.colorScheme.dividerLine,
+                            )
                         } else {
                             NavigationRail(
                                 state = railState,
@@ -920,7 +918,21 @@ internal fun StarroadApp(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .then(if (wideLayout && blurActive) Modifier.layerBackdrop(navBackdrop) else Modifier),
+                            .then(
+                                if (hasDockedStartRail) {
+                                    Modifier
+                                        .consumeWindowInsets(
+                                            WindowInsets.systemBars
+                                                .union(WindowInsets.displayCutout)
+                                                .only(WindowInsetsSides.Start),
+                                        )
+                                        .clipToBounds()
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .then(if (wideLayout && blurActive && useGlassRail) Modifier.layerBackdrop(navBackdrop) else Modifier)
+                            .then(if (mochiRailBackdrop != null) Modifier.mochiBackdropSource(mochiRailBackdrop) else Modifier),
                     ) {
                         NavDisplay(
                             backStack = backStack,
@@ -1811,7 +1823,7 @@ internal fun StarroadApp(
                                     backStack.removeLastOrNull()
                                 },
                                 onOpenExternalRoute = ::pushRoute,
-                                railInset = targetGlassRailInset,
+                                railInset = effectiveTargetRailInset,
                                 contentPaneWidth = contentPaneWidth,
                                 cutoutStart = cutoutStart,
                                 cutoutEnd = cutoutEnd,
@@ -1873,6 +1885,30 @@ internal fun StarroadApp(
                             alignedRailInsets.exclude(WindowInsets(bottom = GlassNavigationRailDefaults.Margin)),
                         ),
                         defaultWindowInsetsPadding = false,
+                    )
+                }
+                if (useFloatingMochiRail) {
+                    MochiSideNavigationRail(
+                        items = navItems,
+                        selectedIndex = railSelectedIndex.coerceAtLeast(0),
+                        onSelect = ::selectTab,
+                        selectedColor = MiuixTheme.colorScheme.primary,
+                        isDark = dark,
+                        blurActive = blurActive,
+                        railStyle = 1,
+                        railIndicator = appearance.mochiRailIndicator,
+                        railLabelMode = appearance.mochiRailLabelMode,
+                        solidSelected = appearance.mochiRailSolidSelected,
+                        showDividers = appearance.mochiRailShowDividers,
+                        containerColor = if (dark) {
+                            MiuixTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MiuixTheme.colorScheme.surfaceContainer
+                        },
+                        mochiBackdrop = mochiRailBackdrop,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxHeight(),
                     )
                 }
             }

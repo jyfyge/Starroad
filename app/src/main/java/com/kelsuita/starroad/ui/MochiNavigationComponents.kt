@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -400,19 +402,28 @@ internal fun MochiSideNavigationRail(
                     Color.Transparent
                 },
             )
-            MochiNavigationRail(
-                items = tabItems,
-                selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
-                onSelect = onSelect,
-                modifier = modifier.then(insetsModifier),
-                behavior = behavior,
-                style = style,
-                indicator = indicator,
-                solidSelected = solidSelected,
-                colors = railColors,
-                dividersAfter = dividersAfter,
-                footer = null,
-            )
+            val railContainerModifier = if (style == MochiNavigationRailStyle.Docked) {
+                modifier
+                    .background(containerColor)
+                    .then(insetsModifier)
+            } else {
+                modifier.then(insetsModifier)
+            }
+            Box(modifier = railContainerModifier) {
+                MochiNavigationRail(
+                    items = tabItems,
+                    selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
+                    onSelect = onSelect,
+                    modifier = Modifier.fillMaxHeight(),
+                    behavior = behavior,
+                    style = style,
+                    indicator = indicator,
+                    solidSelected = solidSelected,
+                    colors = railColors,
+                    dividersAfter = dividersAfter,
+                    footer = null,
+                )
+            }
         }
     }
 }
