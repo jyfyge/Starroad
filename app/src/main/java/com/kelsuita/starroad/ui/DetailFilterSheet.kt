@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun DetailFilterSheet(
@@ -81,7 +82,8 @@ internal fun DetailFilterSheet(
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.68f),
+            overscrollEffect = null,
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.68f).overScrollVertical(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,

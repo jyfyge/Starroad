@@ -304,11 +304,13 @@ internal fun TagManagePage(
                         if (searchQuery.isBlank()) {
                             // Left TagGroup rail
                             LazyColumn(
+                                overscrollEffect = null,
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
-                                    .squircleClip(14.dp),
+                                    .squircleClip(14.dp)
+                                    .overScrollVertical(),
                             ) {
                                 if (tagGroups.isNotEmpty() && !batchMode && migrateSource == null) {
                                     item(key = "tag_groups_drag") {
@@ -1169,11 +1171,13 @@ internal fun ShopManagePage(
                         if (searchQuery.isBlank()) {
                             // Left ShopGroup rail
                             LazyColumn(
+                                overscrollEffect = null,
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
-                                    .squircleClip(14.dp),
+                                    .squircleClip(14.dp)
+                                    .overScrollVertical(),
                             ) {
                                 if (shopGroups.isNotEmpty() && !batchMode && migrateSource == null) {
                                     item(key = "shop_groups_drag") {

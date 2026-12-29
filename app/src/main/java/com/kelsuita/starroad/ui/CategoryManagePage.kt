@@ -369,11 +369,13 @@ internal fun CategoryManagePage(
                         if (showBigPane && searchQuery.isBlank()) {
                             // Left 108dp big category rail with drag-reorder & tap active actions
                             LazyColumn(
+                                overscrollEffect = null,
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
-                                    .squircleClip(14.dp),
+                                    .squircleClip(14.dp)
+                                    .overScrollVertical(),
                             ) {
                                 if (!onlyIcon && !batchMode && migrateSource == null && filteredBigs.isNotEmpty()) {
                                     item(key = "big_drag_list") {

@@ -92,6 +92,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun BookPickerSheet(
@@ -108,7 +109,8 @@ internal fun BookPickerSheet(
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.55f),
+            overscrollEffect = null,
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.55f).overScrollVertical(),
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -305,7 +307,7 @@ internal fun CategoryPickerSheet(
             }
 
             if (query.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                LazyColumn(overscrollEffect = null, modifier = Modifier.fillMaxWidth().weight(1f).overScrollVertical()) {
                     items(filteredSmalls, key = { it.id }) { small ->
                         val big = bigMap[small.bigTypeId] ?: return@items
                         CategoryPickerRow(
@@ -333,10 +335,12 @@ internal fun CategoryPickerSheet(
                 ) {
                     // Left 108dp big category rail
                     LazyColumn(
+                        overscrollEffect = null,
                         modifier = Modifier
                             .width(108.dp)
                             .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
-                            .squircleClip(14.dp),
+                            .squircleClip(14.dp)
+                            .overScrollVertical(),
                     ) {
                         items(bigCategories, key = { it.id }) { big ->
                             val active = big.id == activeBigId
@@ -391,7 +395,7 @@ internal fun CategoryPickerSheet(
                         }
                     }
                     // Right small category list
-                    LazyColumn(modifier = Modifier.weight(1f)) {
+                    LazyColumn(overscrollEffect = null, modifier = Modifier.weight(1f).overScrollVertical()) {
                         items(filteredSmalls, key = { it.id }) { small ->
                             val big = bigMap[small.bigTypeId] ?: return@items
                             CategoryPickerRow(
@@ -819,7 +823,8 @@ internal fun AccountPickerSheet(
             } else if (effectiveStyle == 0) {
                 // STYLE_SINGLE: Expandable Miuix groups (no group total inside picker per §5.3)
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    overscrollEffect = null,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(grouped, key = { it.key }) { group ->
@@ -877,10 +882,12 @@ internal fun AccountPickerSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LazyColumn(
+                        overscrollEffect = null,
                         modifier = Modifier
                             .width(108.dp)
                             .squircleClip(14.dp)
-                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
+                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
+                            .overScrollVertical(),
                     ) {
                         items(grouped, key = { it.key }) { g ->
                             val active = g.key == currentGroup.key
@@ -903,7 +910,7 @@ internal fun AccountPickerSheet(
                             }
                         }
                     }
-                    LazyColumn(modifier = Modifier.weight(1f)) {
+                    LazyColumn(overscrollEffect = null, modifier = Modifier.weight(1f).overScrollVertical()) {
                         items(currentGroup.accounts, key = { it.id }) { acc ->
                             PickerAccountRow(
                                 account = acc,
@@ -1162,7 +1169,7 @@ internal fun SimpleItemPickerSheet(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            LazyColumn(overscrollEffect = null, modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical()) {
                 if (onAddNew != null) {
                     item(key = "add_new") {
                         BasicComponent(

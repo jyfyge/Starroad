@@ -627,7 +627,8 @@ internal fun BackupPage(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    overscrollEffect = null,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(bill.externalAccountNames, key = { it }) { extName ->

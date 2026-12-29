@@ -433,7 +433,7 @@ internal fun AccountsPage(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            LazyColumn(overscrollEffect = null, modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical()) {
                 if (matched.isEmpty()) {
                     item(key = "search_empty") {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -495,7 +495,7 @@ internal fun AccountsPage(
                     Text(tr("accounts.hidden.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                LazyColumn(overscrollEffect = null, modifier = Modifier.fillMaxWidth().overScrollVertical()) {
                     items(hiddenAccounts, key = { it.id }) { acc ->
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L

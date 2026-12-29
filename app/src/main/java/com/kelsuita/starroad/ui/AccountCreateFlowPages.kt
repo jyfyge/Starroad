@@ -865,9 +865,11 @@ internal fun AccountIconPickerSheet(
 
             val rows = remember(groupSpecs) { groupSpecs.chunked(5) }
             LazyColumn(
+                overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false),
+                    .weight(1f, fill = false)
+                    .overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(rows, key = { it.first().resName }) { rowItems ->

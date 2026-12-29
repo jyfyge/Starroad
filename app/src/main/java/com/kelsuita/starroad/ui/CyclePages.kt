@@ -429,6 +429,7 @@ internal fun CycleListPage(
             val periods = remember(currentSchedule) { CycleEngine.installmentSchedule(currentSchedule) }
             val code = currencies[currentSchedule.currencyId]?.code ?: "CNY"
             LazyColumn(
+                overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .sheetMaxHeight(0.72f)
@@ -437,7 +438,8 @@ internal fun CycleListPage(
                         end = 12.dp,
                         top = sheetPadding.calculateTopPadding() + 8.dp,
                         bottom = sheetPadding.calculateBottomPadding() + 16.dp,
-                    ),
+                    )
+                    .overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(periods.size, key = { periods[it].index }) { idx ->
@@ -1539,6 +1541,7 @@ private fun CycleTagPickerSheet(
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         LazyColumn(
+            overscrollEffect = null,
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.6f)
@@ -1547,7 +1550,8 @@ private fun CycleTagPickerSheet(
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,
                     start = 12.dp,
                     end = 12.dp,
-                ),
+                )
+                .overScrollVertical(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(tags.filter { it.isDeleted == 0 }, key = { it.id }) { tag ->

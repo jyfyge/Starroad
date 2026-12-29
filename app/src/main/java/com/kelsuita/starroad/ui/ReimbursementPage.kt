@@ -519,7 +519,8 @@ internal fun ReimbursementPage(
             if (expense == null) emptyList() else ReimbursementEngine.linkedSettlementDetails(expense, details)
         }
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.65f),
+            overscrollEffect = null,
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.65f).overScrollVertical(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,

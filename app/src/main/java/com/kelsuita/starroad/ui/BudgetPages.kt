@@ -369,7 +369,8 @@ internal fun BudgetListPage(
                 Text(tr(if (editingGroup == null) "common.add" else "common.save"), color = MiuixTheme.colorScheme.onPrimary)
             }
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                overscrollEffect = null,
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(budgetGroups, key = { it.id }) { grp ->

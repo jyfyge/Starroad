@@ -66,6 +66,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 /** Ledgers beyond this count open the searchable sheet instead of the anchored glass popup. */
 internal const val HOME_BOOK_POPUP_LIMIT = 8
@@ -368,9 +369,11 @@ internal fun HomeBookPickerSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(
+                overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false),
+                    .weight(1f, fill = false)
+                    .overScrollVertical(),
             ) {
                 val selectedId = pendingBookId ?: currentBookId
                 items(filtered, key = { it.id }) { book ->

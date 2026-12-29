@@ -754,7 +754,8 @@ internal fun AutoAccountingPage(
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                overscrollEffect = null,
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (logs.isEmpty()) {
@@ -880,7 +881,8 @@ private fun A11yRulesSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                overscrollEffect = null,
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(filtered, key = { it.id }) { rule ->
@@ -1185,7 +1187,8 @@ private fun AutoAssetRulesSheet(
             }
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                overscrollEffect = null,
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(rules, key = { "${it.packageName}|${it.keyword}|${it.accountId}" }) { r ->
@@ -1429,7 +1432,8 @@ private fun AutoDraftBoxSheet(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    overscrollEffect = null,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(drafts, key = { it.id }) { d ->
@@ -1511,7 +1515,8 @@ private fun AutoMemoryManageSheet(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    overscrollEffect = null,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(memories, key = { "${it.detailType}|${it.key}" }) { rec ->
@@ -1575,7 +1580,8 @@ private fun AutoSavedDetailsSheet(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    overscrollEffect = null,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
