@@ -417,6 +417,7 @@ private fun AboutSurfaceCard(
             GlassCard(
                 modifier = modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
+                insideMargin = PaddingValues(0.dp),
                 content = content,
             )
         }

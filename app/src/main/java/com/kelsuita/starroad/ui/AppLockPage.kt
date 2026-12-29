@@ -207,7 +207,7 @@ internal fun AppLockSettingsPage(
                                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                             ) {
-                                Column {
+                                OptionDividerColumn {
                                     ArrowPreference(
                                         title = tr("app_lock.lock_now"),
                                         summary = tr("app_lock.lock_now_summary"),
@@ -230,7 +230,7 @@ internal fun AppLockSettingsPage(
                                         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                                         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                                     ) {
-                                        Column {
+                                        OptionDividerColumn {
                                             SwitchPreference(
                                                 title = tr("app_lock.lock_after_reboot"),
                                                 summary = tr("app_lock.lock_after_reboot_summary"),
@@ -276,7 +276,7 @@ internal fun AppLockSettingsPage(
                                         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                                         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                                     ) {
-                                        Column {
+                                        OptionDividerColumn {
                                             SwitchPreference(
                                                 title = tr("app_lock.biometric_confirm"),
                                                 summary = tr("app_lock.biometric_confirm_summary"),

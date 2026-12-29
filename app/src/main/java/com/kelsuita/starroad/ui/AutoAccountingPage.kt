@@ -327,7 +327,10 @@ internal fun AutoAccountingPage(
                                         keepAliveNotif = it
                                     },
                                 )
-                                MiuixExpandableContent(expanded = keepAliveNotif) {
+                                MiuixExpandableContent(
+                                    expanded = keepAliveNotif,
+                                    showDividers = LocalOptionCardDividers.current,
+                                ) {
                                     SwitchPreference(
                                         title = tr("auto.keepalive_show_record"),
                                         checked = keepAliveShowRecord,
@@ -448,7 +451,10 @@ internal fun AutoAccountingPage(
                                         dedupEnabled = it
                                     },
                                 )
-                                MiuixExpandableContent(expanded = dedupEnabled) {
+                                MiuixExpandableContent(
+                                    expanded = dedupEnabled,
+                                    showDividers = LocalOptionCardDividers.current,
+                                ) {
                                     AppDropdownPreference(
                                         title = tr("auto.dedup_window"),
                                         items = dedupOptions.map { tr("auto.dedup_minutes", it) },
