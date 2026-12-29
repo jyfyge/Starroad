@@ -43,15 +43,14 @@ import com.kelsuita.starroad.domain.Money
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.FloatingToolbar
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.ToolbarPosition
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassActionBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -145,63 +144,74 @@ internal fun DetailLinkPage(
         }
     }
 
+    val canSingleEdit = selectedIds.size == 1
+    val selectionBarItems = remember(canSingleEdit, com.kelsuita.starroad.data.Languages.current) {
+        buildList {
+            if (canSingleEdit) {
+                add(GlassNavigationItem(icon = iconEdit, label = tr("detail.batch.short_edit")))
+            }
+            add(GlassNavigationItem(icon = iconLink, label = tr("detail.link.action_remove_selected")))
+            add(GlassNavigationItem(icon = iconBook, label = tr("detail.batch.short_migrate")))
+            add(GlassNavigationItem(icon = iconDelete, label = tr("detail.batch.short_delete")))
+        }
+    }
+    val browseBarItems = remember(isRefundLink, com.kelsuita.starroad.data.Languages.current) {
+        buildList {
+            if (!isRefundLink) {
+                add(GlassNavigationItem(icon = iconRename, label = tr("detail.link.action_rename")))
+            }
+            add(GlassNavigationItem(icon = iconLink, label = tr("detail.link.action_unlink")))
+            add(GlassNavigationItem(icon = iconCopy, label = tr("detail.link.action_copy")))
+            add(GlassNavigationItem(icon = iconSelectAll, label = tr("detail.link.action_batch")))
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
-            if (selectionMode) {
-                StarroadTopAppBar(
-                    title = tr("detail.list.selected_count", selectedIds.size),
-                    expandable = false,
-                    glass = blurActive,
-                    pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
-                    isContentScrolled = isScrolled,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        TopBarIconButton(
-                            onClick = { selectionMode = false; selectedIds = emptySet() },
-                            icon = iconClose,
-                            contentDescription = tr("common.cancel"),
-                        )
-                    },
-                    actions = {
+            StarroadTopAppBar(
+                title = if (selectionMode) tr("detail.list.selected_count", selectedIds.size) else linkName,
+                subtitle = if (selectionMode) "" else linkHeaderSubtitle.orEmpty(),
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = isScrolled,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                },
+                actions = {
+                    if (!isRefundLink && linkEntity != null) {
                         TopBarIconButton(
                             onClick = {
-                                val all = linkedDetails.map { it.id }.toSet()
-                                selectedIds = if (selectedIds.size == all.size) emptySet() else all
+                                renameState.setTextAndPlaceCursorAtEnd(linkName)
+                                showRenameDialog = true
                             },
-                            icon = iconSelectAll,
-                            contentDescription = tr("common.select_all"),
+                            icon = iconRename,
+                            contentDescription = tr("detail.link.action_rename"),
                         )
-                    },
-                )
-            } else {
-                StarroadTopAppBar(
-                    title = linkName,
-                    subtitle = linkHeaderSubtitle.orEmpty(),
-                    glass = blurActive,
-                    pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
-                    isContentScrolled = isScrolled,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
-                    },
-                    actions = {
-                        if (!isRefundLink && linkEntity != null) {
-                            TopBarIconButton(
-                                onClick = {
-                                    renameState.setTextAndPlaceCursorAtEnd(linkName)
-                                    showRenameDialog = true
-                                },
-                                icon = iconRename,
-                                contentDescription = tr("detail.link.action_rename"),
-                            )
-                        }
-                    },
-                )
-            }
+                    }
+                },
+                showAlternateButtons = selectionMode,
+                alternateNavigationIcon = {
+                    TopBarIconButton(
+                        onClick = { selectionMode = false; selectedIds = emptySet() },
+                        icon = iconClose,
+                        contentDescription = tr("common.cancel"),
+                    )
+                },
+                alternateActions = {
+                    TopBarIconButton(
+                        onClick = {
+                            val all = linkedDetails.map { it.id }.toSet()
+                            selectedIds = if (selectedIds.size == all.size) emptySet() else all
+                        },
+                        icon = iconSelectAll,
+                        contentDescription = tr("common.select_all"),
+                    )
+                },
+            )
         },
         floatingActionButton = {
             if (!selectionMode && originDetail != null) {
@@ -209,86 +219,55 @@ internal fun DetailLinkPage(
                     onClick = { onEditDetail(originDetail.id) },
                     modifier = Modifier
                         .fabSafePadding()
-                        .padding(bottom = 64.dp),
+                        .padding(bottom = 72.dp),
                 ) {
                     Icon(iconEdit, tr("detail.link.edit_origin"), tint = MiuixTheme.colorScheme.onPrimary)
                 }
             }
         },
-        floatingToolbarPosition = ToolbarPosition.BottomCenter,
-        floatingToolbar = {
-            if (selectionMode) {
-                if (selectedIds.isNotEmpty()) {
-                    FloatingToolbar {
-                        Row(
-                            modifier = Modifier.padding(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    if (selectedIds.size == 1) {
-                                        val id = selectedIds.first()
-                                        selectionMode = false
-                                        selectedIds = emptySet()
-                                        onEditDetail(id)
-                                    }
-                                },
-                                enabled = selectedIds.size == 1,
-                            ) {
-                                Icon(iconEdit, tr("detail.list.action_edit"), tint = MiuixTheme.colorScheme.onSurface)
+        bottomBar = {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                GlassActionBar(
+                    items = browseBarItems,
+                    onAction = { idx ->
+                        val offset = if (!isRefundLink) 1 else 0
+                        when {
+                            !isRefundLink && idx == 0 -> {
+                                renameState.setTextAndPlaceCursorAtEnd(linkName)
+                                showRenameDialog = true
                             }
-                            IconButton(
-                                onClick = { showUnlinkSelectedConfirm = true },
-                            ) {
-                                Icon(iconLink, tr("detail.link.action_remove_selected"), tint = MiuixTheme.colorScheme.onSurface)
-                            }
-                            IconButton(
-                                onClick = { showMoveBookSheet = true },
-                            ) {
-                                Icon(iconBook, tr("detail.list.action_move_book"), tint = MiuixTheme.colorScheme.onSurface)
-                            }
-                            IconButton(
-                                onClick = { showDeleteConfirm = true },
-                            ) {
-                                Icon(iconDelete, tr("detail.list.action_delete"), tint = MiuixTheme.colorScheme.error)
-                            }
-                        }
-                    }
-                }
-            } else if (linkedDetails.isNotEmpty()) {
-                FloatingToolbar {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!isRefundLink) {
-                            IconButton(
-                                onClick = {
-                                    renameState.setTextAndPlaceCursorAtEnd(linkName)
-                                    showRenameDialog = true
-                                },
-                            ) {
-                                Icon(iconRename, tr("detail.link.action_rename"), tint = MiuixTheme.colorScheme.onSurface)
-                            }
-                        }
-                        IconButton(onClick = { showUnlinkAllConfirm = true }) {
-                            Icon(iconLink, tr("detail.link.action_unlink"), tint = MiuixTheme.colorScheme.error)
-                        }
-                        IconButton(onClick = { showCopyConfirm = true }) {
-                            Icon(iconCopy, tr("detail.link.action_copy"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
-                        IconButton(
-                            onClick = {
+                            idx == offset -> showUnlinkAllConfirm = true
+                            idx == offset + 1 -> showCopyConfirm = true
+                            idx == offset + 2 -> {
                                 selectionMode = true
                                 selectedIds = emptySet()
-                            },
-                        ) {
-                            Icon(iconSelectAll, tr("detail.link.action_batch"), tint = MiuixTheme.colorScheme.onSurface)
+                            }
                         }
-                    }
-                }
+                    },
+                    backdrop = if (blurActive) pageBackdrop else null,
+                    visible = !selectionMode && linkedDetails.isNotEmpty(),
+                    enterDelayMillis = 80L,
+                )
+                GlassActionBar(
+                    items = selectionBarItems,
+                    onAction = { idx ->
+                        val offset = if (canSingleEdit) 1 else 0
+                        when {
+                            canSingleEdit && idx == 0 -> {
+                                val id = selectedIds.firstOrNull() ?: return@GlassActionBar
+                                selectionMode = false
+                                selectedIds = emptySet()
+                                onEditDetail(id)
+                            }
+                            idx == offset -> showUnlinkSelectedConfirm = true
+                            idx == offset + 1 -> showMoveBookSheet = true
+                            idx == offset + 2 -> showDeleteConfirm = true
+                        }
+                    },
+                    backdrop = if (blurActive) pageBackdrop else null,
+                    visible = selectionMode && selectedIds.isNotEmpty(),
+                    enterDelayMillis = 80L,
+                )
             }
         },
     ) { innerPadding ->
