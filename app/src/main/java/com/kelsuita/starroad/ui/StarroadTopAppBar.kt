@@ -54,12 +54,26 @@ internal fun StarroadTopAppBar(
     titleAlpha: () -> Float = { 1f },
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    showAlternateButtons: Boolean? = null,
+    alternateNavigationIcon: (@Composable () -> Unit)? = null,
+    alternateActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val effectiveExpandable = expandable && !forceCompact && !isMiuixWideWindow()
     val resolvedNavigationIcon: @Composable () -> Unit = if (LocalHideTopBarBack.current) {
         {}
     } else {
         navigationIcon
+    }
+    val useAlternatePlain = showAlternateButtons == true
+    val plainNavigationIcon: @Composable () -> Unit = if (useAlternatePlain && alternateNavigationIcon != null) {
+        alternateNavigationIcon
+    } else {
+        resolvedNavigationIcon
+    }
+    val plainActions: @Composable RowScope.() -> Unit = if (useAlternatePlain && alternateActions != null) {
+        alternateActions
+    } else {
+        actions
     }
     val railInset = LocalRailInset.current
     val contentModifier = Modifier
@@ -84,6 +98,9 @@ internal fun StarroadTopAppBar(
                 contentModifier = contentModifier,
                 navigationIcon = resolvedNavigationIcon,
                 actions = actions,
+                showAlternateButtons = showAlternateButtons,
+                alternateNavigationIcon = alternateNavigationIcon,
+                alternateActions = alternateActions,
             )
         }
     } else if (!effectiveExpandable) {
@@ -99,8 +116,8 @@ internal fun StarroadTopAppBar(
                 titleColor = resolvedTitleColor,
                 scrollBehavior = scrollBehavior,
                 centerObstructionStart = centerObstructionStart,
-                navigationIcon = resolvedNavigationIcon,
-                actions = actions,
+                navigationIcon = plainNavigationIcon,
+                actions = plainActions,
             )
         }
     } else {
@@ -118,8 +135,8 @@ internal fun StarroadTopAppBar(
                 largeTitleColor = resolvedTitleColor,
                 scrollBehavior = scrollBehavior,
                 centerObstructionStart = centerObstructionStart,
-                navigationIcon = resolvedNavigationIcon,
-                actions = actions,
+                navigationIcon = plainNavigationIcon,
+                actions = plainActions,
             )
         }
     }
