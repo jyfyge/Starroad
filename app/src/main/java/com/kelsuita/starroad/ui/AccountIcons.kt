@@ -575,38 +575,6 @@ private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
     "ic_acc_xiaomi",
 )
 
-/**
- * Vector logos containing pure black or deep-navy strokes/letterforms that would lose contrast
- * against a dark card surface; given a muted light backing tile in dark mode while colorful
- * logos rest directly on a calm dark slate tile.
- */
-private val DARK_MODE_LIGHT_TILE_RES_NAMES = setOf(
-    "ic_acc_bank_baoshang",
-    "ic_acc_bank_bocom",
-    "ic_acc_bank_ceb",
-    "ic_acc_bank_cib",
-    "ic_acc_bank_citi",
-    "ic_acc_bank_cscb",
-    "ic_acc_bank_dazhou",
-    "ic_acc_bank_egbank",
-    "ic_acc_bank_hzbank",
-    "ic_acc_bank_lzbank",
-    "ic_acc_bank_qhb",
-    "ic_acc_bank_spdb",
-    "ic_acc_bank_webank",
-    "ic_acc_bank_xab",
-    "ic_acc_bank_zbank",
-    "ic_acc_bank_zybank",
-    "ic_acc_card_mastercard",
-    "ic_acc_card_visa",
-    "ic_acc_dou_fenqi",
-    "ic_acc_douyin",
-    "ic_acc_huawei",
-    "ic_acc_qq_wallet",
-    "ic_acc_sinopec",
-    "ic_acc_xiaoe",
-)
-
 @Composable
 internal fun AccountIconSpecBadge(
     spec: AccountIconSpec,
@@ -637,12 +605,12 @@ internal fun AccountIconSpecBadge(
                 )
             }
         } else {
-            // Standard brand emblem inside a soft brand-tinted light tile, or an adaptive dark
-            // tile (calm dark slate for colorful marks; muted light tile only for black/navy marks).
-            val tileBg = when {
-                !isDarkSurface -> spec.color.copy(alpha = 0.085f)
-                spec.resName in DARK_MODE_LIGHT_TILE_RES_NAMES -> Color(0xFFE2E4EA)
-                else -> Color(0xFF2B2D33)
+            // Standard brand emblem inside a soft brand-tinted light tile, or a uniform calm dark
+            // tile in dark mode.
+            val tileBg = if (isDarkSurface) {
+                Color(0xFF2B2D33)
+            } else {
+                spec.color.copy(alpha = 0.085f)
             }
             Box(
                 modifier = modifier
