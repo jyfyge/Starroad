@@ -548,11 +548,11 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         val absAccDelta = kotlin.math.abs(deltaCents)
         val accRate = database.currencyDao().getById(currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
         val prev = database.detailDao().getLatestBalanceDeltaDetail(accountId, detailType)
+        val prevBook = prev?.bookId?.takeIf { it > 0L }?.let { database.bookDao().getById(it) }
 
-        if (prev != null) {
-            val targetBookId = prev.bookId.takeIf { it > 0L } ?: bookId
-            val book = database.bookDao().getById(targetBookId)
-            val baseCurrencyId = book?.currencyId ?: 0
+        if (prev != null && prevBook != null && prevBook.isDeleted == 0) {
+            val targetBookId = prevBook.id
+            val baseCurrencyId = prevBook.currencyId
             val baseRate = database.currencyDao().getById(baseCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
             val recordCurrencyId = prev.currencyId
             val recordRate = database.currencyDao().getById(recordCurrencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: accRate
@@ -574,6 +574,8 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                     currencyId = recordCurrencyId,
                     currencyAmountCents = currencyAmt,
                     currencyRate = if (baseRate > 0.0) recordRate / baseRate else 1.0,
+                    amountDisplay = null,
+                    amountRawDisplay = null,
                     accountId = accountId,
                     account2Id = 0L,
                     accountAmountCents = absAccDelta,
@@ -583,6 +585,17 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                     bx = 0,
                     bxAmountCents = 0L,
                     bxCurrencyAmountCents = 0L,
+                    refundAmountCents = 0L,
+                    refundCurrencyAmountCents = 0L,
+                    refundAccountId = 0L,
+                    preferentialAmountCents = 0L,
+                    img = null,
+                    memberAmount = null,
+                    installment = 0,
+                    borrowDateMs = 0L,
+                    locationId = 0L,
+                    remark = null,
+                    isNotInclude = 0,
                     isPre = 0,
                     isDeleted = 0,
                     cycleId = 0L,
