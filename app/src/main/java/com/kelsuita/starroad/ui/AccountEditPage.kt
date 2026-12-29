@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,9 +27,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
@@ -38,6 +43,8 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountLinkRules
+import com.kelsuita.starroad.domain.CalculatorEngine
+import com.kelsuita.starroad.domain.CalculatorState
 import com.kelsuita.starroad.domain.Money
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,9 +63,16 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private fun balanceCalculatorStateFromText(raw: String): CalculatorState {
+    val trimmed = raw.trim()
+    return if (trimmed.isEmpty()) CalculatorState("0") else CalculatorState(trimmed)
+}
 
 /**
  * Xiaoxing-aligned account creation & editing page (`AccountEditActivity`) styled with Miuix:
@@ -85,6 +99,7 @@ internal fun AccountEditPage(
     books: List<BookEntity> = emptyList(),
     currentBookId: Long,
     masterRepo: MasterDataRepository,
+    accountingSettings: AccountingSettings = AccountingSettings(),
     onBack: () -> Unit,
     onSaved: () -> Unit = onBack,
     onShowNotice: (String) -> Unit,
@@ -95,6 +110,8 @@ internal fun AccountEditPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val isEditMode = existing != null
     val resolvedInitType = existing?.type ?: initialType
@@ -117,6 +134,12 @@ internal fun AccountEditPage(
 
     val nameState = rememberTextFieldState(existing?.name ?: initialName)
     val balanceState = rememberTextFieldState(initialDisplayedBalance)
+    var balanceCalcState by remember(existing?.id) {
+        mutableStateOf(balanceCalculatorStateFromText(initialDisplayedBalance))
+    }
+    var balanceKeypadActive by remember(existing?.id) { mutableStateOf(false) }
+    var balanceCalcMode by remember { mutableStateOf(false) }
+    var balanceShowOperators by remember { mutableStateOf(true) }
     val creditLimitState = rememberTextFieldState(
         existing?.creditLimitCents?.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
     )
@@ -133,7 +156,11 @@ internal fun AccountEditPage(
         if (existing != null) {
             nameState.setTextAndPlaceCursorAtEnd(existing.name)
             val shown = if (existing.type == 2) -currentBalanceCents else currentBalanceCents
-            balanceState.setTextAndPlaceCursorAtEnd(Money.format(shown, showSymbol = false, grouping = false))
+            val shownText = Money.format(shown, showSymbol = false, grouping = false)
+            balanceState.setTextAndPlaceCursorAtEnd(shownText)
+            balanceCalcState = balanceCalculatorStateFromText(shownText)
+            balanceCalcMode = false
+            balanceShowOperators = true
             creditLimitState.setTextAndPlaceCursorAtEnd(
                 existing.creditLimitCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
             )
@@ -243,6 +270,56 @@ internal fun AccountEditPage(
         }
     }
 
+    fun applyBalanceCalcState(next: CalculatorState) {
+        balanceCalcState = next
+        balanceState.setTextAndPlaceCursorAtEnd(next.expression)
+    }
+
+    fun activateBalanceKeypad() {
+        if (!balanceKeypadActive) {
+            balanceCalcState = balanceCalculatorStateFromText(balanceState.text.toString())
+            balanceCalcMode = false
+            balanceShowOperators = true
+            balanceKeypadActive = true
+        }
+    }
+
+    fun collapseBalanceKeypad() {
+        if (!balanceKeypadActive) return
+        val evaluated = if (balanceCalcState.error) CalculatorState("0") else CalculatorEngine.equals(balanceCalcState)
+        val resolved = if (evaluated.error || evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+        balanceCalcState = resolved
+        balanceState.setTextAndPlaceCursorAtEnd(resolved.expression)
+        balanceKeypadActive = false
+        balanceCalcMode = false
+        balanceShowOperators = false
+    }
+
+    fun confirmBalanceKeypad(): Boolean {
+        if (!balanceKeypadActive) return true
+        if (balanceCalcState.error) {
+            onShowNotice(tr("detail.create.keypad_error"))
+            return false
+        }
+        val evaluated = CalculatorEngine.equals(balanceCalcState)
+        if (evaluated.error) {
+            balanceCalcState = evaluated
+            onShowNotice(tr("detail.create.keypad_error"))
+            return false
+        }
+        val resolved = if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated
+        balanceCalcState = resolved
+        balanceState.setTextAndPlaceCursorAtEnd(resolved.expression)
+        balanceKeypadActive = false
+        balanceCalcMode = false
+        balanceShowOperators = false
+        return true
+    }
+
+    fun hideBalanceKeypadOnFocus() {
+        if (balanceKeypadActive) collapseBalanceKeypad()
+    }
+
     fun performSave() {
         if (saving) return
         val name = nameState.text.toString().trim()
@@ -250,6 +327,7 @@ internal fun AccountEditPage(
             onShowNotice(tr("account.edit.name_required"))
             return
         }
+        if (!confirmBalanceKeypad()) return
         val limitCents = Money.yuanStringToCents(creditLimitState.text.toString()) ?: 0L
         val maxLimitCents = Money.yuanStringToCents(maxLimitState.text.toString()) ?: 0L
         val billing = billingState.text.toString().toIntOrNull()?.coerceIn(0, 31) ?: 0
@@ -343,6 +421,10 @@ internal fun AccountEditPage(
         }
     }
 
+    val keypadVisible = balanceKeypadActive && !imeVisible()
+    AppBackHandler(enabled = keypadVisible) {
+        collapseBalanceKeypad()
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,
@@ -360,7 +442,7 @@ internal fun AccountEditPage(
                 actions = {
                     if (existing != null) {
                         TopBarIconButton(
-                            onClick = { showDeleteConfirm = true },
+                            onClick = { collapseBalanceKeypad(); showDeleteConfirm = true },
                             icon = iconDelete,
                             contentDescription = tr("account.edit.delete"),
                             tint = MiuixTheme.colorScheme.error,
@@ -370,29 +452,34 @@ internal fun AccountEditPage(
             )
         },
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .imePadding(),
         ) {
-            CenteredContentBox {
-                LazyColumn(
-                    state = scrollController.listState,
-                    overscrollEffect = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
-                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = pageBottomPadding(innerPadding, 28.dp),
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                CenteredContentBox {
+                    LazyColumn(
+                        state = scrollController.listState,
+                        overscrollEffect = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollEndHaptic()
+                            .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                            .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = if (keypadVisible) 16.dp else pageBottomPadding(innerPadding, 28.dp),
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                     // 1. 基础信息 (aligned with Xiaoxing account_create_normal)
                     item(key = "section_basic") {
                         CardSection(title = tr("account.edit.section_basic")) {
@@ -404,20 +491,44 @@ internal fun AccountEditPage(
                                             label = if (selectedType == 7) tr("account.edit.name_borrow") else tr("account.edit.name"),
                                             useLabelAsPlaceholder = true,
                                             lineLimits = TextFieldLineLimits.SingleLine,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                         )
-                                        TextField(
-                                            state = balanceState,
-                                            label = when {
-                                                selectedType == 2 -> tr("account.edit.credit_debt")
-                                                isEditMode -> tr("account.edit.current_balance")
-                                                else -> tr("account.edit.initial_balance")
-                                            },
-                                            useLabelAsPlaceholder = true,
-                                            lineLimits = TextFieldLineLimits.SingleLine,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (keypadVisible) {
+                                                        Modifier.squircleBorder(1.5.dp, MiuixTheme.colorScheme.primary, 16.dp)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
+                                                .squircleClip(16.dp),
+                                        ) {
+                                            TextField(
+                                                state = balanceState,
+                                                label = when {
+                                                    selectedType == 2 -> tr("account.edit.credit_debt")
+                                                    isEditMode -> tr("account.edit.current_balance")
+                                                    else -> tr("account.edit.initial_balance")
+                                                },
+                                                useLabelAsPlaceholder = true,
+                                                readOnly = true,
+                                                lineLimits = TextFieldLineLimits.SingleLine,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .matchParentSize()
+                                                    .clickable {
+                                                        focusManager.clearFocus()
+                                                        keyboardController?.hide()
+                                                        activateBalanceKeypad()
+                                                    },
+                                            )
+                                        }
                                         if (selectedType == 2 || selectedType == 7) {
                                             Text(
                                                 text = tr(if (selectedType == 2) "account.edit.credit_debt_tip" else "account.edit.borrow_balance_tip"),
@@ -440,7 +551,7 @@ internal fun AccountEditPage(
                                                 cornerDp = 9,
                                             )
                                         },
-                                        onClick = { showIconPicker = true },
+                                        onClick = { collapseBalanceKeypad(); showIconPicker = true },
                                     )
                                     if (isEditMode && selectedType != 7) {
                                         AppDropdownPreference(
@@ -453,9 +564,11 @@ internal fun AccountEditPage(
                                                     selectedType = nextType
                                                     if (isEditMode && (prevType == 2) != (nextType == 2)) {
                                                         val shown = if (nextType == 2) -currentBalanceCents else currentBalanceCents
-                                                        balanceState.setTextAndPlaceCursorAtEnd(
-                                                            Money.format(shown, showSymbol = false, grouping = false),
-                                                        )
+                                                        val shownText = Money.format(shown, showSymbol = false, grouping = false)
+                                                        balanceState.setTextAndPlaceCursorAtEnd(shownText)
+                                                        balanceCalcState = balanceCalculatorStateFromText(shownText)
+                                                        balanceCalcMode = false
+                                                        balanceShowOperators = true
                                                     }
                                                 }
                                             },
@@ -464,6 +577,7 @@ internal fun AccountEditPage(
                                             title = tr("account.edit.custom_type_title"),
                                             summary = tr("account.edit.custom_type_summary"),
                                             onClick = {
+                                                collapseBalanceKeypad()
                                                 newGroupNameState.setTextAndPlaceCursorAtEnd("")
                                                 showNewGroupDialog = true
                                             },
@@ -505,7 +619,9 @@ internal fun AccountEditPage(
                                                 useLabelAsPlaceholder = true,
                                                 lineLimits = TextFieldLineLimits.SingleLine,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                             )
                                             TextField(
                                                 state = maxLimitState,
@@ -513,7 +629,9 @@ internal fun AccountEditPage(
                                                 useLabelAsPlaceholder = true,
                                                 lineLimits = TextFieldLineLimits.SingleLine,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                             )
                                             TextField(
                                                 state = billingState,
@@ -521,7 +639,9 @@ internal fun AccountEditPage(
                                                 useLabelAsPlaceholder = true,
                                                 lineLimits = TextFieldLineLimits.SingleLine,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                             )
                                             TextField(
                                                 state = repayState,
@@ -529,7 +649,9 @@ internal fun AccountEditPage(
                                                 useLabelAsPlaceholder = true,
                                                 lineLimits = TextFieldLineLimits.SingleLine,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                             )
                                         }
                                     }
@@ -550,6 +672,7 @@ internal fun AccountEditPage(
                                                 } else if (shareCandidates.isEmpty() && shareId == 0L) {
                                                     onShowNotice(tr("account.edit.credit_share_empty"))
                                                 } else {
+                                                    collapseBalanceKeypad()
                                                     showShareDialog = true
                                                 }
                                             },
@@ -612,7 +735,7 @@ internal fun AccountEditPage(
                                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                             )
                                         },
-                                        onClick = { showBooksDialog = true },
+                                        onClick = { collapseBalanceKeypad(); showBooksDialog = true },
                                     )
                                 }
                                 SwitchPreference(
@@ -652,7 +775,7 @@ internal fun AccountEditPage(
                                             }
                                         }
                                     },
-                                    onClick = { showExpirePicker = true },
+                                    onClick = { collapseBalanceKeypad(); showExpirePicker = true },
                                 )
                                 MiuixExpandableContent(expanded = expireDateMs > 0L && selectedType != 2) {
                                     AppDropdownPreference(
@@ -681,7 +804,9 @@ internal fun AccountEditPage(
                                         label = tr("account.edit.remark"),
                                         useLabelAsPlaceholder = true,
                                         lineLimits = TextFieldLineLimits.SingleLine,
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                     )
                                     if (selectedType != 0) {
                                         TextField(
@@ -690,7 +815,9 @@ internal fun AccountEditPage(
                                             useLabelAsPlaceholder = true,
                                             lineLimits = TextFieldLineLimits.SingleLine,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                         )
                                     }
                                     TextField(
@@ -698,7 +825,9 @@ internal fun AccountEditPage(
                                         label = tr("account.edit.other_info"),
                                         useLabelAsPlaceholder = true,
                                         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { if (it.isFocused) hideBalanceKeypadOnFocus() },
                                     )
                                 }
                             }
@@ -715,7 +844,84 @@ internal fun AccountEditPage(
                             Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
                         }
                     }
+                    }
                 }
+            }
+            if (keypadVisible) {
+                NumericKeypad(
+                    showOperators = balanceShowOperators,
+                    calcMode = balanceCalcMode,
+                    expression = balanceCalcState.expression,
+                    error = balanceCalcState.error,
+                    hapticEnabled = accountingSettings.keypadHaptic,
+                    reverseDigits = accountingSettings.keypadReverseDigits,
+                    largeSize = accountingSettings.keypadSizeLarge,
+                    onToggleCalculator = {
+                        if (balanceCalcMode) {
+                            if (balanceCalcState.hasPendingOperator) {
+                                if (!balanceCalcState.error) {
+                                    val evaluated = CalculatorEngine.equals(balanceCalcState)
+                                    if (!evaluated.error) {
+                                        applyBalanceCalcState(
+                                            if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated,
+                                        )
+                                    }
+                                }
+                            } else if (balanceCalcState.expression.isEmpty()) {
+                                applyBalanceCalcState(CalculatorState("0"))
+                            }
+                            balanceCalcMode = false
+                            balanceShowOperators = false
+                        } else if (balanceShowOperators) {
+                            balanceShowOperators = false
+                        } else {
+                            balanceCalcMode = true
+                            balanceShowOperators = true
+                        }
+                    },
+                    onDigit = { digit ->
+                        applyBalanceCalcState(CalculatorEngine.inputDigit(balanceCalcState, digit))
+                    },
+                    onDecimal = {
+                        applyBalanceCalcState(CalculatorEngine.inputDecimal(balanceCalcState))
+                    },
+                    onOperator = { op ->
+                        if (op == '-' && (balanceCalcState.expression.isEmpty() || balanceCalcState.expression == "0")) {
+                            applyBalanceCalcState(CalculatorState("-"))
+                        } else {
+                            if (!balanceCalcMode) balanceCalcMode = true
+                            if (!balanceShowOperators) balanceShowOperators = true
+                            applyBalanceCalcState(CalculatorEngine.inputOperator(balanceCalcState, op))
+                        }
+                    },
+                    onBackspace = {
+                        applyBalanceCalcState(CalculatorEngine.backspace(balanceCalcState))
+                    },
+                    onClear = {
+                        applyBalanceCalcState(if (balanceCalcMode) CalculatorState("") else CalculatorEngine.clear())
+                    },
+                    onSaveAgain = {},
+                    onEquals = {
+                        if (balanceCalcState.error) {
+                            onShowNotice(tr("detail.create.keypad_error"))
+                        } else {
+                            val evaluated = CalculatorEngine.equals(balanceCalcState)
+                            if (evaluated.error) {
+                                balanceCalcState = evaluated
+                                onShowNotice(tr("detail.create.keypad_error"))
+                            } else {
+                                applyBalanceCalcState(
+                                    if (evaluated.expression.isEmpty()) CalculatorState("0") else evaluated,
+                                )
+                                balanceCalcMode = false
+                                balanceShowOperators = true
+                            }
+                        }
+                    },
+                    onPrimaryAction = { confirmBalanceKeypad() },
+                    showSaveAgain = false,
+                    primaryActionLabel = tr("common.confirm"),
+                )
             }
         }
     }

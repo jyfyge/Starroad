@@ -1785,6 +1785,7 @@ internal fun StarroadApp(
                             books = books,
                             currentBookId = effectiveBookId,
                             masterRepo = masterDataRepository,
+                            accountingSettings = accountingSettings,
                             onBack = { backStack.removeLastOrNull() },
                             onSaved = {
                                 if (existing == null) {
