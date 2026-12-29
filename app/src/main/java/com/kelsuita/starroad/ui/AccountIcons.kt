@@ -104,7 +104,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("网络账户", "ic_acc_network", AccountIconGroup.GENERAL, Teal, "网", iconResCode = 1003),
         AccountIconSpec("投资账户", "ic_acc_investment", AccountIconGroup.GENERAL, Red, "投"),
         AccountIconSpec("虚拟账户", "ic_acc_virtual", AccountIconGroup.GENERAL, Indigo, "虚"),
-        AccountIconSpec("债务", "ic_acc_borrow", AccountIconGroup.GENERAL, Crimson, "债"),
+        AccountIconSpec("借贷", "ic_acc_borrow", AccountIconGroup.GENERAL, Crimson, "借", aliases = listOf("债务")),
         AccountIconSpec("公积金", "ic_acc_gjj", AccountIconGroup.GENERAL, Blue, "公"),
         AccountIconSpec("医保", "ic_acc_medicare", AccountIconGroup.GENERAL, Emerald, "医"),
         AccountIconSpec("加油", "ic_acc_fuel", AccountIconGroup.GENERAL, Orange, "油"),
@@ -178,7 +178,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("湖北银行", "ic_acc_bank_hubei", AccountIconGroup.BANK, Red, "鄂", iconResCode = 127),
         AccountIconSpec("哈尔滨银行", "ic_acc_bank_hrbb", AccountIconGroup.BANK, Orange, "哈", iconResCode = 105),
         AccountIconSpec("汇丰银行", "ic_acc_bank_hsbc", AccountIconGroup.BANK, Crimson, "汇", iconResCode = 126),
-        AccountIconSpec("华融湘江银行", "ic_acc_bank_hrxj", AccountIconGroup.BANK, Red, "湘", iconResCode = 112),
+        AccountIconSpec("湖南银行", "ic_acc_bank_hrxj", AccountIconGroup.BANK, Red, "湘", iconResCode = 112, aliases = listOf("华融湘江银行")),
         AccountIconSpec("杭州银行", "ic_acc_bank_hzbank", AccountIconGroup.BANK, Sky, "杭", iconResCode = 8),
         AccountIconSpec("恒丰银行", "ic_acc_bank_egbank", AccountIconGroup.BANK, Amber, "恒", iconResCode = 9),
         AccountIconSpec("花旗银行", "ic_acc_bank_citi", AccountIconGroup.BANK, DeepBlue, "花", iconResCode = 106),
@@ -214,7 +214,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("西安银行", "ic_acc_bank_xab", AccountIconGroup.BANK, Red, "西", iconResCode = 101),
         AccountIconSpec("厦门银行", "ic_acc_bank_xmccb", AccountIconGroup.BANK, Blue, "厦", iconResCode = 110),
         AccountIconSpec("兴业银行", "ic_acc_bank_cib", AccountIconGroup.BANK, DeepBlue, "兴", iconResCode = 22),
-        AccountIconSpec("邮政储蓄", "ic_acc_bank_psbc", AccountIconGroup.BANK, Emerald, "邮", iconResCode = 23),
+        AccountIconSpec("邮政储蓄", "ic_acc_bank_psbc", AccountIconGroup.BANK, Emerald, "邮", iconResCode = 23, aliases = listOf("邮储银行", "中国邮政储蓄银行")),
         AccountIconSpec("众邦银行", "ic_acc_bank_zbank", AccountIconGroup.BANK, Blue, "众", iconResCode = 124),
         AccountIconSpec("珠海华润银行", "ic_acc_bank_crbank", AccountIconGroup.BANK, Orange, "润", iconResCode = 132),
         AccountIconSpec("招商银行", "ic_acc_bank_cmb", AccountIconGroup.BANK, Crimson, "招", iconResCode = 24),
@@ -252,7 +252,7 @@ internal object AccountIconRegistry {
         4 -> byName["投资账户"]!!
         5 -> byName["储值卡"]!!
         6 -> byName["虚拟账户"]!!
-        7 -> byName["债务"]!!
+        7 -> byName["借贷"]!!
         else -> byName["自定义"]!!
     }
 
@@ -315,7 +315,7 @@ internal object AccountIconRegistry {
         "湖北银行" to 127,
         "哈尔滨银行" to 105,
         "汇丰银行" to 126,
-        "华融湘江银行" to 112,
+        "湖南银行" to 112,
         "杭州银行" to 8,
         "恒丰银行" to 9,
         "花旗银行" to 106,
@@ -367,6 +367,13 @@ internal object AccountIconRegistry {
         "京东白条" to 502,
         "美团月付" to 501,
         "抖音月付" to 503,
+        "分付" to 1037,
+        "借呗" to 1011,
+        "微粒贷" to 0,
+        "网商贷" to 1023,
+        "百度有钱花" to 1020,
+        "360借条" to 1014,
+        "小鹅花钱" to 1021,
     )
 
     val internetPresets: List<Pair<String, Int>> = listOf(
@@ -374,37 +381,19 @@ internal object AccountIconRegistry {
         "余额宝" to 1015,
         "微信钱包" to 1001,
         "零钱通" to 1016,
-        "分付" to 1037,
         "QQ钱包" to 1002,
         "云闪付" to 1004,
         "数字人民币" to 1017,
         "翼支付" to 1013,
         "多多钱包" to 1005,
         "余利宝" to 1012,
-        "网商贷" to 1023,
         "支付宝小荷包" to 1008,
-        "饿了么" to 1032,
         "蚂蚁财富" to 1036,
         "东方财富" to 1035,
         "京东金融" to 1033,
         "京东小金库" to 1034,
         "度小满" to 1009,
-        "百度有钱花" to 1020,
-        "360借条" to 1014,
-        "小鹅花钱" to 1021,
         "挖财" to 1030,
-        "抖音" to 1006,
-        "快手" to 1007,
-        "哔哩哔哩" to 1018,
-        "微博" to 1019,
-        "唯品会" to 1022,
-        "永辉" to 1024,
-        "苏宁" to 1025,
-        "小米" to 1029,
-        "华为" to 1031,
-        "中国移动" to 1026,
-        "中国联通" to 1027,
-        "中国电信" to 1028,
     )
 }
 

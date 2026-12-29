@@ -103,6 +103,10 @@ class CategoryCatalogAndIconsTest {
         assertEquals("ic_acc_alipay", AccountIconRegistry.resolveSpec(null, 1000, 3).resName)
         assertEquals("ic_acc_huabei", AccountIconRegistry.resolveSpec("花呗", 500, 2).resName)
         assertEquals("ic_acc_dou_fenqi", AccountIconRegistry.resolveSpec("抖音月付", 503, 2).resName)
+        assertEquals("ic_acc_bank_hrxj", AccountIconRegistry.resolveSpec("华融湘江银行", 0, 1).resName)
+        assertEquals("ic_acc_bank_hrxj", AccountIconRegistry.resolveSpec("湖南银行", 112, 1).resName)
+        assertEquals("ic_acc_borrow", AccountIconRegistry.resolveSpec("债务", 0, 7).resName)
+        assertEquals("借贷", AccountIconRegistry.defaultForType(7).name)
         assertEquals("ic_acc_cash", AccountIconRegistry.resolveSpec(null, 0, 0).resName)
 
         // All preset lists resolve cleanly to non-fallback entries
@@ -110,7 +114,12 @@ class CategoryCatalogAndIconsTest {
             assertEquals(bank, AccountIconRegistry.resolveSpec(bank, code, 1).name)
         }
         AccountIconRegistry.creditTopPresets.forEach { (label, code) ->
-            assertEquals(code, AccountIconRegistry.resolveSpec(label, code, 2).iconResCode)
+            val spec = AccountIconRegistry.resolveSpec(label, code, 2)
+            if (code != 0) {
+                assertEquals(code, spec.iconResCode)
+            } else {
+                assertEquals(label, spec.name)
+            }
         }
         AccountIconRegistry.internetPresets.forEach { (label, code) ->
             assertEquals(code, AccountIconRegistry.resolveSpec(label, code, 3).iconResCode)
