@@ -391,7 +391,19 @@ private data class AccountPresetEntry(
     val prefillName: String,
     val iconName: String,
     val iconRes: Int,
+    val searchTerms: List<String> = emptyList(),
 )
+
+private fun formatBankPresetName(
+    bank: String,
+    isCredit: Boolean,
+    debitSuffix: String,
+    creditCardSuffix: String,
+): String {
+    val prefix = if (bank == "邮政储蓄") "邮储银行" else bank
+    val suffix = if (isCredit) creditCardSuffix else debitSuffix
+    return "$prefix$suffix"
+}
 
 /**
  * Xiaoxing Step 2 (`AccountBankSelectActivity`): searchable list of banks or internet platforms
@@ -418,46 +430,44 @@ internal fun AccountBankSelectPage(
             else -> tr("accounts.group.custom")
         }
     }
-    val customLabel = tr("account.create.custom_preset")
+    val debitSuffix = tr("accounts.group.debit")
+    val creditCardSuffix = tr("account.create.credit_card_suffix")
+    val defaultSpec = remember(accountType) { AccountIconRegistry.defaultForType(accountType) }
 
-    val presets = remember(accountType, typeLabel, customLabel) {
+    val presets = remember(accountType, debitSuffix, creditCardSuffix) {
         when (accountType) {
-            1 -> buildList {
-                AccountIconRegistry.bankPresets.forEach { (bank, code) ->
-                    val fullName = "$bank$typeLabel"
-                    add(AccountPresetEntry(fullName, fullName, bank, code))
-                }
-                add(AccountPresetEntry(customLabel, "", AccountIconRegistry.defaultForType(1).name, 28))
+            1 -> AccountIconRegistry.bankPresets.map { (bank, code) ->
+                val fullName = formatBankPresetName(bank, isCredit = false, debitSuffix = debitSuffix, creditCardSuffix = creditCardSuffix)
+                val spec = AccountIconRegistry.resolveSpec(bank, code, 1)
+                AccountPresetEntry(fullName, fullName, bank, code, spec.aliases)
             }
             2 -> buildList {
-                val creditSuffix = tr("accounts.group.credit")
                 AccountIconRegistry.creditTopPresets.forEach { (label, code) ->
                     val spec = AccountIconRegistry.resolveSpec(label, code, 2)
-                    add(AccountPresetEntry(label, label, spec.name, code))
+                    add(AccountPresetEntry(label, label, spec.name, code, spec.aliases))
                 }
                 AccountIconRegistry.bankPresets.forEach { (bank, code) ->
-                    val fullName = "$bank$creditSuffix"
-                    add(AccountPresetEntry(fullName, fullName, bank, code))
+                    val fullName = formatBankPresetName(bank, isCredit = true, debitSuffix = debitSuffix, creditCardSuffix = creditCardSuffix)
+                    val spec = AccountIconRegistry.resolveSpec(bank, code, 2)
+                    add(AccountPresetEntry(fullName, fullName, bank, code, spec.aliases))
                 }
-                add(AccountPresetEntry(customLabel, "", AccountIconRegistry.defaultForType(2).name, 28))
             }
-            3 -> buildList {
-                AccountIconRegistry.internetPresets.forEach { (label, code) ->
-                    val spec = AccountIconRegistry.resolveSpec(label, code, 3)
-                    add(AccountPresetEntry(label, label, spec.name, code))
-                }
-                add(AccountPresetEntry(customLabel, "", AccountIconRegistry.defaultForType(3).name, 1003))
+            3 -> AccountIconRegistry.internetPresets.map { (label, code) ->
+                val spec = AccountIconRegistry.resolveSpec(label, code, 3)
+                AccountPresetEntry(label, label, spec.name, code, spec.aliases)
             }
-            else -> listOf(
-                AccountPresetEntry(customLabel, "", AccountIconRegistry.defaultForType(accountType).name, 0),
-            )
+            else -> emptyList()
         }
     }
 
     val query = searchState.text.toString().trim()
     val filtered = remember(presets, query) {
         if (query.isEmpty()) presets
-        else presets.filter { it.displayName.contains(query, ignoreCase = true) || it.iconName.contains(query, ignoreCase = true) }
+        else presets.filter { preset ->
+            preset.displayName.contains(query, ignoreCase = true) ||
+                preset.iconName.contains(query, ignoreCase = true) ||
+                preset.searchTerms.any { it.contains(query, ignoreCase = true) }
+        }
     }
 
     Scaffold(
@@ -509,19 +519,41 @@ internal fun AccountBankSelectPage(
                         )
                     }
 
-                    if (filtered.isEmpty()) {
-                        item(key = "preset_empty") {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = tr("picker.empty"),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    item(key = "preset_custom_top") {
+                        val useQueryPrefill = query.isNotEmpty() && filtered.isEmpty()
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            BasicComponent(
+                                title = if (useQueryPrefill) {
+                                    tr("account.create.custom_preset_with_query", query)
+                                } else {
+                                    tr("account.create.custom_preset")
+                                },
+                                summary = tr(
+                                    if (useQueryPrefill) "account.create.custom_preset_query_sub"
+                                    else "account.create.custom_preset_sub",
+                                ),
+                                startAction = {
+                                    AccountIconSpecBadge(spec = defaultSpec, sizeDp = 34, cornerDp = 10)
+                                },
+                                endActions = {
+                                    Icon(
+                                        imageVector = iconChevronForward,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                     )
-                                }
-                            }
+                                },
+                                onClick = {
+                                    onSelectPreset(
+                                        if (useQueryPrefill) query else "",
+                                        defaultSpec.name,
+                                        defaultSpec.iconResCode ?: 0,
+                                    )
+                                },
+                            )
                         }
-                    } else {
+                    }
+
+                    if (filtered.isNotEmpty()) {
                         item(key = "preset_list_card") {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                                 filtered.forEach { preset ->
