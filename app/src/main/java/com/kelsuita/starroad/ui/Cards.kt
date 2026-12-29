@@ -560,6 +560,10 @@ internal fun CenteredContentBox(
     }
 }
 
+/** Picks a readable foreground (black or white) for an arbitrary solid background color. */
+internal fun readableOnColor(background: Color): Color =
+    if (background.luminance() > 0.38f) Color.Black else Color.White
+
 @Composable
 internal fun ColoredSymbolBadge(
     icon: ImageVector,

@@ -138,6 +138,7 @@ internal fun BookPickerSheet(
                                     sizeDp = 32,
                                     iconSizeDp = 18,
                                     cornerDp = 9,
+                                    tint = if (selected) MiuixTheme.colorScheme.onPrimary else Color.White,
                                 )
                             },
                             endActions = {

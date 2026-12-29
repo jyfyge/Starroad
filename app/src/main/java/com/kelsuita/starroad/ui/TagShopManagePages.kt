@@ -431,7 +431,7 @@ internal fun TagManagePage(
                                         BasicComponent(
                                             title = tag.name,
                                             startAction = {
-                                                ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 30, 16, 8)
+                                                ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 30, 16, 8, tint = TagColorPalette.onColor(tag.color))
                                             },
                                             endActions = {
                                                 Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
@@ -462,7 +462,7 @@ internal fun TagManagePage(
                                                                 onCheckedChange = { handleTagTap(tag) },
                                                             )
                                                         }
-                                                        ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 30, 16, 8)
+                                                        ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 30, 16, 8, tint = TagColorPalette.onColor(tag.color))
                                                     }
                                                 },
                                                 onClick = { handleTagTap(tag) },
