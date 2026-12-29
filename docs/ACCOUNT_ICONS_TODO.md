@@ -1,8 +1,8 @@
 # 账户图标清单（Starroad）
 
-本清单列出星程（Starroad）对齐小星记账账户图标体系的全部 **125 个内置图标**（已移除 `360借条`、`挖财`，新增卡组织 `银联`，`饿了么` 更名为 `淘宝闪购` 并保留别名，`Dou分期` 更名为 `抖音月付` 并保留别名），**已 100% 补齐（0 缺失）**：
+本清单列出星程（Starroad）对齐小星记账账户图标体系的全部 **126 个内置图标**（已移除 `360借条`、`挖财`，新增 `渣打银行` 与卡组织 `银联`，`饿了么` 更名为 `淘宝闪购` 并保留别名，`Dou分期` 更名为 `抖音月付` 并保留别名），**已 100% 补齐（0 缺失）**：
 
-- **已补齐独立矢量品牌图标**：`111` 个（存放在 `app/src/main/res/drawable-nodpi/`，一类一文件互不复用；含部分源自 [SVGLOGO](https://github.com/HeyHuazi/SVGLOGO)（MIT）的国内品牌与城商行矢量 LOGO）
+- **已补齐独立矢量品牌图标**：`112` 个（存放在 `app/src/main/res/drawable-nodpi/`，一类一文件互不复用；含部分源自 [SVGLOGO](https://github.com/HeyHuazi/SVGLOGO)（MIT）的国内品牌与城商行矢量 LOGO）
 - **原生 Miuix 矢量符号**：`14` 个（通用账户类型，含公积金 `RealEstateAgency`、医保 `MedicalIdCard`）
 - **待补齐品牌图标**：`0` 个
 
@@ -89,7 +89,7 @@
 
 ---
 
-## 三、银行与卡组织图标（共 68 个：全部已补齐）
+## 三、银行与卡组织图标（共 69 个：全部已补齐）
 
 | # | Drawable 资源名 | 预设名 (`icon`) | 兼容 `iconRes` | 状态 |
 |---:|---|---|---:|---|
@@ -150,14 +150,15 @@
 | 55 | `ic_acc_bank_psbc` | 邮政储蓄（别名：邮储银行、中国邮政储蓄银行） | `23` | 已补齐 |
 | 56 | `ic_acc_bank_zbank` | 众邦银行 | `124` | 已补齐 |
 | 57 | `ic_acc_bank_crbank` | 珠海华润银行 | `132` | 已补齐 |
-| 58 | `ic_acc_bank_cmb` | 招商银行 | `24` | 已补齐 |
-| 59 | `ic_acc_bank_czbank` | 浙商银行 | `25` | 已补齐 |
-| 60 | `ic_acc_bank_boc` | 中国银行 | `26` | 已补齐 |
-| 61 | `ic_acc_bank_citic` | 中信银行 | `27` | 已补齐 |
-| 62 | `ic_acc_bank_zybank` | 中原银行 | `100` | 已补齐 |
-| 63 | `ic_acc_bank_zzbank` | 郑州银行 | `111` | 已补齐 |
-| 64 | `ic_acc_card_unionpay` | 银联 | — | 已补齐 |
-| 65 | `ic_acc_card_mastercard` | 万事达卡 | — | 已补齐 |
-| 66 | `ic_acc_card_amex` | 美国运通 | — | 已补齐 |
-| 67 | `ic_acc_card_visa` | VISA | — | 已补齐 |
-| 68 | `ic_acc_card_jcb` | JCB | — | 已补齐 |
+| 58 | `ic_acc_bank_scb` | 渣打银行 | — | 已补齐 |
+| 59 | `ic_acc_bank_cmb` | 招商银行 | `24` | 已补齐 |
+| 60 | `ic_acc_bank_czbank` | 浙商银行 | `25` | 已补齐 |
+| 61 | `ic_acc_bank_boc` | 中国银行 | `26` | 已补齐 |
+| 62 | `ic_acc_bank_citic` | 中信银行 | `27` | 已补齐 |
+| 63 | `ic_acc_bank_zybank` | 中原银行 | `100` | 已补齐 |
+| 64 | `ic_acc_bank_zzbank` | 郑州银行 | `111` | 已补齐 |
+| 65 | `ic_acc_card_unionpay` | 银联 | — | 已补齐 |
+| 66 | `ic_acc_card_mastercard` | 万事达卡 | — | 已补齐 |
+| 67 | `ic_acc_card_amex` | 美国运通 | — | 已补齐 |
+| 68 | `ic_acc_card_visa` | VISA | — | 已补齐 |
+| 69 | `ic_acc_card_jcb` | JCB | — | 已补齐 |

@@ -154,7 +154,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("中国联通", "ic_acc_cucc", AccountIconGroup.INTERNET, Red, "联", iconResCode = 1027),
         AccountIconSpec("中国电信", "ic_acc_ctcc", AccountIconGroup.INTERNET, DeepBlue, "电", iconResCode = 1028),
 
-        // ── 银行与卡组织 (68) ──
+        // ── 银行与卡组织 (69) ──
         AccountIconSpec("包商银行", "ic_acc_bank_baoshang", AccountIconGroup.BANK, Red, "包"),
         AccountIconSpec("北京银行", "ic_acc_bank_bob", AccountIconGroup.BANK, Red, "京", iconResCode = 1),
         AccountIconSpec("百信银行", "ic_acc_bank_aibank", AccountIconGroup.BANK, DeepBlue, "百", iconResCode = 121),
@@ -212,6 +212,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("邮政储蓄", "ic_acc_bank_psbc", AccountIconGroup.BANK, Emerald, "邮", iconResCode = 23, aliases = listOf("邮储银行", "中国邮政储蓄银行")),
         AccountIconSpec("众邦银行", "ic_acc_bank_zbank", AccountIconGroup.BANK, Blue, "众", iconResCode = 124),
         AccountIconSpec("珠海华润银行", "ic_acc_bank_crbank", AccountIconGroup.BANK, Orange, "润", iconResCode = 132),
+        AccountIconSpec("渣打银行", "ic_acc_bank_scb", AccountIconGroup.BANK, Color(0xFF0D6A9E), "渣", aliases = listOf("Standard Chartered")),
         AccountIconSpec("招商银行", "ic_acc_bank_cmb", AccountIconGroup.BANK, Crimson, "招", iconResCode = 24),
         AccountIconSpec("浙商银行", "ic_acc_bank_czbank", AccountIconGroup.BANK, Red, "浙", iconResCode = 25),
         AccountIconSpec("中国银行", "ic_acc_bank_boc", AccountIconGroup.BANK, Crimson, "中", iconResCode = 26),
@@ -350,6 +351,7 @@ internal object AccountIconRegistry {
         "邮政储蓄" to 23,
         "众邦银行" to 124,
         "珠海华润银行" to 132,
+        "渣打银行" to 0,
         "招商银行" to 24,
         "浙商银行" to 25,
         "中国银行" to 26,
@@ -439,6 +441,7 @@ internal object AccountIconRegistry {
         "厦门银行" to "xiamen",
         "兴业银行" to "xingye",
         "邮政储蓄" to "youchu",
+        "渣打银行" to "zhada",
         "招商银行" to "zhaoshang",
         "浙商银行" to "zheshang",
         "郑州银行" to "zhengzhou",
