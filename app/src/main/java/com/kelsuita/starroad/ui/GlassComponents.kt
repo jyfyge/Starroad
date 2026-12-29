@@ -449,9 +449,12 @@ internal fun MiuixExpandableContent(
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
     ) {
-        Column {
+        Column(Modifier.fillMaxWidth()) {
             val columnScope = this
-            DividedVerticalLayout(showDividers = showDividers) {
+            DividedVerticalLayout(
+                showDividers = showDividers,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 columnScope.content()
             }
         }

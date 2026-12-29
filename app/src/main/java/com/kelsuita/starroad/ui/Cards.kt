@@ -216,7 +216,10 @@ internal fun Card(
     ) {
         if (useDividedLayout) {
             val columnScope = this
-            DividedVerticalLayout(showDividers = activeDividers) {
+            DividedVerticalLayout(
+                showDividers = activeDividers,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 columnScope.content()
             }
         } else {
@@ -257,7 +260,10 @@ internal fun Card(
     ) {
         if (useDividedLayout) {
             val columnScope = this
-            DividedVerticalLayout(showDividers = activeDividers) {
+            DividedVerticalLayout(
+                showDividers = activeDividers,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 columnScope.content()
             }
         } else {
@@ -288,7 +294,10 @@ internal fun GlassCard(
     ) {
         if (useDividedLayout) {
             val columnScope = this
-            DividedVerticalLayout(showDividers = activeDividers) {
+            DividedVerticalLayout(
+                showDividers = activeDividers,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 columnScope.content()
             }
         } else {

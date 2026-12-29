@@ -331,18 +331,17 @@ internal fun SettingsSearchOverlay(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = LocalDividerConfig.current.showOtherOption,
                             ) {
-                                Column(Modifier.fillMaxWidth()) {
-                                    quickJumpEntries.forEach { entry ->
-                                        SettingsSearchResultRow(
-                                            root = settingsDisplayRoot(entry.route),
-                                            entry = entry,
-                                            query = "",
-                                            showIcon = true,
-                                            showIcons = showIcons,
-                                            onClick = { selectEntry(entry) },
-                                        )
-                                    }
+                                quickJumpEntries.forEach { entry ->
+                                    SettingsSearchResultRow(
+                                        root = settingsDisplayRoot(entry.route),
+                                        entry = entry,
+                                        query = "",
+                                        showIcon = true,
+                                        showIcons = showIcons,
+                                        onClick = { selectEntry(entry) },
+                                    )
                                 }
                             }
                         }
@@ -388,18 +387,17 @@ internal fun SettingsSearchOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
+                            showDividers = LocalDividerConfig.current.showOtherOption,
                         ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                groupEntries.forEachIndexed { idx, entry ->
-                                    SettingsSearchResultRow(
-                                        root = root,
-                                        entry = entry,
-                                        query = trimmed,
-                                        showIcon = idx == 0,
-                                        showIcons = showIcons,
-                                        onClick = { selectEntry(entry) },
-                                    )
-                                }
+                            groupEntries.forEachIndexed { idx, entry ->
+                                SettingsSearchResultRow(
+                                    root = root,
+                                    entry = entry,
+                                    query = trimmed,
+                                    showIcon = idx == 0,
+                                    showIcons = showIcons,
+                                    onClick = { selectEntry(entry) },
+                                )
                             }
                         }
                     }

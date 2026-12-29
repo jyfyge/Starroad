@@ -171,6 +171,11 @@ internal fun <T : Any> DragReorderCard(
                 .fillMaxWidth()
                 .drawWithContent {
                     if (activeDividers) {
+                        // Read drag/order state so draw phase invalidates even when total height is unchanged.
+                        @Suppress("UNUSED_VARIABLE")
+                        val dragState = draggingKey to settlingKey
+                        @Suppress("UNUSED_VARIABLE")
+                        val orderState = effectiveKeys
                         val ys = dividerYsHolder.ys
                         if (ys.isNotEmpty() && size.width > dividerInsetPx * 2f) {
                             for (i in ys.indices) {
