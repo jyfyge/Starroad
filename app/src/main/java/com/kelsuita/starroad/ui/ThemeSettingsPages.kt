@@ -18,8 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +57,7 @@ import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.Spec2025SupportedPaletteStyles
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.effectiveFloatingNavBarStyle
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
@@ -68,6 +72,9 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -404,22 +411,30 @@ internal fun NavigationBarSettingsPage(
     navItems: List<Pair<String, ImageVector>>,
     dark: Boolean,
     onUpdateAppearance: (Appearance) -> Unit,
+    onOpenMochiRail: () -> Unit = {},
+    onOpenMochiTabBar: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
+    val previewSurface = MiuixTheme.colorScheme.surfaceContainerHigh
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     var previewIndex by remember { mutableIntStateOf(0) }
-    val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2 && blurActive
-    val previewBackdrop = if (blurActive && !useLiquidPreview) {
-        rememberLayerBackdrop(backgroundColor = pageBackground)
+    val effectiveStyle = effectiveFloatingNavBarStyle(appearance.floatingNavBarStyle, blurActive)
+    val useLiquidPreview = appearance.floatingNavBar && effectiveStyle == 2 && blurActive
+    val useMochiPreview = appearance.floatingNavBar && effectiveStyle == 3 && blurActive
+    val previewBackdrop = if (blurActive && !useLiquidPreview && !useMochiPreview) {
+        rememberLayerBackdrop(backgroundColor = previewSurface)
     } else null
-    val previewLiquidBackdrop = if (blurActive && useLiquidPreview) {
+    val previewLiquidBackdrop = if (useLiquidPreview) {
         rememberLiquidLayerBackdrop {
-            drawRect(pageBackground)
+            drawRect(previewSurface)
             drawContent()
         }
+    } else null
+    val previewMochiBackdrop = if (useMochiPreview) {
+        rememberMochiBackdrop(background = previewSurface)
     } else null
 
     Scaffold(
@@ -464,15 +479,18 @@ internal fun NavigationBarSettingsPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(148.dp)
-                                .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 16.dp),
+                                .squircleSurface(previewSurface, 16.dp)
+                                .squircleClip(16.dp),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
+                                    .background(previewSurface)
                                     .then(
                                         when {
                                             previewBackdrop != null -> Modifier.layerBackdrop(previewBackdrop)
                                             previewLiquidBackdrop != null -> Modifier.liquidLayerBackdrop(previewLiquidBackdrop)
+                                            previewMochiBackdrop != null -> Modifier.mochiBackdropSource(previewMochiBackdrop)
                                             else -> Modifier
                                         },
                                     ),
@@ -488,11 +506,15 @@ internal fun NavigationBarSettingsPage(
                                     selectedIndex = previewIndex,
                                     onSelect = { previewIndex = it },
                                     floating = appearance.floatingNavBar,
-                                    style = if (blurActive) appearance.floatingNavBarStyle else 0,
+                                    style = appearance.floatingNavBarStyle,
                                     selectedColor = MiuixTheme.colorScheme.primary,
                                     background = MiuixTheme.colorScheme.surface,
                                     backdrop = previewBackdrop,
                                     liquidBackdrop = previewLiquidBackdrop,
+                                    mochiBackdrop = previewMochiBackdrop,
+                                    blurActive = blurActive,
+                                    mochiIconOnly = appearance.mochiTabBarIconOnly,
+                                    mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
                                     isDark = dark,
                                     liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
                                     defaultWindowInsetsPadding = false,
@@ -510,32 +532,380 @@ internal fun NavigationBarSettingsPage(
                             checked = appearance.floatingNavBar,
                             onCheckedChange = { onUpdateAppearance(appearance.copy(floatingNavBar = it)) },
                         )
-                        AnimatedVisibility(visible = appearance.floatingNavBar) {
-                            Column {
-                                val styleItems = if (blurActive) {
+                        AnimatedVisibility(
+                            visible = appearance.floatingNavBar,
+                            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                        ) {
+                            OptionDividerColumn {
+                                val styleOptions = if (blurActive) {
                                     listOf(
-                                        tr("theme.nav_style_miuix"),
-                                        tr("theme.nav_style_glass"),
-                                        tr("theme.nav_style_liquid_glass"),
+                                        0 to tr("theme.nav_style_miuix"),
+                                        1 to tr("theme.nav_style_glass"),
+                                        2 to tr("theme.nav_style_liquid_glass"),
+                                        3 to tr("theme.nav_style_mochi"),
                                     )
                                 } else {
-                                    listOf(tr("theme.nav_style_miuix"))
+                                    listOf(
+                                        0 to tr("theme.nav_style_miuix"),
+                                        1 to tr("theme.nav_style_glass"),
+                                        3 to tr("theme.nav_style_mochi"),
+                                    )
                                 }
                                 AppDropdownPreference(
                                     title = tr("settings.floating_bar_style"),
                                     modifier = Modifier.preferenceFlashTarget("nav.floating_style"),
                                     summary = if (!blurActive) tr("theme.nav_style_blur_hint") else null,
-                                    items = styleItems,
-                                    selectedIndex = if (blurActive) appearance.floatingNavBarStyle.coerceIn(0, 2) else 0,
+                                    items = styleOptions.map { it.second },
+                                    selectedIndex = styleOptions.indexOfFirst { it.first == effectiveStyle }.coerceAtLeast(0),
                                     onSelectedIndexChange = { idx ->
-                                        onUpdateAppearance(appearance.copy(floatingNavBarStyle = idx))
+                                        val chosenStyle = styleOptions.getOrNull(idx)?.first ?: 0
+                                        onUpdateAppearance(appearance.copy(floatingNavBarStyle = chosenStyle))
                                     },
                                 )
+                                AnimatedVisibility(
+                                    visible = effectiveStyle == 3,
+                                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                                ) {
+                                    OptionDividerColumn {
+                                        ArrowPreference(
+                                            title = tr("theme.mochi_rail_title"),
+                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_rail_entry"),
+                                            summary = tr("theme.mochi_rail_summary"),
+                                            onClick = onOpenMochiRail,
+                                        )
+                                        ArrowPreference(
+                                            title = tr("theme.mochi_tabbar_title"),
+                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_entry"),
+                                            summary = tr("theme.mochi_tabbar_summary"),
+                                            onClick = onOpenMochiTabBar,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MochiNavigationRailSettingsPage(
+    appearance: Appearance,
+    navItems: List<Pair<String, ImageVector>>,
+    dark: Boolean,
+    onUpdateAppearance: (Appearance) -> Unit,
+    onBack: () -> Unit,
+) {
+    val blurActive = LocalBlurActive.current
+    var previewIndex by remember { mutableIntStateOf(0) }
+    val safePreviewIndex = previewIndex.coerceIn(0, (navItems.size - 1).coerceAtLeast(0))
+
+    val presetOptions = remember(Languages.current) {
+        listOf(
+            tr("theme.mochi_rail_preset_pill") to MochiNavigationRailDefaults.PillPreset.toStarroadConfig(),
+            tr("theme.mochi_rail_preset_tile") to MochiNavigationRailDefaults.TilePreset.toStarroadConfig(),
+            tr("theme.mochi_rail_preset_floating") to MochiNavigationRailDefaults.FloatingPreset.toStarroadConfig(),
+            tr("theme.mochi_rail_preset_icon_only") to MochiNavigationRailDefaults.IconOnlyPreset.toStarroadConfig(),
+            tr("theme.mochi_rail_preset_accent_only") to MochiNavigationRailDefaults.AccentOnlyPreset.toStarroadConfig(),
+        )
+    }
+    val currentConfig = MochiRailPresetConfig(
+        style = appearance.mochiRailStyle,
+        indicator = appearance.mochiRailIndicator,
+        labelMode = appearance.mochiRailLabelMode,
+        solidSelected = appearance.mochiRailSolidSelected,
+    )
+
+    SettingsScaffold(
+        title = tr("theme.mochi_rail_title"),
+        onBack = onBack,
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = AppCardRadius,
+            insideMargin = PaddingValues(12.dp),
+            showDividers = false,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp)
+                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 16.dp)
+                    .squircleClip(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MochiSideNavigationRail(
+                    items = navItems,
+                    selectedIndex = safePreviewIndex,
+                    onSelect = { previewIndex = it },
+                    selectedColor = MiuixTheme.colorScheme.primary,
+                    isDark = dark,
+                    blurActive = blurActive,
+                    railStyle = appearance.mochiRailStyle,
+                    railIndicator = appearance.mochiRailIndicator,
+                    railLabelMode = appearance.mochiRailLabelMode,
+                    solidSelected = appearance.mochiRailSolidSelected,
+                    showDividers = appearance.mochiRailShowDividers,
+                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                    applyWindowInsets = false,
+                    modifier = Modifier.fillMaxHeight(),
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val activeItem = navItems.getOrNull(safePreviewIndex)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (activeItem != null) {
+                            Icon(
+                                imageVector = activeItem.second,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = activeItem.first,
+                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1.4f)
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1.4f)
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        CardSection(tr("theme.mochi_rail_presets")) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
+                insideMargin = PaddingValues(12.dp),
+                showDividers = false,
+            ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    presetOptions.forEach { (label, preset) ->
+                        ActionCapsule(
+                            label = label,
+                            selected = currentConfig == preset,
+                            onClick = {
+                                onUpdateAppearance(
+                                    appearance.copy(
+                                        mochiRailStyle = preset.style,
+                                        mochiRailIndicator = preset.indicator,
+                                        mochiRailLabelMode = preset.labelMode,
+                                        mochiRailSolidSelected = preset.solidSelected,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        CardSection(tr("theme.mochi_rail_appearance")) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                AppDropdownPreference(
+                    title = tr("theme.mochi_rail_container"),
+                    items = listOf(
+                        tr("theme.mochi_rail_container_docked"),
+                        tr("theme.mochi_rail_container_floating"),
+                    ),
+                    selectedIndex = appearance.mochiRailStyle.coerceIn(0, 1),
+                    onSelectedIndexChange = { idx ->
+                        onUpdateAppearance(appearance.copy(mochiRailStyle = idx))
+                    },
+                )
+                AppDropdownPreference(
+                    title = tr("theme.mochi_rail_indicator"),
+                    items = listOf(
+                        tr("theme.mochi_rail_indicator_pill"),
+                        tr("theme.mochi_rail_indicator_tile"),
+                    ),
+                    selectedIndex = appearance.mochiRailIndicator.coerceIn(0, 1),
+                    onSelectedIndexChange = { idx ->
+                        onUpdateAppearance(appearance.copy(mochiRailIndicator = idx))
+                    },
+                )
+                AppDropdownPreference(
+                    title = tr("theme.mochi_rail_labels"),
+                    items = listOf(
+                        tr("theme.mochi_rail_labels_all"),
+                        tr("theme.mochi_rail_labels_selected"),
+                        tr("theme.mochi_rail_labels_icon_only"),
+                    ),
+                    selectedIndex = appearance.mochiRailLabelMode.coerceIn(0, 2),
+                    onSelectedIndexChange = { idx ->
+                        onUpdateAppearance(appearance.copy(mochiRailLabelMode = idx))
+                    },
+                )
+                SwitchPreference(
+                    title = tr("theme.mochi_rail_solid_selected"),
+                    checked = appearance.mochiRailSolidSelected,
+                    onCheckedChange = { onUpdateAppearance(appearance.copy(mochiRailSolidSelected = it)) },
+                )
+                SwitchPreference(
+                    title = tr("theme.mochi_rail_dividers"),
+                    checked = appearance.mochiRailShowDividers,
+                    onCheckedChange = { onUpdateAppearance(appearance.copy(mochiRailShowDividers = it)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MochiTabBarSettingsPage(
+    appearance: Appearance,
+    navItems: List<Pair<String, ImageVector>>,
+    dark: Boolean,
+    onUpdateAppearance: (Appearance) -> Unit,
+    onBack: () -> Unit,
+) {
+    val blurActive = LocalBlurActive.current
+    val previewSurface = MiuixTheme.colorScheme.surfaceContainerHigh
+    val previewMochiBackdrop = if (blurActive) {
+        rememberMochiBackdrop(background = previewSurface)
+    } else {
+        null
+    }
+    var previewIndex by remember { mutableIntStateOf(0) }
+
+    SettingsScaffold(
+        title = tr("theme.mochi_tabbar_title"),
+        onBack = onBack,
+    ) {
+        CardSection(tr("theme.mochi_tabbar_preview")) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
+                insideMargin = PaddingValues(12.dp),
+                showDividers = false,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(128.dp)
+                        .squircleSurface(previewSurface, 16.dp)
+                        .squircleClip(16.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(previewSurface)
+                            .then(
+                                if (previewMochiBackdrop != null) {
+                                    Modifier.mochiBackdropSource(previewMochiBackdrop)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth(),
+                    ) {
+                        MochiBottomNavigationBar(
+                            items = navItems,
+                            selectedIndex = previewIndex,
+                            onSelect = { previewIndex = it },
+                            selectedColor = MiuixTheme.colorScheme.primary,
+                            isDark = dark,
+                            blurActive = blurActive,
+                            mochiBackdrop = previewMochiBackdrop,
+                            iconOnly = appearance.mochiTabBarIconOnly,
+                            selectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
+                            defaultWindowInsetsPadding = false,
+                            modifier = Modifier.lockBarGestures { },
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = AppCardRadius,
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            AppDropdownPreference(
+                title = tr("theme.mochi_tabbar_layout"),
+                items = listOf(
+                    tr("theme.mochi_tabbar_layout_standard"),
+                    tr("theme.mochi_tabbar_layout_icon_only"),
+                ),
+                selectedIndex = if (appearance.mochiTabBarIconOnly) 1 else 0,
+                onSelectedIndexChange = { idx ->
+                    onUpdateAppearance(appearance.copy(mochiTabBarIconOnly = idx == 1))
+                },
+            )
+            SwitchPreference(
+                title = tr("theme.mochi_tabbar_selected_label_only"),
+                checked = appearance.mochiTabBarSelectedLabelOnly,
+                onCheckedChange = { onUpdateAppearance(appearance.copy(mochiTabBarSelectedLabelOnly = it)) },
+            )
         }
     }
 }

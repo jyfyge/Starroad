@@ -344,6 +344,24 @@ internal fun SettingsDetailContent(
             navItems = deps.navItems,
             dark = deps.dark,
             onUpdateAppearance = deps.onUpdateAppearance,
+            onOpenMochiRail = { onNavigate(StarroadRoute.MochiRailSettings) },
+            onOpenMochiTabBar = { onNavigate(StarroadRoute.MochiTabBarSettings) },
+            onBack = onBack,
+        )
+
+        StarroadRoute.MochiRailSettings -> MochiNavigationRailSettingsPage(
+            appearance = deps.appearance,
+            navItems = deps.navItems,
+            dark = deps.dark,
+            onUpdateAppearance = deps.onUpdateAppearance,
+            onBack = onBack,
+        )
+
+        StarroadRoute.MochiTabBarSettings -> MochiTabBarSettingsPage(
+            appearance = deps.appearance,
+            navItems = deps.navItems,
+            dark = deps.dark,
+            onUpdateAppearance = deps.onUpdateAppearance,
             onBack = onBack,
         )
 
@@ -583,6 +601,12 @@ internal fun NavEntryBuilder.registerSettingsDetailEntries(
         SettingsDetailContent(route, deps, onNavigate, onBack)
     }
     entry<StarroadRoute.NavBarSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.MochiRailSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.MochiTabBarSettings>(swipeDismiss = swipeDismiss) { route ->
         SettingsDetailContent(route, deps, onNavigate, onBack)
     }
     entry<StarroadRoute.CustomHome>(swipeDismiss = swipeDismiss) { route ->

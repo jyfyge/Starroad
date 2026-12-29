@@ -455,7 +455,23 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 key = "settings.navigation",
                 route = StarroadRoute.NavBarSettings,
                 titleKey = "settings.navigation",
-                keywords = listOf("底部导航栏", "悬浮底栏", "玻璃", "液态玻璃", "navigation"),
+                keywords = listOf("底部导航栏", "悬浮底栏", "玻璃", "液态玻璃", "Mochi", "navigation"),
+                children = listOf(
+                    SettingsNode(
+                        key = "theme.mochi_rail",
+                        route = StarroadRoute.MochiRailSettings,
+                        titleKey = "theme.mochi_rail_title",
+                        keywords = listOf("常驻侧栏", "侧栏", "Mochi", "导航栏", "预设", "胶囊", "方块", "rail"),
+                        flashKey = "theme.mochi_rail_entry",
+                    ),
+                    SettingsNode(
+                        key = "theme.mochi_tabbar",
+                        route = StarroadRoute.MochiTabBarSettings,
+                        titleKey = "theme.mochi_tabbar_title",
+                        keywords = listOf("标签栏编辑", "标签栏", "Mochi", "导航栏", "仅图标", "仅选中显示标签", "tabbar"),
+                        flashKey = "theme.mochi_tabbar_entry",
+                    ),
+                ),
             ),
             SettingsNode(
                 key = "custom_home.entry",
