@@ -173,7 +173,12 @@ internal fun AccountTypeSelectPage(
                 ) {
                     item(key = "account_type_builtin") {
                         CardSection(title = tr("account.create.builtin_types")) {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                                showDividers = LocalDividerConfig.current.showAccount,
+                            ) {
                                 builtInTypes.forEach { (typeId, name, sub) ->
                                     val spec = remember(typeId) { AccountIconRegistry.defaultForType(typeId) }
                                     BasicComponent(
@@ -199,7 +204,12 @@ internal fun AccountTypeSelectPage(
                     if (customGroups.isNotEmpty()) {
                         item(key = "account_type_custom") {
                             CardSection(title = tr("account.create.custom_types")) {
-                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                Card(
+                                    Modifier.fillMaxWidth(),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(0.dp),
+                                    showDividers = LocalDividerConfig.current.showAccount,
+                                ) {
                                     customGroups.forEach { group ->
                                         val spec = remember { AccountIconRegistry.defaultForType(100) }
                                         BasicComponent(
@@ -732,7 +742,12 @@ internal fun AccountBankSelectPage(
                         sections.forEach { section ->
                             item(key = section.key) {
                                 val cardContent: @Composable () -> Unit = {
-                                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    Card(
+                                        Modifier.fillMaxWidth(),
+                                        cornerRadius = AppCardRadius,
+                                        insideMargin = PaddingValues(0.dp),
+                                        showDividers = LocalDividerConfig.current.showAccount,
+                                    ) {
                                         section.items.forEach { preset ->
                                             val spec = remember(preset.iconName, preset.iconRes, accountType) {
                                                 AccountIconRegistry.resolveSpec(preset.iconName, preset.iconRes, accountType)

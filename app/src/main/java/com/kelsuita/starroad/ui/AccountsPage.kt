@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -441,33 +442,39 @@ internal fun AccountsPage(
                         }
                     }
                 } else {
-                    items(matched, key = { it.id }) { acc ->
+                    itemsIndexed(matched, key = { _, it -> it.id }) { idx, acc ->
+                        val showAccountDividers = LocalDividerConfig.current.showAccount
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() },
                             acc.cardNum?.takeIf { it.isNotBlank() },
                         ).joinToString(" · ").ifEmpty { null }
-                        BasicComponent(
-                            modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
-                            title = acc.name,
-                            summary = summary,
-                            startAction = {
-                                AccountIconBadge(account = acc, sizeDp = 32, cornerDp = 9)
-                            },
-                            endActions = {
-                                Text(
-                                    text = Money.format(bal, currencyCode = code, hidden = amountsHidden),
-                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
-                            },
-                            onClick = {
-                                showSearchSheet = false
-                                onOpenAccountDetail(acc.id)
-                            },
-                        )
+                        Column(Modifier.fillMaxWidth()) {
+                            BasicComponent(
+                                modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
+                                title = acc.name,
+                                summary = summary,
+                                startAction = {
+                                    AccountIconBadge(account = acc, sizeDp = 32, cornerDp = 9)
+                                },
+                                endActions = {
+                                    Text(
+                                        text = Money.format(bal, currencyCode = code, hidden = amountsHidden),
+                                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                    )
+                                },
+                                onClick = {
+                                    showSearchSheet = false
+                                    onOpenAccountDetail(acc.id)
+                                },
+                            )
+                            if (showAccountDividers && idx < matched.lastIndex) {
+                                ItemDivider()
+                            }
+                        }
                     }
                 }
             }
@@ -496,33 +503,39 @@ internal fun AccountsPage(
                 }
             } else {
                 LazyColumn(overscrollEffect = null, modifier = Modifier.fillMaxWidth().overScrollVertical()) {
-                    items(hiddenAccounts, key = { it.id }) { acc ->
+                    itemsIndexed(hiddenAccounts, key = { _, it -> it.id }) { idx, acc ->
+                        val showAccountDividers = LocalDividerConfig.current.showAccount
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() },
                             acc.cardNum?.takeIf { it.isNotBlank() },
                         ).joinToString(" · ").ifEmpty { null }
-                        BasicComponent(
-                            modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
-                            title = acc.name,
-                            summary = summary,
-                            startAction = {
-                                AccountIconBadge(account = acc, sizeDp = 32, cornerDp = 9)
-                            },
-                            endActions = {
-                                Text(
-                                    text = Money.format(bal, currencyCode = code, hidden = amountsHidden),
-                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
-                            },
-                            onClick = {
-                                showHiddenSheet = false
-                                onOpenAccountDetail(acc.id)
-                            },
-                        )
+                        Column(Modifier.fillMaxWidth()) {
+                            BasicComponent(
+                                modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
+                                title = acc.name,
+                                summary = summary,
+                                startAction = {
+                                    AccountIconBadge(account = acc, sizeDp = 32, cornerDp = 9)
+                                },
+                                endActions = {
+                                    Text(
+                                        text = Money.format(bal, currencyCode = code, hidden = amountsHidden),
+                                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                    )
+                                },
+                                onClick = {
+                                    showHiddenSheet = false
+                                    onOpenAccountDetail(acc.id)
+                                },
+                            )
+                            if (showAccountDividers && idx < hiddenAccounts.lastIndex) {
+                                ItemDivider()
+                            }
+                        }
                     }
                 }
             }
@@ -547,11 +560,13 @@ private fun AccountExpandableGroupCard(
         tr("accounts.group.collapsed_count", group.title, group.accounts.size)
     }
     val stateLabel = tr(if (expanded) "accounts.expanded_state" else "accounts.collapsed_state")
+    val showAccountDividers = LocalDividerConfig.current.showAccount
     // One single Miuix Card(insideMargin = 0) holds header + MiuixExpandableContent
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
+        showDividers = showAccountDividers,
     ) {
         BasicComponent(
             modifier = Modifier.semantics {
@@ -587,7 +602,7 @@ private fun AccountExpandableGroupCard(
                 }
             },
         )
-        MiuixExpandableContent(expanded = expanded) {
+        MiuixExpandableContent(expanded = expanded, showDividers = showAccountDividers) {
             group.accounts.forEachIndexed { index, account ->
                 val cur = currencies[account.currencyId]
                 val code = cur?.code ?: "CNY"

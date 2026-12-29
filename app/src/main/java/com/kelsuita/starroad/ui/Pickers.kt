@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -834,9 +835,11 @@ internal fun AccountPickerSheet(
                         } else {
                             tr("accounts.group.collapsed_count", group.title, group.accounts.size)
                         }
+                        val showAccountDividers = LocalDividerConfig.current.showAccount
                         SheetCard(
                             modifier = Modifier.fillMaxWidth(),
                             insideMargin = PaddingValues(0.dp),
+                            showDividers = showAccountDividers,
                         ) {
                             BasicComponent(
                                 modifier = Modifier.semantics {
@@ -855,7 +858,7 @@ internal fun AccountPickerSheet(
                                     )
                                 },
                             )
-                            MiuixExpandableContent(expanded = expanded) {
+                            MiuixExpandableContent(expanded = expanded, showDividers = showAccountDividers) {
                                 group.accounts.forEachIndexed { idx, acc ->
                                     PickerAccountRow(
                                         account = acc,
@@ -911,19 +914,25 @@ internal fun AccountPickerSheet(
                         }
                     }
                     LazyColumn(overscrollEffect = null, modifier = Modifier.weight(1f).overScrollVertical()) {
-                        items(currentGroup.accounts, key = { it.id }) { acc ->
-                            PickerAccountRow(
-                                account = acc,
-                                balanceCents = balances[acc.id] ?: 0L,
-                                currencyCode = currencies[acc.currencyId]?.code ?: "CNY",
-                                amountsHidden = amountsHidden,
-                                selected = if (canMulti && multiModeIndex == 1) {
-                                    multiSelected.any { it.accountId == acc.id }
-                                } else {
-                                    acc.id == selectedAccountId
-                                },
-                                onClick = { handleAccountClick(acc) },
-                            )
+                        itemsIndexed(currentGroup.accounts, key = { _, it -> it.id }) { idx, acc ->
+                            val showAccountDividers = LocalDividerConfig.current.showAccount
+                            Column(Modifier.fillMaxWidth()) {
+                                PickerAccountRow(
+                                    account = acc,
+                                    balanceCents = balances[acc.id] ?: 0L,
+                                    currencyCode = currencies[acc.currencyId]?.code ?: "CNY",
+                                    amountsHidden = amountsHidden,
+                                    selected = if (canMulti && multiModeIndex == 1) {
+                                        multiSelected.any { it.accountId == acc.id }
+                                    } else {
+                                        acc.id == selectedAccountId
+                                    },
+                                    onClick = { handleAccountClick(acc) },
+                                )
+                                if (showAccountDividers && idx < currentGroup.accounts.lastIndex) {
+                                    ItemDivider()
+                                }
+                            }
                         }
                     }
                 }

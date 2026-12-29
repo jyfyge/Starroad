@@ -138,6 +138,7 @@ internal fun AccountSortPage(
                                 DragReorderCard(
                                     items = effectiveGroups,
                                     itemKey = { it.id },
+                                    showDividers = LocalDividerConfig.current.showAccount,
                                     onReorder = { ordered ->
                                         scope.launch { masterRepo.reorderAccountGroups(ordered) }
                                     },
@@ -164,6 +165,7 @@ internal fun AccountSortPage(
                                             DragReorderCard(
                                                 items = groupAccounts,
                                                 itemKey = { it.id },
+                                                showDividers = LocalDividerConfig.current.showAccount,
                                                 onReorder = { ordered ->
                                                     scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
                                                 },
@@ -190,6 +192,7 @@ internal fun AccountSortPage(
                                         DragReorderCard(
                                             items = hiddenAccounts,
                                             itemKey = { it.id },
+                                            showDividers = LocalDividerConfig.current.showAccount,
                                             onReorder = { ordered ->
                                                 scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
                                             },

@@ -24,6 +24,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -33,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -43,6 +46,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.DividerDefaults
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -63,8 +67,15 @@ internal fun <T : Any> DragReorderCard(
     onReorder: (List<T>) -> Unit,
     modifier: Modifier = Modifier,
     wrapInCard: Boolean = true,
+    showDividers: Boolean? = null,
     rowContent: @Composable (item: T, isDragging: Boolean) -> Unit,
 ) {
+    val activeDividers = showDividers ?: LocalOptionCardDividers.current
+    val dividerColor = DividerDefaults.DividerColor
+    val density = LocalDensity.current
+    val dividerInsetPx = with(density) { 16.dp.toPx() }
+    val dividerThicknessPx = with(density) { DividerDefaults.Thickness.toPx() }
+    val dividerYsHolder = remember { object { var ys = FloatArray(0) } }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val latestOnReorder by rememberUpdatedState(onReorder)
@@ -158,6 +169,23 @@ internal fun <T : Any> DragReorderCard(
         Layout(
             modifier = Modifier
                 .fillMaxWidth()
+                .drawWithContent {
+                    if (activeDividers) {
+                        val ys = dividerYsHolder.ys
+                        if (ys.isNotEmpty() && size.width > dividerInsetPx * 2f) {
+                            for (i in ys.indices) {
+                                val y = ys[i]
+                                drawLine(
+                                    color = dividerColor,
+                                    start = Offset(dividerInsetPx, y),
+                                    end = Offset(size.width - dividerInsetPx, y),
+                                    strokeWidth = dividerThicknessPx,
+                                )
+                            }
+                        }
+                    }
+                    drawContent()
+                }
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -420,6 +448,19 @@ internal fun <T : Any> DragReorderCard(
 
             val isIdle = draggingKey == null && settlingKey == null
             val totalFloat = totalH.toFloat()
+            dividerYsHolder.ys = if (activeDividers && effectiveKeys.size >= 2) {
+                val ys = ArrayList<Float>(effectiveKeys.size - 1)
+                for (i in 1 until effectiveKeys.size) {
+                    val prevK = effectiveKeys[i - 1]
+                    val curK = effectiveKeys[i]
+                    if (prevK != draggingKey && curK != draggingKey && prevK != settlingKey && curK != settlingKey) {
+                        immediateTops[curK]?.let { ys.add(it) }
+                    }
+                }
+                ys.toFloatArray()
+            } else {
+                FloatArray(0)
+            }
             layout(constraints.maxWidth, totalH) {
                 activeKeys.forEachIndexed { idx, k ->
                     val p = placeables[idx]
@@ -448,6 +489,7 @@ internal fun <T : Any> DragReorderCard(
             modifier = modifier.fillMaxWidth(),
             cornerRadius = AppCardRadius,
             insideMargin = PaddingValues(0.dp),
+            showDividers = false,
         ) {
             body()
         }
