@@ -52,6 +52,7 @@ object AccountExtrasStore {
     private const val KEY_ALERT_PREFIX = "balance_alert_"
     private const val KEY_BALANCE_DELTA_PREFIX = "balance_delta_record_"
     private const val KEY_REPAY_MARK_PREFIX = "repay_mark_ms_"
+    private const val KEY_CREDIT_TIP_DISMISSED = "account_detail_credit_tip_dismissed"
     private const val KEY_ASSET_REPORT_PREFS = "asset_report_prefs"
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -91,6 +92,13 @@ object AccountExtrasStore {
             if (ms > 0L) putLong("$KEY_REPAY_MARK_PREFIX$accountId", ms)
             else remove("$KEY_REPAY_MARK_PREFIX$accountId")
         }
+    }
+
+    fun isCreditTipDismissed(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_CREDIT_TIP_DISMISSED, false)
+
+    fun dismissCreditTip(ctx: Context) {
+        prefs(ctx).edit { putBoolean(KEY_CREDIT_TIP_DISMISSED, true) }
     }
 
     fun hasAnyEnabledBalanceAlert(ctx: Context): Boolean =

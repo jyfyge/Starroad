@@ -1702,6 +1702,10 @@ internal fun StarroadApp(
                             onEditAccount = { id -> pushRoute(StarroadRoute.AccountEdit(id)) },
                             onOpenSearch = { id -> pushRoute(StarroadRoute.DetailSearch(initialAccountId = id)) },
                             onOpenInstallments = { id -> pushRoute(StarroadRoute.CycleList(accountId = id, initialTab = 2)) },
+                            onCreateInstallment = { pushRoute(StarroadRoute.CycleEdit(initialCycleType = 1)) },
+                            onQuickRecord = { accId, detailType ->
+                                pushRoute(StarroadRoute.DetailCreate(initialAccountId = accId, initialDetailType = detailType))
+                            },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onAddRecord = { id -> pushRoute(StarroadRoute.DetailCreate(initialAccountId = id)) },

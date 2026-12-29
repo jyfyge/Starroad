@@ -1,5 +1,12 @@
 package com.kelsuita.starroad.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -30,7 +38,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +49,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -60,13 +72,21 @@ import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountLinkRules
+import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.DatePeriods
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlinx.coroutines.launch
@@ -95,6 +115,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountDetailPage(
     account: AccountEntity?,
@@ -118,6 +139,8 @@ internal fun AccountDetailPage(
     onEditAccount: (Long) -> Unit,
     onOpenSearch: (Long) -> Unit = {},
     onOpenInstallments: (Long) -> Unit = {},
+    onCreateInstallment: () -> Unit = {},
+    onQuickRecord: (accountId: Long, detailType: Int) -> Unit = { _, _ -> },
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onAddRecord: (Long) -> Unit,
@@ -156,6 +179,8 @@ internal fun AccountDetailPage(
         mutableLongStateOf(account?.let { AccountExtrasStore.loadRepayMarkMs(context, it.id) } ?: 0L)
     }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showAmountClipboardDialog by remember { mutableStateOf(false) }
+    var creditTipDismissed by remember { mutableStateOf(AccountExtrasStore.isCreditTipDismissed(context)) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
     if (account == null) {
@@ -180,11 +205,45 @@ internal fun AccountDetailPage(
     }
 
     val accCode = currencies[account.currencyId]?.code ?: "CNY"
+    val accCurrencyName = currencies[account.currencyId]?.name?.takeIf { it.isNotBlank() } ?: accCode
     val accRate = currencies[account.currencyId]?.rate ?: 1.0
     val relatedDetails = remember(allDetails, account.id) {
         allDetails
             .filter { it.isDeleted == 0 && (it.accountId == account.id || it.account2Id == account.id) }
             .sortedWith(compareByDescending<DetailEntity> { it.timeMs }.thenByDescending { it.id })
+    }
+    val (totalInflowCents, totalOutflowCents) = remember(relatedDetails, account.id) {
+        var inflow = 0L
+        var outflow = 0L
+        for (d in relatedDetails) {
+            if (d.isPre != 0 || d.detailType == 4) continue
+            if (d.accountId == account.id) {
+                when (d.detailType) {
+                    1 -> inflow += d.accountAmountCents
+                    0, 2, 3 -> outflow += d.accountAmountCents
+                }
+            }
+            if (d.detailType in 2..3 && d.account2Id == account.id) {
+                inflow += d.accountAmount2Cents
+            }
+        }
+        inflow to outflow
+    }
+    val installmentRemainCents = remember(account.id, account.type, account.currencyId, cyclePlans, currencies) {
+        if (account.type != 2) 0L
+        else cyclePlans
+            .filter { it.isDeleted == 0 && it.accountId == account.id && CycleEngine.isInstallment(it.cycleType) }
+            .sumOf { plan ->
+                val raw = CycleEngine.remainingCreditCommitmentCents(plan)
+                if (raw <= 0L || plan.currencyId == account.currencyId) raw
+                else {
+                    val pRate = currencies[plan.currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                    Money.convert(raw, pRate, accRate.takeIf { it > 0.0 } ?: 1.0)
+                }
+            }
+    }
+    val creditShare = remember(account, allAccounts, balances) {
+        AccountLinkRules.computeCreditShare(account, allAccounts, balances)
     }
     val monthRange = remember(monthStart) { DatePeriods.monthRange(System.currentTimeMillis(), monthStart) }
     val monthSummary = remember(relatedDetails, monthRange) {
@@ -220,7 +279,28 @@ internal fun AccountDetailPage(
     val feeSpendState = rememberTextFieldState()
     val expireDayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
+    fun openAdjustBalanceDialog(prefillCents: Long? = null) {
+        val displayInitial = prefillCents ?: if (account.type == 2) -balanceCents else balanceCents
+        adjustInput.setTextAndPlaceCursorAtEnd(
+            Money.format(displayInitial, showSymbol = false, grouping = false),
+        )
+        adjustRecordAsIncomeExpense = if (account.type == 7) {
+            false
+        } else {
+            AccountExtrasStore.loadBalanceEditRecordDelta(context, account.id)
+        }
+        showAdjustDialog = true
+    }
+
+    fun dismissCreditTipOnce() {
+        if (!creditTipDismissed) {
+            AccountExtrasStore.dismissCreditTip(context)
+            creditTipDismissed = true
+        }
+    }
+
     fun openAlertSheet() {
+        dismissCreditTipOnce()
         alertEnabledDraft = alertConfig.enabled
         val existingThreshold = alertConfig.thresholdCents
         val legacyThreshold = existingThreshold ?: alertConfig.maxBalanceCents ?: alertConfig.minBalanceCents
@@ -240,6 +320,7 @@ internal fun AccountDetailPage(
     }
 
     fun openFeeSheet() {
+        dismissCreditTipOnce()
         feeAmountState.setTextAndPlaceCursorAtEnd(
             feeConfig.annualFeeCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
         )
@@ -253,6 +334,7 @@ internal fun AccountDetailPage(
     }
 
     fun openExpireSheet() {
+        dismissCreditTipOnce()
         expireDateDraftMs = account.expireDateMs
         expireShowOnlyDraft = account.expireShowOnly != 0
         showExpireSheet = true
@@ -452,120 +534,493 @@ internal fun AccountDetailPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "header") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(16.dp),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val feeConfigured = account.type == 2 && (feeConfig.waiveTargetCount > 0 || feeConfig.waiveTargetAmountCents > 0L)
+                    val feeWaived = feeConfigured && (
+                        (feeConfig.waiveTargetCount > 0 && yearSwipeCount >= feeConfig.waiveTargetCount) ||
+                            (feeConfig.waiveTargetAmountCents > 0L && yearSwipeCents >= feeConfig.waiveTargetAmountCents)
+                        )
+
+                    // 1. Dismissible credit-card tip banner (aligned with Xiaoxing tv_tips)
+                    if (account.type == 2 && !creditTipDismissed) {
+                        item(key = "credit_tip_banner") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = tr("account.detail.credit_tip"),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = iconClose,
+                                        contentDescription = tr("common.close"),
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .clickable { dismissCreditTipOnce() },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Themed gradient main balance banner (aligned with Xiaoxing account_detail_activity_header)
+                    item(key = "header") {
+                        val primaryColor = MiuixTheme.colorScheme.primary
+                        val gradientEnd = lerp(primaryColor, MiuixTheme.colorScheme.tertiaryContainer, 0.32f)
+                        val bannerFg = MiuixTheme.colorScheme.onPrimary
+                        val bannerMuted = bannerFg.copy(alpha = 0.80f)
+                        val bannerSubtleBg = bannerFg.copy(alpha = 0.16f)
+
+                        val displayPrimaryCents = when (account.type) {
+                            2 -> -balanceCents
+                            7 -> kotlin.math.abs(balanceCents)
+                            else -> balanceCents
+                        }
+                        val bannerTitle = when {
+                            account.type == 2 && installmentRemainCents > 0L -> {
+                                val currentPart = ((-balanceCents) - installmentRemainCents).coerceAtLeast(0L)
+                                tr(
+                                    "account.detail.banner_credit_debt_split_title",
+                                    accCurrencyName,
+                                    Money.format(currentPart, accCode, hidden = amountsHidden),
+                                    Money.format(installmentRemainCents, accCode, hidden = amountsHidden),
+                                )
+                            }
+                            account.type == 2 -> tr("account.detail.banner_credit_debt_title", accCurrencyName)
+                            account.type == 7 && balanceCents >= 0L -> tr("account.detail.banner_borrow_lent_title", accCurrencyName)
+                            account.type == 7 -> tr("account.detail.banner_borrow_borrowed_title", accCurrencyName)
+                            else -> tr("account.detail.banner_balance_title", accCurrencyName)
+                        }
+                        val formattedCardNum = remember(account.cardNum) {
+                            account.cardNum?.trim()?.takeIf { it.isNotEmpty() }
+                                ?.replace(" ", "")?.chunked(4)?.joinToString(" ")
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .squircleClip(AppCardRadius)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(primaryColor, gradientEnd),
+                                    ),
+                                )
+                                .padding(16.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                // Top row: icon + dynamic title (+ optional 已免年费 pill)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    AccountIconBadge(account = account, sizeDp = 34, cornerDp = 10)
-                                    Text(
-                                        text = accountTypeLabel(account.type, accountGroups),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    AccountIconBadge(account = account, sizeDp = 32, cornerDp = 9)
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(
+                                                if (account.type == 2 && installmentRemainCents > 0L) {
+                                                    Modifier.clickable { onOpenInstallments(account.id) }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                    ) {
+                                        Text(
+                                            text = bannerTitle,
+                                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                            color = bannerMuted,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = accountTypeLabel(account.type, accountGroups),
+                                            style = MiuixTheme.textStyles.footnote2,
+                                            color = bannerFg.copy(alpha = 0.65f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (feeWaived) {
+                                        Box(
+                                            modifier = Modifier
+                                                .squircleSurface(bannerSubtleBg, 10.dp)
+                                                .clickable { openFeeSheet() }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = tr("account.detail.banner_fee_waived_badge"),
+                                                style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.SemiBold),
+                                                color = bannerFg,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Primary split integer/decimal amount (tap = adjust balance, long-press = copy/paste)
+                                Row(
+                                    modifier = Modifier
+                                        .squircleClip(10.dp)
+                                        .combinedClickable(
+                                            onClick = { openAdjustBalanceDialog() },
+                                            onLongClick = { showAmountClipboardDialog = true },
+                                        )
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CoverPrimaryAmount(
+                                        text = Money.format(displayPrimaryCents, accCode, hidden = amountsHidden),
+                                        color = bannerFg,
+                                    )
+                                    Icon(
+                                        imageVector = iconEdit,
+                                        contentDescription = tr("account.detail.adjust_balance"),
+                                        tint = bannerMuted,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
-                                Text(
-                                    text = Money.format(balanceCents, accCode, hidden = amountsHidden),
-                                    fontSize = 30.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
+
                                 if (account.currencyId != 0 && !amountsHidden) {
                                     Text(
                                         text = tr(
                                             "detail.create.converted_hint",
                                             Money.format(Money.convertToBaseCents(balanceCents, accRate), "CNY"),
                                         ),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = bannerMuted,
                                     )
                                 }
-                                val creditShare = remember(account, allAccounts, balances) {
-                                    AccountLinkRules.computeCreditShare(account, allAccounts, balances)
-                                }
-                                if (creditShare != null && creditShare.effectiveLimitCents > 0L) {
-                                    Text(
-                                        text = tr(
-                                            "account.detail.credit_limit_available",
-                                            Money.format(creditShare.effectiveLimitCents, accCode, hidden = amountsHidden),
-                                            Money.format(creditShare.availableLimitCents, accCode, hidden = amountsHidden),
-                                        ),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                    if (creditShare.isShared && creditShare.partnerNames.isNotEmpty()) {
+
+                                // Bottom metrics row
+                                if (account.type == 2) {
+                                    val (billDateStr, repayDateStr) = remember(account.billingDate, account.repayDate, account.repayDayType) {
+                                        computeCreditCycleDates(account.billingDate, account.repayDate, account.repayDayType)
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    ) {
+                                        if (billDateStr != null) {
+                                            BannerMetricColumn(
+                                                label = tr("account.detail.banner_billing_date"),
+                                                value = billDateStr,
+                                                labelColor = bannerMuted,
+                                                valueColor = bannerFg,
+                                            )
+                                        }
+                                        if (repayDateStr != null) {
+                                            BannerMetricColumn(
+                                                label = tr("account.detail.banner_repay_date"),
+                                                value = repayDateStr,
+                                                labelColor = bannerMuted,
+                                                valueColor = bannerFg,
+                                            )
+                                        }
+                                        if (creditShare != null && creditShare.effectiveLimitCents > 0L) {
+                                            BannerMetricColumn(
+                                                label = tr("account.detail.banner_available_limit"),
+                                                value = Money.format(creditShare.availableLimitCents, accCode, hidden = amountsHidden),
+                                                labelColor = bannerMuted,
+                                                valueColor = bannerFg,
+                                            )
+                                        }
+                                    }
+                                    if (creditShare != null && creditShare.isShared && creditShare.partnerNames.isNotEmpty()) {
                                         Text(
                                             text = tr(
                                                 "account.detail.credit_shared_with",
                                                 creditShare.partnerNames.joinToString("、"),
                                             ),
-                                            style = MiuixTheme.textStyles.footnote1,
-                                            color = MiuixTheme.colorScheme.primary,
+                                            style = MiuixTheme.textStyles.footnote2,
+                                            color = bannerMuted,
+                                        )
+                                    }
+                                    if (account.maxLimitCents > 0L) {
+                                        Text(
+                                            text = tr(
+                                                "account.detail.max_limit",
+                                                Money.format(account.maxLimitCents, accCode, hidden = amountsHidden),
+                                            ),
+                                            style = MiuixTheme.textStyles.footnote2,
+                                            color = bannerMuted,
+                                        )
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                    ) {
+                                        BannerMetricColumn(
+                                            label = tr("account.detail.banner_inflow"),
+                                            value = Money.format(totalInflowCents, accCode, hidden = amountsHidden),
+                                            labelColor = bannerMuted,
+                                            valueColor = bannerFg,
+                                        )
+                                        BannerMetricColumn(
+                                            label = tr("account.detail.banner_outflow"),
+                                            value = Money.format(totalOutflowCents, accCode, hidden = amountsHidden),
+                                            labelColor = bannerMuted,
+                                            valueColor = bannerFg,
                                         )
                                     }
                                 }
-                                if (account.type == 2 && (account.billingDate > 0 || account.repayDate > 0)) {
-                                    Text(
-                                        text = tr("account.detail.billing_repay", account.billingDate, account.repayDate),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                                if (account.type == 2 && account.maxLimitCents > 0L) {
-                                    Text(
-                                        text = tr(
-                                            "account.detail.max_limit",
-                                            Money.format(account.maxLimitCents, accCode, hidden = amountsHidden),
-                                        ),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                TextButton(
-                                    text = tr("account.detail.adjust_balance"),
-                                    onClick = {
-                                        val displayInitial = if (account.type == 2) -balanceCents else balanceCents
-                                        adjustInput.setTextAndPlaceCursorAtEnd(
-                                            Money.format(displayInitial, showSymbol = false, grouping = false),
-                                        )
-                                        adjustRecordAsIncomeExpense = if (account.type == 7) {
-                                            false
-                                        } else {
-                                            AccountExtrasStore.loadBalanceEditRecordDelta(context, account.id)
+
+                                // Card number row with 4-digit spacing + one-tap copy
+                                if (account.type != 0 && formattedCardNum != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .squircleSurface(bannerSubtleBg, 10.dp)
+                                            .clickable {
+                                                val raw = account.cardNum?.trim().orEmpty()
+                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                cm?.setPrimaryClip(ClipData.newPlainText("card_num", raw))
+                                                onShowNotice(tr("account.detail.banner_card_copied"))
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Text(
+                                                text = tr("account.detail.banner_card_num"),
+                                                style = MiuixTheme.textStyles.footnote2,
+                                                color = bannerMuted,
+                                            )
+                                            Text(
+                                                text = formattedCardNum,
+                                                style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                                color = bannerFg,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
                                         }
-                                        showAdjustDialog = true
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                if (account.type == 2 && (feeConfig.waiveTargetCount > 0 || feeConfig.waiveTargetAmountCents > 0L)) {
-                                    val countPart = if (feeConfig.waiveTargetCount > 0) tr("account.detail.year_swipe_count", yearSwipeCount, feeConfig.waiveTargetCount) else null
-                                    val amtPart = if (feeConfig.waiveTargetAmountCents > 0L) {
-                                        tr(
-                                            "account.detail.year_swipe_amount",
-                                            Money.format(yearSwipeCents, accCode, hidden = amountsHidden),
-                                            Money.format(feeConfig.waiveTargetAmountCents, accCode, hidden = amountsHidden),
+                                        Icon(
+                                            imageVector = iconCopy,
+                                            contentDescription = tr("account.detail.banner_card_copied"),
+                                            tint = bannerMuted,
+                                            modifier = Modifier.size(15.dp),
                                         )
-                                    } else null
-                                    val waived = (feeConfig.waiveTargetCount > 0 && yearSwipeCount >= feeConfig.waiveTargetCount) ||
-                                        (feeConfig.waiveTargetAmountCents > 0L && yearSwipeCents >= feeConfig.waiveTargetAmountCents)
-                                    Text(
-                                        text = listOfNotNull(
-                                            tr("account.detail.annual_fee"),
-                                            countPart,
-                                            amtPart,
-                                            if (waived) tr("account.detail.annual_fee_waived") else null,
-                                        ).joinToString(" · "),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = if (waived) SettingsAccents.Green else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Repayment / Debt action banner card (aligned with Xiaoxing layout_repay)
+                    val creditDueCents = if (account.type == 2 && !hasRepayMark) (-balanceCents).coerceAtLeast(0L) else 0L
+                    val showCreditRepayCard = account.type == 2 && creditDueCents > 0L
+                    val showBorrowActionCard = account.type == 7 && balanceCents != 0L
+                    if (showCreditRepayCard || showBorrowActionCard) {
+                        item(key = "repay_action_banner") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (showBorrowActionCard && balanceCents > 0L) {
+                                                tr("account.detail.repay_card_receivable")
+                                            } else {
+                                                tr("account.detail.repay_card_due")
+                                            },
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        Text(
+                                            text = Money.format(
+                                                if (showCreditRepayCard) creditDueCents else kotlin.math.abs(balanceCents),
+                                                accCode,
+                                                hidden = amountsHidden,
+                                            ),
+                                            style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    if (showCreditRepayCard) {
+                                        TextButton(
+                                            text = tr("account.detail.repay_action_installment"),
+                                            onClick = onCreateInstallment,
+                                            minHeight = 36.dp,
+                                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        )
+                                        Button(
+                                            onClick = { onQuickRecord(account.id, 2) },
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            minHeight = 36.dp,
+                                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = tr("account.detail.repay_action_repay"),
+                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                color = MiuixTheme.colorScheme.onPrimary,
+                                            )
+                                        }
+                                    } else if (balanceCents > 0L) {
+                                        TextButton(
+                                            text = tr("account.detail.repay_action_bad_debt"),
+                                            onClick = { onQuickRecord(account.id, 0) },
+                                            minHeight = 36.dp,
+                                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        )
+                                        Button(
+                                            onClick = { onQuickRecord(account.id, 3) },
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            minHeight = 36.dp,
+                                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = tr("account.detail.repay_action_collect"),
+                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                color = MiuixTheme.colorScheme.onPrimary,
+                                            )
+                                        }
+                                    } else {
+                                        TextButton(
+                                            text = tr("account.detail.repay_action_waive"),
+                                            onClick = { onQuickRecord(account.id, 1) },
+                                            minHeight = 36.dp,
+                                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        )
+                                        Button(
+                                            onClick = { onQuickRecord(account.id, 3) },
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            minHeight = 36.dp,
+                                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = tr("account.detail.repay_action_repay"),
+                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                color = MiuixTheme.colorScheme.onPrimary,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Expiry reminder banner card (aligned with Xiaoxing layout_expire)
+                    val expireDaysLeft = remember(account.expireDateMs) {
+                        if (account.expireDateMs <= 0L) null
+                        else {
+                            val zone = ZoneId.systemDefault()
+                            val today = LocalDate.now(zone)
+                            val target = Instant.ofEpochMilli(account.expireDateMs).atZone(zone).toLocalDate()
+                            ChronoUnit.DAYS.between(today, target)
+                        }
+                    }
+                    if (expireDaysLeft != null && (account.expireShowOnly == 0 || expireDaysLeft < 100L)) {
+                        item(key = "expire_reminder_banner") {
+                            val expireDateStr = expireDayFmt.format(Date(account.expireDateMs))
+                            val expireText = when {
+                                expireDaysLeft > 0L -> tr("account.detail.expire_remaining_days", expireDateStr, expireDaysLeft)
+                                expireDaysLeft == 0L -> tr("account.detail.expire_today", expireDateStr)
+                                else -> tr("account.detail.expire_overdue_days", expireDateStr, -expireDaysLeft)
+                            }
+                            val expireColor = when {
+                                expireDaysLeft <= 0L -> SettingsAccents.Red
+                                expireDaysLeft <= 30L -> SettingsAccents.Orange
+                                else -> MiuixTheme.colorScheme.primary
+                            }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(onClick = ::openExpireSheet)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = tr("account.detail.menu.expire"),
+                                            style = MiuixTheme.textStyles.headline1,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = expireText,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = expireColor,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = iconChevronForward,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    // 5. Credit annual-fee progress banner card (aligned with Xiaoxing layout_credit_fee)
+                    if (feeConfigured && !feeWaived) {
+                        item(key = "credit_fee_progress_banner") {
+                            val remainCount = (feeConfig.waiveTargetCount - yearSwipeCount).coerceAtLeast(0)
+                            val remainAmount = (feeConfig.waiveTargetAmountCents - yearSwipeCents).coerceAtLeast(0L)
+                            val feeProgressText = when {
+                                feeConfig.waiveTargetCount > 0 && feeConfig.waiveTargetAmountCents > 0L ->
+                                    tr(
+                                        "account.detail.fee_progress_both",
+                                        remainCount,
+                                        Money.format(remainAmount, accCode, hidden = amountsHidden),
+                                    )
+                                feeConfig.waiveTargetCount > 0 ->
+                                    tr("account.detail.fee_progress_count", remainCount)
+                                else ->
+                                    tr(
+                                        "account.detail.fee_progress_amount",
+                                        Money.format(remainAmount, accCode, hidden = amountsHidden),
+                                    )
+                            }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                BasicComponent(
+                                    title = tr("account.detail.menu.credit_fee"),
+                                    summary = feeProgressText,
+                                    endActions = {
+                                        Icon(
+                                            imageVector = iconChevronForward,
+                                            contentDescription = null,
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    onClick = ::openFeeSheet,
+                                )
                             }
                         }
                     }
@@ -1104,6 +1559,101 @@ internal fun AccountDetailPage(
         },
         onDismissRequest = { showDeleteConfirm = false },
     )
+
+    // Long-press balance Copy / Paste dialog (aligned with Xiaoxing DetailAmountPasteView)
+    AppDialog(
+        show = showAmountClipboardDialog,
+        title = account.name,
+        onDismissRequest = { showAmountClipboardDialog = false },
+    ) {
+        SheetCard(insideMargin = PaddingValues(0.dp)) {
+            BasicComponent(
+                title = tr("account.detail.banner_copy_amount"),
+                onClick = {
+                    val displayAmt = when (account.type) {
+                        2 -> -balanceCents
+                        7 -> kotlin.math.abs(balanceCents)
+                        else -> balanceCents
+                    }
+                    val raw = Money.format(displayAmt, showSymbol = false, grouping = false)
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("account_balance", raw))
+                    showAmountClipboardDialog = false
+                    onShowNotice(tr("account.detail.banner_amount_copied"))
+                },
+            )
+            BasicComponent(
+                title = tr("account.detail.banner_paste_amount"),
+                onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                    val cleaned = clipText.replace(",", "").replace("¥", "").replace("￥", "").trim()
+                    val parsed = Money.yuanStringToCents(cleaned)
+                    showAmountClipboardDialog = false
+                    if (parsed != null) {
+                        openAdjustBalanceDialog(prefillCents = parsed)
+                    } else {
+                        onShowNotice(tr("account.detail.banner_clipboard_invalid"))
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BannerMetricColumn(
+    label: String,
+    value: String,
+    labelColor: Color,
+    valueColor: Color,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2,
+            color = labelColor,
+            maxLines = 1,
+        )
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private fun computeCreditCycleDates(
+    billingDay: Int,
+    repayDay: Int,
+    repayDayType: Int,
+    today: LocalDate = LocalDate.now(),
+): Pair<String?, String?> {
+    fun clampDate(ym: YearMonth, day: Int): LocalDate =
+        ym.atDay(day.coerceIn(1, ym.lengthOfMonth()))
+
+    val billDate = if (billingDay in 1..31) {
+        val thisMonth = clampDate(YearMonth.from(today), billingDay)
+        if (!thisMonth.isBefore(today)) thisMonth else clampDate(YearMonth.from(today).plusMonths(1), billingDay)
+    } else null
+
+    val repayDate = when {
+        repayDayType == 1 && repayDay > 0 && billDate != null -> billDate.plusDays(repayDay.toLong())
+        repayDay in 1..31 -> {
+            if (billDate != null) {
+                val sameMonth = clampDate(YearMonth.from(billDate), repayDay)
+                if (!sameMonth.isBefore(billDate)) sameMonth else clampDate(YearMonth.from(billDate).plusMonths(1), repayDay)
+            } else {
+                val thisMonth = clampDate(YearMonth.from(today), repayDay)
+                if (!thisMonth.isBefore(today)) thisMonth else clampDate(YearMonth.from(today).plusMonths(1), repayDay)
+            }
+        }
+        else -> null
+    }
+    fun fmt(d: LocalDate?): String? = d?.let { "${it.monthValue}月${it.dayOfMonth}日" }
+    return fmt(billDate) to fmt(repayDate)
 }
 
 @Composable
