@@ -112,7 +112,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("中国石化", "ic_acc_sinopec", AccountIconGroup.GENERAL, Crimson, "化"),
         AccountIconSpec("自定义", "ic_acc_custom", AccountIconGroup.GENERAL, Slate, "账", iconResCode = 28),
 
-        // ── 互联网 (42) ──
+        // ── 互联网 (40) ──
         AccountIconSpec("支付宝", "ic_acc_alipay", AccountIconGroup.INTERNET, Color(0xFF1677FF), "支", iconResCode = 1000),
         AccountIconSpec("余额宝", "ic_acc_yuebao", AccountIconGroup.INTERNET, Color(0xFFFF6A00), "余", iconResCode = 1015),
         AccountIconSpec("花呗", "ic_acc_huabei", AccountIconGroup.INTERNET, Color(0xFF1677FF), "花", iconResCode = 500),
@@ -136,12 +136,10 @@ internal object AccountIconRegistry {
         AccountIconSpec("QQ钱包", "ic_acc_qq_wallet", AccountIconGroup.INTERNET, Color(0xFF12B7F5), "QQ", iconResCode = 1002),
         AccountIconSpec("美团月付", "ic_acc_meituan_pay", AccountIconGroup.INTERNET, Color(0xFFF59E0B), "美", iconResCode = 501, aliases = listOf("美团")),
         AccountIconSpec("京东白条", "ic_acc_jd_baitiao", AccountIconGroup.INTERNET, Color(0xFFE11D48), "白", iconResCode = 502),
-        AccountIconSpec("饿了么", "ic_acc_eleme", AccountIconGroup.INTERNET, Color(0xFF0097FF), "饿", iconResCode = 1032),
-        AccountIconSpec("度小满", "ic_acc_duxiaoman", AccountIconGroup.INTERNET, Color(0xFF2563EB), "度", iconResCode = 1009),
-        AccountIconSpec("百度有钱花", "ic_acc_youqianhua", AccountIconGroup.INTERNET, Color(0xFF1D4ED8), "钱", iconResCode = 1020),
-        AccountIconSpec("Dou分期", "ic_acc_dou_fenqi", AccountIconGroup.INTERNET, Color(0xFF1F2937), "抖", iconResCode = 503, aliases = listOf("抖音月付")),
-        AccountIconSpec("360借条", "ic_acc_360_jietiao", AccountIconGroup.INTERNET, Color(0xFF16A34A), "360", iconResCode = 1014),
-        AccountIconSpec("挖财", "ic_acc_wacai", AccountIconGroup.INTERNET, Color(0xFFEA580C), "挖", iconResCode = 1030),
+        AccountIconSpec("淘宝闪购", "ic_acc_eleme", AccountIconGroup.INTERNET, Color(0xFFFF6200), "闪", iconResCode = 1032, aliases = listOf("饿了么")),
+        AccountIconSpec("度小满", "ic_acc_duxiaoman", AccountIconGroup.INTERNET, Color(0xFFE61E2B), "度", iconResCode = 1009),
+        AccountIconSpec("百度有钱花", "ic_acc_youqianhua", AccountIconGroup.INTERNET, Color(0xFF1D63FF), "钱", iconResCode = 1020),
+        AccountIconSpec("抖音月付", "ic_acc_dou_fenqi", AccountIconGroup.INTERNET, Color(0xFF111827), "抖", iconResCode = 503, aliases = listOf("Dou分期")),
         AccountIconSpec("东方财富", "ic_acc_eastmoney", AccountIconGroup.INTERNET, Color(0xFFDC2626), "东", iconResCode = 1035),
         AccountIconSpec("抖音", "ic_acc_douyin", AccountIconGroup.INTERNET, Color(0xFF111827), "抖", iconResCode = 1006),
         AccountIconSpec("快手", "ic_acc_kuaishou", AccountIconGroup.INTERNET, Color(0xFFFF5000), "快", iconResCode = 1007),
@@ -156,7 +154,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("中国联通", "ic_acc_cucc", AccountIconGroup.INTERNET, Red, "联", iconResCode = 1027),
         AccountIconSpec("中国电信", "ic_acc_ctcc", AccountIconGroup.INTERNET, DeepBlue, "电", iconResCode = 1028),
 
-        // ── 银行与卡组织 (67) ──
+        // ── 银行与卡组织 (68) ──
         AccountIconSpec("包商银行", "ic_acc_bank_baoshang", AccountIconGroup.BANK, Red, "包"),
         AccountIconSpec("北京银行", "ic_acc_bank_bob", AccountIconGroup.BANK, Red, "京", iconResCode = 1),
         AccountIconSpec("百信银行", "ic_acc_bank_aibank", AccountIconGroup.BANK, DeepBlue, "百", iconResCode = 121),
@@ -220,6 +218,7 @@ internal object AccountIconRegistry {
         AccountIconSpec("中信银行", "ic_acc_bank_citic", AccountIconGroup.BANK, Crimson, "信", iconResCode = 27),
         AccountIconSpec("中原银行", "ic_acc_bank_zybank", AccountIconGroup.BANK, DeepBlue, "原", iconResCode = 100),
         AccountIconSpec("郑州银行", "ic_acc_bank_zzbank", AccountIconGroup.BANK, Amber, "郑", iconResCode = 111),
+        AccountIconSpec("银联", "ic_acc_card_unionpay", AccountIconGroup.BANK, Color(0xFF004677), "银"),
         AccountIconSpec("万事达卡", "ic_acc_card_mastercard", AccountIconGroup.BANK, Orange, "MC"),
         AccountIconSpec("美国运通", "ic_acc_card_amex", AccountIconGroup.BANK, Blue, "AE"),
         AccountIconSpec("VISA", "ic_acc_card_visa", AccountIconGroup.BANK, DeepBlue, "VISA"),
@@ -462,7 +461,6 @@ internal object AccountIconRegistry {
         "微粒贷" to 0,
         "网商贷" to 1023,
         "百度有钱花" to 1020,
-        "360借条" to 1014,
         "小鹅花钱" to 1021,
     )
 
@@ -483,7 +481,6 @@ internal object AccountIconRegistry {
         "京东金融" to 1033,
         "京东小金库" to 1034,
         "度小满" to 1009,
-        "挖财" to 1030,
     )
 }
 
@@ -571,6 +568,8 @@ private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
     "ic_acc_bank_hubei",
     "ic_acc_bank_shengjing",
     "ic_acc_card_amex",
+    "ic_acc_jd_jinku",
+    "ic_acc_unionpay",
     "ic_acc_xiaomi",
 )
 
@@ -580,6 +579,7 @@ private val FULL_BLEED_SQUARE_RES_NAMES = setOf(
  * logos rest directly on a calm dark slate tile.
  */
 private val DARK_MODE_LIGHT_TILE_RES_NAMES = setOf(
+    "ic_acc_bank_baoshang",
     "ic_acc_bank_bocom",
     "ic_acc_bank_ceb",
     "ic_acc_bank_cib",
@@ -593,13 +593,16 @@ private val DARK_MODE_LIGHT_TILE_RES_NAMES = setOf(
     "ic_acc_bank_spdb",
     "ic_acc_bank_webank",
     "ic_acc_bank_xab",
+    "ic_acc_bank_zbank",
     "ic_acc_bank_zybank",
     "ic_acc_card_mastercard",
     "ic_acc_card_visa",
+    "ic_acc_dou_fenqi",
     "ic_acc_douyin",
     "ic_acc_huawei",
     "ic_acc_qq_wallet",
     "ic_acc_sinopec",
+    "ic_acc_xiaoe",
 )
 
 @Composable

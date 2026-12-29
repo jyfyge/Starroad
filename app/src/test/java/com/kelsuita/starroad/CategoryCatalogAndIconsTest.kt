@@ -87,7 +87,7 @@ class CategoryCatalogAndIconsTest {
     @Test
     fun accountIconRegistryIsConsistentAndLchCompatible() {
         val specs = AccountIconRegistry.all
-        assertEquals(126, specs.size)
+        assertEquals(125, specs.size)
         // Unique drawable resource names, all prefixed with ic_acc_ so keep.xml retains them.
         assertEquals(specs.size, specs.map { it.resName }.toSet().size)
         assertTrue(specs.all { it.resName.startsWith("ic_acc_") })
@@ -103,6 +103,11 @@ class CategoryCatalogAndIconsTest {
         assertEquals("ic_acc_alipay", AccountIconRegistry.resolveSpec(null, 1000, 3).resName)
         assertEquals("ic_acc_huabei", AccountIconRegistry.resolveSpec("花呗", 500, 2).resName)
         assertEquals("ic_acc_dou_fenqi", AccountIconRegistry.resolveSpec("抖音月付", 503, 2).resName)
+        assertEquals("ic_acc_dou_fenqi", AccountIconRegistry.resolveSpec("Dou分期", 0, 2).resName)
+        assertEquals("ic_acc_eleme", AccountIconRegistry.resolveSpec("淘宝闪购", 1032, 3).resName)
+        assertEquals("ic_acc_eleme", AccountIconRegistry.resolveSpec("饿了么", 0, 3).resName)
+        assertEquals("ic_acc_card_unionpay", AccountIconRegistry.resolveSpec("银联", 0, 1).resName)
+        assertEquals("ic_acc_tunion", AccountIconRegistry.resolveSpec("交通联合", 0, 5).resName)
         assertEquals("ic_acc_bank_hrxj", AccountIconRegistry.resolveSpec("华融湘江银行", 0, 1).resName)
         assertEquals("ic_acc_bank_hrxj", AccountIconRegistry.resolveSpec("湖南银行", 112, 1).resName)
         assertEquals("ic_acc_borrow", AccountIconRegistry.resolveSpec("债务", 0, 7).resName)
