@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -169,6 +170,7 @@ internal fun CategoryPickerSheet(
     detailType: Int = bigCategories.firstOrNull()?.detailType ?: 0,
     bookId: Long = bigCategories.firstOrNull()?.bookId ?: 1L,
     masterRepo: MasterDataRepository? = null,
+    heightFraction: Float? = null,
     onSelect: (CategoryBigEntity, CategorySmallEntity) -> Unit,
     onManageCategories: (() -> Unit)? = null,
     onShowNotice: (String) -> Unit = {},
@@ -190,9 +192,13 @@ internal fun CategoryPickerSheet(
     val canEditCategories = !onlyIcon && masterRepo != null
     val density = LocalDensity.current
     val rawHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val statusTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val imeBottom = with(density) { WindowInsets.ime.getBottom(density).toDp() }
     val screenHeight = (rawHeight - imeBottom).coerceAtLeast(240.dp)
-    val sheetBodyHeight = if (screenHeight < 520.dp) {
+    val sheetBodyHeight = if (heightFraction != null) {
+        val maxBody = (screenHeight - statusTop - 44.dp).coerceAtLeast(180.dp)
+        (screenHeight * heightFraction - 44.dp).coerceIn(180.dp, maxBody)
+    } else if (screenHeight < 520.dp) {
         (screenHeight * 0.72f - 44.dp).coerceAtLeast(180.dp)
     } else {
         (screenHeight * 2f / 3f - 44.dp).coerceAtLeast(260.dp)
@@ -624,6 +630,7 @@ internal fun AccountPickerSheet(
     masterRepo: MasterDataRepository? = null,
     bookId: Long = 1L,
     defaultCurrencyId: Int = 0,
+    fixedHeightFraction: Float? = null,
     onAccountCreated: ((AccountEntity) -> Unit)? = null,
     onShowNotice: (String) -> Unit = {},
     onSelectSingle: (AccountEntity) -> Unit,
@@ -739,10 +746,21 @@ internal fun AccountPickerSheet(
         },
     ) { innerPadding ->
         val accountSheetFraction = if (LocalOverlaySheetNoDim.current) 0.62f else 0.68f
+        val density = LocalDensity.current
+        val heightModifier = if (fixedHeightFraction != null) {
+            val rawHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+            val statusTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+            val imeBottom = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+            val screenHeight = (rawHeight - imeBottom).coerceAtLeast(240.dp)
+            val maxBody = (screenHeight - statusTop - 44.dp).coerceAtLeast(180.dp)
+            Modifier.height((screenHeight * fixedHeightFraction - 44.dp).coerceIn(180.dp, maxBody))
+        } else {
+            Modifier.sheetMaxHeight(accountSheetFraction)
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .sheetMaxHeight(accountSheetFraction)
+                .then(heightModifier)
                 .padding(
                     top = innerPadding.calculateTopPadding() + 4.dp,
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,
@@ -881,7 +899,7 @@ internal fun AccountPickerSheet(
                 // STYLE_GROUP: 108dp left group rail + flat right account list
                 val currentGroup = grouped.firstOrNull { it.key == activeGroupKey } ?: grouped.first()
                 Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = fixedHeightFraction != null),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LazyColumn(

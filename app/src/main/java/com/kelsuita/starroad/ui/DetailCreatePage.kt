@@ -1543,6 +1543,7 @@ internal fun DetailCreatePage(
         detailType = detailType,
         bookId = currentBook?.id ?: 1L,
         masterRepo = masterRepo,
+        heightFraction = 0.80f,
         onSelect = { big, small ->
             selectedBigId = big.id
             selectedSmallId = small.id
@@ -1568,6 +1569,7 @@ internal fun DetailCreatePage(
         canMulti = !pickingAccount2 && detailType in 0..1,
         totalAmountCents = calcState.amountCentsOrNull() ?: 0L,
         initialMulti = multiAccounts,
+        fixedHeightFraction = 0.80f,
         onSelectSingle = { acc ->
             if (pickingAccount2) {
                 selectedAccount2Id = acc.id
