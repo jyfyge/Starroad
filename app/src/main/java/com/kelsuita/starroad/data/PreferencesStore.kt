@@ -17,7 +17,10 @@ class PreferencesStore(context: Context) {
                 ?.let {
                     it.copy(
                         paletteStyle = it.paletteStyle.coerceIn(0, PALETTE_STYLE_MAX),
-                        floatingNavBarStyle = it.floatingNavBarStyle.coerceIn(0, 2),
+                        floatingNavBarStyle = it.floatingNavBarStyle.coerceIn(0, 3),
+                        mochiRailStyle = it.mochiRailStyle.coerceIn(0, 1),
+                        mochiRailIndicator = it.mochiRailIndicator.coerceIn(0, 1),
+                        mochiRailLabelMode = it.mochiRailLabelMode.coerceIn(0, 2),
                         pagerInterceptionMode = it.pagerInterceptionMode.coerceIn(0, 1),
                         uiScale = normalizeUiScale(it.uiScale),
                         liquidBarBlurRadius = it.liquidBarBlurRadius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX),
@@ -37,7 +40,7 @@ class PreferencesStore(context: Context) {
             pureBlackBackground = prefs.getBoolean("pure_black", false),
             expenseRedIncomeGreen = prefs.getBoolean("expense_red_income_green", true),
             floatingNavBar = prefs.getBoolean("floating_nav_bar", false),
-            floatingNavBarStyle = prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 2),
+            floatingNavBarStyle = prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 3),
             predictiveBackEnabled = prefs.getBoolean("predictive_back", true),
             predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
             swipeBackEnabled = prefs.getBoolean("swipe_back", true),
@@ -52,7 +55,10 @@ class PreferencesStore(context: Context) {
     fun setAppearance(value: Appearance) {
         val normalized = value.copy(
             paletteStyle = value.paletteStyle.coerceIn(0, PALETTE_STYLE_MAX),
-            floatingNavBarStyle = value.floatingNavBarStyle.coerceIn(0, 2),
+            floatingNavBarStyle = value.floatingNavBarStyle.coerceIn(0, 3),
+            mochiRailStyle = value.mochiRailStyle.coerceIn(0, 1),
+            mochiRailIndicator = value.mochiRailIndicator.coerceIn(0, 1),
+            mochiRailLabelMode = value.mochiRailLabelMode.coerceIn(0, 2),
             pagerInterceptionMode = value.pagerInterceptionMode.coerceIn(0, 1),
             uiScale = normalizeUiScale(value.uiScale),
             liquidBarBlurRadius = value.liquidBarBlurRadius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX),
