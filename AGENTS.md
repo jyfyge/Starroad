@@ -11,7 +11,7 @@
 - **许可证**：Apache License 2.0（SPDX：`Apache-2.0`，全文见根目录 `LICENSE`）
 - **构建环境**：Windows / PowerShell 5.1，Gradle `9.9.4`，`compileSdk = 37`（minor 2），`minSdk = 26`，`targetSdk = 37`，Java 21，`abiFilters = ["arm64-v8a"]`
 - **核心依赖**：
-  - **UI 主框架**：Miuix `0.9.5-rc06`（`miuix-ui` / `miuix-preference` / `miuix-nav` / `miuix-blur` / `miuix-glass` / `miuix-icons-symbol`）+ `backdrop:2.0.2` + `shapes:1.2.1` + Compose `1.13.1` / `activity-compose:1.13.1`
+  - **UI 主框架**：Miuix `0.9.5-rc07`（`miuix-ui` / `miuix-preference` / `miuix-nav` / `miuix-blur` / `miuix-glass` / `miuix-icons-symbol`）+ `backdrop:2.0.2` + `shapes:1.2.1` + Compose `1.13.1` / `activity-compose:1.13.1`
   - **日期选择器**：COUI `2.3.0`（`io.github.suqi8.coui.kmp:coui-ui`，用于 `DateTimePickerSheet` 中的日历选择）
   - **报表图表**：MPAndroidChart `v3.1.0`（`ChartPage.kt` 饼图/趋势图、`AccountDetailPage.kt` 资产走势图）
   - **本地数据库**：Room `2.8.5`（当前 schema **v6**，含 `MIGRATION_1_2` ~ `MIGRATION_5_6`，支持多标签 `tagIds`、交易关联 `DetailLinkEntity`、周期/分期与模板扩展字段、成员图标、常用分类排序、图表多账本范围、信用卡扩展与 `CategoryVectorEntity`）
@@ -76,7 +76,7 @@ app/src/main/java/com/kelsuita/starroad/
 
 ## 3. 必须遵守的 UI 与架构规范（防回归红线）
 
-> **Miuix 0.9.5-rc06 严格对齐**：任何 UI 改动必须对照 Miuix `0.9.5-rc06` 官方代码、文档、Demo 及 `miuix-guidelines` / `miuix-components` 技能；遇到规范矛盾或拿不准的设计取舍时，**先问用户再改**。
+> **Miuix 0.9.5-rc07 严格对齐**：任何 UI 改动必须对照 Miuix `0.9.5-rc07` 官方代码、文档、Demo 及官方 `miuix` 技能（`compose-miuix-ui/miuix-skills`）；遇到规范矛盾或拿不准的设计取舍时，**先问用户再改**。
 
 1. **分组小标题一律用 `CardSection`**（`ui/Cards.kt`）
    - 使用 `CardSection(title) { Card(...) { ... } }`，其内部直接组合 `SmallTitle(title, SectionTitlePadding)` 与卡片。
