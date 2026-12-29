@@ -112,7 +112,15 @@ class CategoryCatalogAndIconsTest {
         // All preset lists resolve cleanly to non-fallback entries
         AccountIconRegistry.bankPresets.forEach { (bank, code) ->
             assertEquals(bank, AccountIconRegistry.resolveSpec(bank, code, 1).name)
+            // Explicit ASCII pinyin key for deterministic A-Z sorting
+            assertTrue(
+                "Missing pinyin key for $bank",
+                AccountIconRegistry.bankPinyinKey(bank).all { it in 'a'..'z' },
+            )
         }
+        val allBankNames = AccountIconRegistry.bankPresets.map { it.first }.toSet()
+        assertTrue(AccountIconRegistry.popularBankOrder.all { it in allBankNames })
+        assertEquals(AccountIconRegistry.popularBankOrder.size, AccountIconRegistry.popularBankOrder.toSet().size)
         AccountIconRegistry.creditTopPresets.forEach { (label, code) ->
             val spec = AccountIconRegistry.resolveSpec(label, code, 2)
             if (code != 0) {

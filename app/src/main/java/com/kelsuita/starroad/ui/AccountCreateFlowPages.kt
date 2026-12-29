@@ -49,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -57,6 +59,13 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -405,6 +414,18 @@ private fun formatBankPresetName(
     return "$prefix$suffix"
 }
 
+private const val BANK_SORT_PREFS_NAME = "starroad_prefs"
+private const val KEY_BANK_SORT_MODE = "bank_preset_sort_mode"
+private const val KEY_BANK_SORT_REVERSE = "bank_preset_sort_reverse"
+private const val BANK_SORT_MODE_DEFAULT = 0
+private const val BANK_SORT_MODE_AZ = 1
+
+private data class PresetSection(
+    val key: String,
+    val title: String?,
+    val items: List<AccountPresetEntry>,
+)
+
 /**
  * Xiaoxing Step 2 (`AccountBankSelectActivity`): searchable list of banks or internet platforms
  * for debit (1), credit (2), and network (3) account creation.
@@ -416,11 +437,68 @@ internal fun AccountBankSelectPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
     val searchState = rememberTextFieldState()
+
+    val supportsBankSort = accountType == 1 || accountType == 2
+    val sortPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences(BANK_SORT_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    var sortMode by remember(sortPrefs) {
+        mutableIntStateOf(sortPrefs.getInt(KEY_BANK_SORT_MODE, BANK_SORT_MODE_DEFAULT).coerceIn(0, 1))
+    }
+    var sortReverse by remember(sortPrefs) {
+        mutableStateOf(sortPrefs.getBoolean(KEY_BANK_SORT_REVERSE, false))
+    }
+    var showSortMenu by remember { mutableStateOf(false) }
+    val sortAnchor = rememberGlassPopupAnchor()
+
+    val updateSortMode: (Int) -> Unit = { mode ->
+        sortMode = mode
+        sortPrefs.edit().putInt(KEY_BANK_SORT_MODE, mode).apply()
+    }
+    val toggleSortReverse: () -> Unit = {
+        val next = !sortReverse
+        sortReverse = next
+        sortPrefs.edit().putBoolean(KEY_BANK_SORT_REVERSE, next).apply()
+    }
+
+    val sortEntries = remember(
+        com.kelsuita.starroad.data.Languages.current,
+        sortMode,
+        sortReverse,
+    ) {
+        listOf(
+            DropdownEntry(
+                items = listOf(
+                    DropdownItem(
+                        text = tr("account.create.sort_default"),
+                        selected = sortMode == BANK_SORT_MODE_DEFAULT,
+                        onClick = { updateSortMode(BANK_SORT_MODE_DEFAULT) },
+                    ),
+                    DropdownItem(
+                        text = tr("account.create.sort_az"),
+                        selected = sortMode == BANK_SORT_MODE_AZ,
+                        onClick = { updateSortMode(BANK_SORT_MODE_AZ) },
+                    ),
+                ),
+            ),
+            DropdownEntry(
+                items = listOf(
+                    DropdownItem(
+                        text = tr("account.create.sort_reverse"),
+                        selected = sortReverse,
+                        onClick = toggleSortReverse,
+                    ),
+                ),
+            ),
+        )
+    }
 
     val typeLabel = remember(accountType, com.kelsuita.starroad.data.Languages.current) {
         when (accountType) {
@@ -434,154 +512,276 @@ internal fun AccountBankSelectPage(
     val creditCardSuffix = tr("account.create.credit_card_suffix")
     val defaultSpec = remember(accountType) { AccountIconRegistry.defaultForType(accountType) }
 
-    val presets = remember(accountType, debitSuffix, creditCardSuffix) {
+    val query = searchState.text.toString().trim()
+    val matchesQuery: (AccountPresetEntry) -> Boolean = { preset ->
+        query.isEmpty() ||
+            preset.displayName.contains(query, ignoreCase = true) ||
+            preset.iconName.contains(query, ignoreCase = true) ||
+            preset.searchTerms.any { it.contains(query, ignoreCase = true) }
+    }
+
+    val sections = remember(
+        accountType,
+        debitSuffix,
+        creditCardSuffix,
+        sortMode,
+        sortReverse,
+        query,
+        com.kelsuita.starroad.data.Languages.current,
+    ) {
+        fun buildBankEntry(bank: String, code: Int, isCredit: Boolean): AccountPresetEntry {
+            val fullName = formatBankPresetName(bank, isCredit = isCredit, debitSuffix = debitSuffix, creditCardSuffix = creditCardSuffix)
+            val spec = AccountIconRegistry.resolveSpec(bank, code, if (isCredit) 2 else 1)
+            return AccountPresetEntry(fullName, fullName, bank, code, spec.aliases)
+        }
+
+        fun buildBankSections(isCredit: Boolean): List<PresetSection> {
+            val allBanks = AccountIconRegistry.bankPresets
+            return if (sortMode == BANK_SORT_MODE_AZ) {
+                val ordered = allBanks
+                    .sortedBy { AccountIconRegistry.bankPinyinKey(it.first) }
+                    .let { if (sortReverse) it.reversed() else it }
+                    .map { (bank, code) -> buildBankEntry(bank, code, isCredit) }
+                    .filter(matchesQuery)
+                if (ordered.isEmpty()) emptyList()
+                else listOf(
+                    PresetSection(
+                        key = "banks_az",
+                        title = if (isCredit) tr("account.create.section_all_banks") else null,
+                        items = ordered,
+                    ),
+                )
+            } else {
+                val popularRank = AccountIconRegistry.popularBankOrder
+                    .withIndex()
+                    .associate { (idx, name) -> name to idx }
+                val popular = allBanks
+                    .filter { it.first in popularRank }
+                    .sortedBy { popularRank[it.first] ?: Int.MAX_VALUE }
+                    .let { if (sortReverse) it.reversed() else it }
+                    .map { (bank, code) -> buildBankEntry(bank, code, isCredit) }
+                    .filter(matchesQuery)
+                val others = allBanks
+                    .filter { it.first !in popularRank }
+                    .sortedBy { AccountIconRegistry.bankPinyinKey(it.first) }
+                    .let { if (sortReverse) it.reversed() else it }
+                    .map { (bank, code) -> buildBankEntry(bank, code, isCredit) }
+                    .filter(matchesQuery)
+                buildList {
+                    if (popular.isNotEmpty()) {
+                        add(PresetSection("banks_popular", tr("account.create.section_popular_banks"), popular))
+                    }
+                    if (others.isNotEmpty()) {
+                        add(PresetSection("banks_other", tr("account.create.section_other_banks"), others))
+                    }
+                }
+            }
+        }
+
         when (accountType) {
-            1 -> AccountIconRegistry.bankPresets.map { (bank, code) ->
-                val fullName = formatBankPresetName(bank, isCredit = false, debitSuffix = debitSuffix, creditCardSuffix = creditCardSuffix)
-                val spec = AccountIconRegistry.resolveSpec(bank, code, 1)
-                AccountPresetEntry(fullName, fullName, bank, code, spec.aliases)
-            }
+            1 -> buildBankSections(isCredit = false)
             2 -> buildList {
-                AccountIconRegistry.creditTopPresets.forEach { (label, code) ->
-                    val spec = AccountIconRegistry.resolveSpec(label, code, 2)
-                    add(AccountPresetEntry(label, label, spec.name, code, spec.aliases))
+                val creditInternet = AccountIconRegistry.creditTopPresets
+                    .map { (label, code) ->
+                        val spec = AccountIconRegistry.resolveSpec(label, code, 2)
+                        AccountPresetEntry(label, label, spec.name, code, spec.aliases)
+                    }
+                    .filter(matchesQuery)
+                if (creditInternet.isNotEmpty()) {
+                    add(PresetSection("credit_internet", tr("account.create.section_credit_internet"), creditInternet))
                 }
-                AccountIconRegistry.bankPresets.forEach { (bank, code) ->
-                    val fullName = formatBankPresetName(bank, isCredit = true, debitSuffix = debitSuffix, creditCardSuffix = creditCardSuffix)
-                    val spec = AccountIconRegistry.resolveSpec(bank, code, 2)
-                    add(AccountPresetEntry(fullName, fullName, bank, code, spec.aliases))
-                }
+                addAll(buildBankSections(isCredit = true))
             }
-            3 -> AccountIconRegistry.internetPresets.map { (label, code) ->
-                val spec = AccountIconRegistry.resolveSpec(label, code, 3)
-                AccountPresetEntry(label, label, spec.name, code, spec.aliases)
+            3 -> {
+                val items = AccountIconRegistry.internetPresets
+                    .map { (label, code) ->
+                        val spec = AccountIconRegistry.resolveSpec(label, code, 3)
+                        AccountPresetEntry(label, label, spec.name, code, spec.aliases)
+                    }
+                    .filter(matchesQuery)
+                if (items.isEmpty()) emptyList()
+                else listOf(PresetSection("internet_presets", null, items))
             }
             else -> emptyList()
         }
     }
 
-    val query = searchState.text.toString().trim()
-    val filtered = remember(presets, query) {
-        if (query.isEmpty()) presets
-        else presets.filter { preset ->
-            preset.displayName.contains(query, ignoreCase = true) ||
-                preset.iconName.contains(query, ignoreCase = true) ||
-                preset.searchTerms.any { it.contains(query, ignoreCase = true) }
-        }
-    }
+    val hasAnyPresetMatch = sections.any { it.items.isNotEmpty() }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = pageBackground,
-        topBar = {
-            StarroadTopAppBar(
-                title = tr("account.create.select_preset_title", typeLabel),
-                glass = blurActive,
-                pageBackground = pageBackground,
-                backdrop = pageBackdrop,
-                isContentScrolled = scrollController.isScrolled,
-                scrollBehavior = scrollController.scrollBehavior,
-                navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
-                },
-            )
-        },
-    ) { innerPadding ->
-        Box(
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
-        ) {
-            CenteredContentBox {
-                LazyColumn(
-                    state = scrollController.listState,
-                    overscrollEffect = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
-                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = pageBottomPadding(innerPadding, 24.dp),
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item(key = "preset_search") {
-                        TextField(
-                            state = searchState,
-                            label = tr("account.create.search_bank_hint"),
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    item(key = "preset_custom_top") {
-                        val useQueryPrefill = query.isNotEmpty() && filtered.isEmpty()
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            BasicComponent(
-                                title = if (useQueryPrefill) {
-                                    tr("account.create.custom_preset_with_query", query)
-                                } else {
-                                    tr("account.create.custom_preset")
-                                },
-                                summary = tr(
-                                    if (useQueryPrefill) "account.create.custom_preset_query_sub"
-                                    else "account.create.custom_preset_sub",
-                                ),
-                                startAction = {
-                                    AccountIconSpecBadge(spec = defaultSpec, sizeDp = 34, cornerDp = 10)
-                                },
-                                endActions = {
+            containerColor = pageBackground,
+            topBar = {
+                StarroadTopAppBar(
+                    title = tr("account.create.select_preset_title", typeLabel),
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = contentBackdrop,
+                    isContentScrolled = scrollController.isScrolled,
+                    scrollBehavior = scrollController.scrollBehavior,
+                    navigationIcon = {
+                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    },
+                    actions = {
+                        if (supportsBankSort) {
+                            val isTopBarGlass = LocalTopBarGlass.current
+                            if (isTopBarGlass) {
+                                GlassIconButton(
+                                    onClick = { showSortMenu = !showSortMenu },
+                                    modifier = Modifier.glassPopupAnchor(
+                                        anchor = sortAnchor,
+                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                        floating = true,
+                                    ),
+                                    content = {
+                                        Icon(
+                                            imageVector = iconSort,
+                                            contentDescription = tr("account.create.sort_menu"),
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(28.dp).glassPopupAnchorContent(sortAnchor),
+                                        )
+                                    },
+                                )
+                            } else {
+                                OverlayIconDropdownMenu(
+                                    entries = sortEntries,
+                                    collapseOnSelection = false,
+                                ) {
                                     Icon(
-                                        imageVector = iconChevronForward,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        imageVector = iconSort,
+                                        contentDescription = tr("account.create.sort_menu"),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(24.dp),
                                     )
-                                },
-                                onClick = {
-                                    onSelectPreset(
-                                        if (useQueryPrefill) query else "",
-                                        defaultSpec.name,
-                                        defaultSpec.iconResCode ?: 0,
-                                    )
-                                },
+                                }
+                            }
+                        }
+                    },
+                )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurActive) Modifier.layerBackdrop(contentBackdrop) else Modifier),
+            ) {
+                CenteredContentBox {
+                    LazyColumn(
+                        state = scrollController.listState,
+                        overscrollEffect = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollEndHaptic()
+                            .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                            .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = pageBottomPadding(innerPadding, 24.dp),
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item(key = "preset_search") {
+                            TextField(
+                                state = searchState,
+                                label = tr("account.create.search_bank_hint"),
+                                useLabelAsPlaceholder = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                    }
 
-                    if (filtered.isNotEmpty()) {
-                        item(key = "preset_list_card") {
+                        item(key = "preset_custom_top") {
+                            val useQueryPrefill = query.isNotEmpty() && !hasAnyPresetMatch
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                filtered.forEach { preset ->
-                                    val spec = remember(preset.iconName, preset.iconRes, accountType) {
-                                        AccountIconRegistry.resolveSpec(preset.iconName, preset.iconRes, accountType)
-                                    }
-                                    BasicComponent(
-                                        title = preset.displayName,
-                                        startAction = {
-                                            AccountIconSpecBadge(spec = spec, sizeDp = 34, cornerDp = 10)
-                                        },
-                                        endActions = {
-                                            Icon(
-                                                imageVector = iconChevronForward,
-                                                contentDescription = null,
-                                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                BasicComponent(
+                                    title = if (useQueryPrefill) {
+                                        tr("account.create.custom_preset_with_query", query)
+                                    } else {
+                                        tr("account.create.custom_preset")
+                                    },
+                                    summary = tr(
+                                        if (useQueryPrefill) "account.create.custom_preset_query_sub"
+                                        else "account.create.custom_preset_sub",
+                                    ),
+                                    startAction = {
+                                        AccountIconSpecBadge(spec = defaultSpec, sizeDp = 34, cornerDp = 10)
+                                    },
+                                    endActions = {
+                                        Icon(
+                                            imageVector = iconChevronForward,
+                                            contentDescription = null,
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        )
+                                    },
+                                    onClick = {
+                                        onSelectPreset(
+                                            if (useQueryPrefill) query else "",
+                                            defaultSpec.name,
+                                            defaultSpec.iconResCode ?: 0,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        sections.forEach { section ->
+                            item(key = section.key) {
+                                val cardContent: @Composable () -> Unit = {
+                                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                        section.items.forEach { preset ->
+                                            val spec = remember(preset.iconName, preset.iconRes, accountType) {
+                                                AccountIconRegistry.resolveSpec(preset.iconName, preset.iconRes, accountType)
+                                            }
+                                            BasicComponent(
+                                                title = preset.displayName,
+                                                startAction = {
+                                                    AccountIconSpecBadge(spec = spec, sizeDp = 34, cornerDp = 10)
+                                                },
+                                                endActions = {
+                                                    Icon(
+                                                        imageVector = iconChevronForward,
+                                                        contentDescription = null,
+                                                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    onSelectPreset(preset.prefillName, preset.iconName, preset.iconRes)
+                                                },
                                             )
-                                        },
-                                        onClick = {
-                                            onSelectPreset(preset.prefillName, preset.iconName, preset.iconRes)
-                                        },
-                                    )
+                                        }
+                                    }
+                                }
+                                if (section.title != null) {
+                                    CardSection(title = section.title) {
+                                        cardContent()
+                                    }
+                                } else {
+                                    cardContent()
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+
+        if (blurActive && supportsBankSort) {
+            GlassIconDropdownMenu(
+                show = showSortMenu,
+                onDismissRequest = { showSortMenu = false },
+                anchor = sortAnchor,
+                anchorContent = {
+                    Icon(iconSort, contentDescription = null, modifier = Modifier.size(28.dp))
+                },
+                entries = sortEntries,
+                backdrop = pageBackdrop,
+                collapseOnSelection = false,
+            )
         }
     }
 }
