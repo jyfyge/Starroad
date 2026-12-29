@@ -458,7 +458,13 @@ internal fun DetailListPage(
                             } else {
                                 formattedDate
                             }
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            val showDetailDividers = LocalDividerConfig.current.showDetail
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                                showDividers = showDetailDividers,
+                            ) {
                                 BasicComponent(
                                     modifier = Modifier.semantics {
                                         if (expanded) {
@@ -487,7 +493,7 @@ internal fun DetailListPage(
                                         )
                                     },
                                 )
-                                MiuixExpandableContent(expanded = expanded) {
+                                MiuixExpandableContent(expanded = expanded, showDividers = showDetailDividers) {
                                     group.items.forEachIndexed { _, d ->
                                         val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                         DetailListRow(
@@ -533,7 +539,13 @@ internal fun DetailListPage(
                             } else {
                                 tr("detail.list.year_title", group.year)
                             }
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            val showDetailDividers = LocalDividerConfig.current.showDetail
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                                showDividers = showDetailDividers,
+                            ) {
                                 BasicComponent(
                                     modifier = Modifier.semantics {
                                         if (expanded) collapse { expandedGroups[group.key] = false; true }
@@ -561,7 +573,7 @@ internal fun DetailListPage(
                                         }
                                     },
                                 )
-                                MiuixExpandableContent(expanded = expanded) {
+                                MiuixExpandableContent(expanded = expanded, showDividers = showDetailDividers) {
                                     group.items.forEachIndexed { _, d ->
                                         val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                         DetailListRow(

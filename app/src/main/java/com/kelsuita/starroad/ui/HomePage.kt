@@ -880,6 +880,7 @@ internal fun HomePage(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     cornerRadius = AppCardRadius,
                                                     insideMargin = PaddingValues(0.dp),
+                                                    showDividers = LocalDividerConfig.current.showDetail,
                                                 ) {
                                                     recentDetails.forEach { item ->
                                                         val isLinked = item.linkId > 0L && item.linkId in validLinkIds

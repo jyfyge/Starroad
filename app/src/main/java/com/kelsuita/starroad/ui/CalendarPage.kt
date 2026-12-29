@@ -343,7 +343,12 @@ internal fun CalendarPage(
     }
 
     val dayListCard: @Composable () -> Unit = {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+        Card(
+            Modifier.fillMaxWidth(),
+            cornerRadius = AppCardRadius,
+            insideMargin = PaddingValues(0.dp),
+            showDividers = LocalDividerConfig.current.showDetail,
+        ) {
             if (selectedDayList.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                     Text(tr("detail.calendar.day_empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)

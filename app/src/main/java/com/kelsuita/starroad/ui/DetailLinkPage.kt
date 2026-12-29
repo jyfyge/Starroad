@@ -357,6 +357,7 @@ internal fun DetailLinkPage(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = LocalDividerConfig.current.showDetail,
                             ) {
                                 linkedDetails.forEach { d ->
                                     DetailListRow(

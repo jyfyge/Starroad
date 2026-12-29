@@ -307,10 +307,12 @@ internal fun ReceivablePayablePage(
                         items(grouped, key = { "${selectedTab}_${it.key}" }) { (month, items) ->
                             val isExpanded = expandedGroups[month] ?: true
                             val groupTotal = items.sumOf { it.amountCents }
+                            val showDetailDividers = LocalDividerConfig.current.showDetail
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = showDetailDividers,
                             ) {
                                 BasicComponent(
                                     title = month,
@@ -330,7 +332,7 @@ internal fun ReceivablePayablePage(
                                         }
                                     },
                                 )
-                                MiuixExpandableContent(expanded = isExpanded) {
+                                MiuixExpandableContent(expanded = isExpanded, showDividers = showDetailDividers) {
                                     items.forEach { item ->
                                         val checked = item.id in selectedIds
                                         val itemCode = currencies[item.currencyId]?.code ?: baseCode

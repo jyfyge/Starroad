@@ -378,10 +378,12 @@ internal fun ReimbursementPage(
                                 groupSelectedCount == groupIds.size -> ToggleableState.On
                                 else -> ToggleableState.Indeterminate
                             }
+                            val showDetailDividers = LocalDividerConfig.current.showDetail
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = showDetailDividers,
                             ) {
                                 BasicComponent(
                                     title = month,
@@ -417,7 +419,7 @@ internal fun ReimbursementPage(
                                         }
                                     },
                                 )
-                                MiuixExpandableContent(expanded = isExpanded) {
+                                MiuixExpandableContent(expanded = isExpanded, showDividers = showDetailDividers) {
                                     items.forEach { item ->
                                         val checked = item.id in selectedIds
                                         val itemCode = currencies[item.currencyId]?.code ?: baseCode

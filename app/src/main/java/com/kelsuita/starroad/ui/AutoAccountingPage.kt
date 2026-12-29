@@ -1585,7 +1585,11 @@ private fun AutoSavedDetailsSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
-                        SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                        SheetCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            insideMargin = PaddingValues(0.dp),
+                            showDividers = LocalDividerConfig.current.showDetail,
+                        ) {
                             details.forEach { d ->
                                 DetailListRow(
                                     detail = d,

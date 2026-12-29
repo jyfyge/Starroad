@@ -301,7 +301,12 @@ internal fun DetailSearchPage(
                                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
                                     }
-                                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    Card(
+                                        Modifier.fillMaxWidth(),
+                                        cornerRadius = AppCardRadius,
+                                        insideMargin = PaddingValues(0.dp),
+                                        showDividers = LocalDividerConfig.current.showDetail,
+                                    ) {
                                         group.items.forEach { d ->
                                             val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                             DetailListRow(

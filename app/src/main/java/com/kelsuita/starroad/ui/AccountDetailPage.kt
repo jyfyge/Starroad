@@ -498,10 +498,12 @@ internal fun AccountDetailPage(
                         items(yearMonthGroups.size, key = { yearMonthGroups[it].key }) { idx ->
                             val group = yearMonthGroups[idx]
                             val expanded = expandedGroups[group.key] ?: (idx == 0)
+                            val showDetailDividers = LocalDividerConfig.current.showDetail
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
+                                showDividers = showDetailDividers,
                             ) {
                                 BasicComponent(
                                     modifier = Modifier.semantics {
@@ -522,7 +524,7 @@ internal fun AccountDetailPage(
                                         )
                                     },
                                 )
-                                MiuixExpandableContent(expanded = expanded) {
+                                MiuixExpandableContent(expanded = expanded, showDividers = showDetailDividers) {
                                     val memberNames = remember(members) { members.associate { it.id to it.name } }
                                     val accountNames = rememberAccountNames(allAccounts)
                                     group.items.forEachIndexed { _, d ->
