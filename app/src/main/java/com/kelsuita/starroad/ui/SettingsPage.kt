@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -143,6 +144,7 @@ internal fun SettingsSearchOverlay(
     val keyboardController = LocalSoftwareKeyboardController.current
     val layoutDirection = LocalLayoutDirection.current
     val listState = rememberLazyListState()
+    var bouncePx by remember { mutableFloatStateOf(0f) }
     val queryState = remember { TextFieldState() }
     val searchPrefs = remember(context) {
         context.applicationContext.getSharedPreferences(SETTINGS_SEARCH_PREFS, Context.MODE_PRIVATE)
@@ -224,8 +226,11 @@ internal fun SettingsSearchOverlay(
         label = tr("settings.search_hint"),
         queryState = queryState,
         scrollOffset = {
-            if (listState.firstVisibleItemIndex > 0) 100f
-            else listState.firstVisibleItemScrollOffset.toFloat()
+            when {
+                listState.layoutInfo.totalItemsCount == 0 -> 0f
+                listState.firstVisibleItemIndex == 0 -> listState.firstVisibleItemScrollOffset - bouncePx
+                else -> Float.MAX_VALUE
+            }
         },
         blurEnabled = blurActive,
         searchIcon = iconSearch,
@@ -246,10 +251,12 @@ internal fun SettingsSearchOverlay(
         }
         LazyColumn(
             state = listState,
+            overscrollEffect = null,
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding()
-                .scrollEndHaptic(),
+                .scrollEndHaptic()
+                .overScrollVertical(onOffsetChanged = { bouncePx = it }),
             contentPadding = PaddingValues(
                 start = sideStart,
                 end = sideEnd,
