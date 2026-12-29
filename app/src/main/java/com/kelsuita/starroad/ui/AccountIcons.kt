@@ -685,14 +685,14 @@ internal fun AccountIconSpecBadge(
                 Icon(
                     imageVector = symbol,
                     contentDescription = spec.name,
-                    modifier = Modifier.size((sizeDp * 0.50f).dp),
+                    modifier = Modifier.size((sizeDp * 0.58f).dp),
                     tint = badgeFg,
                 )
             } else {
                 val textSize = when {
-                    spec.monogram.length >= 3 -> (sizeDp * 0.26f).sp
-                    spec.monogram.length == 2 -> (sizeDp * 0.32f).sp
-                    else -> (sizeDp * 0.40f).sp
+                    spec.monogram.length >= 3 -> (sizeDp * 0.28f).sp
+                    spec.monogram.length == 2 -> (sizeDp * 0.34f).sp
+                    else -> (sizeDp * 0.44f).sp
                 }
                 Text(
                     text = spec.monogram,
