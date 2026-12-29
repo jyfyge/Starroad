@@ -1,13 +1,16 @@
 package com.kelsuita.starroad
 
+import com.kelsuita.starroad.data.AppLanguage
 import com.kelsuita.starroad.data.BackupData
 import com.kelsuita.starroad.data.ExtensionSettings
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.ImageStorageCleaner
+import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.domain.SettingsSearchEngine
 import com.kelsuita.starroad.ui.buildSettingsSearchIndex
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,7 +38,16 @@ class Stage3RulesTest {
 
     @Test
     fun searchIndexFindsExcludeFromRecents() {
-        val index = buildSettingsSearchIndex(developerMode = false, features = FeatureSwitches())
+        val i18nFile = listOf(
+            File("src/main/assets/i18n/zh-CN.json"),
+            File("app/src/main/assets/i18n/zh-CN.json"),
+        ).first { it.isFile }
+        Languages.loadPackFromJson(AppLanguage.SimplifiedChinese, i18nFile.readText(Charsets.UTF_8))
+
+        val index = buildSettingsSearchIndex(developerMode = true, features = FeatureSwitches())
+        for (item in index) {
+            assertTrue("Expected resolved keywords for ${item.key}", item.keywords.isNotEmpty())
+        }
         val entry = index.firstOrNull { it.flashKey == "ext.exclude_from_recents" }
         assertTrue("Expected ext.exclude_from_recents in settings search index", entry != null)
         assertEquals(StarroadRoute.Extension, entry!!.route)
@@ -43,6 +55,7 @@ class Stage3RulesTest {
         assertTrue(SettingsSearchEngine.filter(index, "最近任务").any { it.flashKey == "ext.exclude_from_recents" })
         assertTrue(SettingsSearchEngine.filter(index, "后台").any { it.flashKey == "ext.exclude_from_recents" })
         assertTrue(SettingsSearchEngine.filter(index, "recents").any { it.flashKey == "ext.exclude_from_recents" })
+        assertTrue(SettingsSearchEngine.filter(index, "满宽").any { it.flashKey == "divider_settings.full_width" })
     }
 
     @Test

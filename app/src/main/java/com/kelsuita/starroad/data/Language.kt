@@ -44,8 +44,15 @@ object Languages {
         val text = context.assets.open("i18n/$code.json")
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
-        Json.parseToJsonElement(text).jsonObject.mapValues { it.value.jsonPrimitive.content }
+        parsePack(text)
     }.getOrDefault(emptyMap())
+
+    internal fun loadPackFromJson(language: AppLanguage, jsonText: String) {
+        packs = packs + (language to parsePack(jsonText))
+    }
+
+    private fun parsePack(jsonText: String): Map<String, String> =
+        Json.parseToJsonElement(jsonText).jsonObject.mapValues { it.value.jsonPrimitive.content }
 
     fun set(value: AppLanguage) {
         choice = if (value in AppLanguage.selectable) value else AppLanguage.FollowSystem
