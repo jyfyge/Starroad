@@ -933,6 +933,7 @@
   "about.credits_group_data": "数据与网络组件",
   "about.credits_group_tribute": "灵感来源",
   "about.credits_miuix": "Compose Multiplatform 界面组件库",
+  "about.credits_mochi": "AGSL 液态玻璃与 iOS 风格动效导航栏组件库（Apache-2.0）",
   "about.credits_coui": "仅借用 ExpandableGroup 展开动画与箭头",
   "about.credits_liquid_glass": "液态玻璃底部标签实现参考",
   "about.credits_backdrop": "实时渲染背景采样与模糊管线",

@@ -223,6 +223,9 @@ dependencies {
     // COUI 2.3.0 (used for CalendarPicker & TimePicker in DateTimePickerSheet)
     implementation("io.github.suqi8.coui.kmp:coui-ui:2.3.0")
 
+    // Mochi Compose 0.8.5 (optional Mochi floating TabBar & NavigationRail, Apache-2.0)
+    implementation("io.github.feice11:mochi-compose:0.8.5")
+
     // MPAndroidChart (PieChart & LineChart in ChartPage)
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
 

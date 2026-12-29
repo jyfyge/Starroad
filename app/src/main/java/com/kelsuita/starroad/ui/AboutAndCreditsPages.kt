@@ -792,6 +792,7 @@ internal fun CreditsPage(
                     CardSection(tr("about.credits_group_ui")) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             CreditRow("Miuix", tr("about.credits_miuix"), "GitHub", "https://github.com/compose-miuix-ui/miuix")
+                            CreditRow("Mochi Compose", tr("about.credits_mochi"), "GitHub", "https://github.com/feice11/mochi-compose")
                             CreditRow("AndroidLiquidGlass", tr("about.credits_liquid_glass"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
                             CreditRow("kyant0:backdrop", tr("about.credits_backdrop"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
                             CreditRow("kyant0:shapes", tr("about.credits_shapes"), "GitHub", "https://github.com/Kyant0/Shapes")
