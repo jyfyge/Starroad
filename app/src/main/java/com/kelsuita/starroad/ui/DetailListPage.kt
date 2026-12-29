@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
@@ -1428,29 +1429,11 @@ internal fun DetailListRow(
             // Line 2: Left (time · member · shop [· remark]) + Right (account name)
             if (leftMeta.isNotEmpty() || !rightAccount.isNullOrBlank()) {
                 Spacer(Modifier.height(3.dp))
-                Row(
+                DetailMetaAccountRow(
+                    leftText = leftMeta,
+                    rightText = rightAccount.orEmpty(),
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = leftMeta,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (!rightAccount.isNullOrBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = rightAccount,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                )
             }
 
             // Line 3: Dedicated remark line (only when remarkSingleLine == true)
@@ -1565,6 +1548,91 @@ private fun DetailRowImageThumbnails(paths: List<String>) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DetailMetaAccountRow(
+    leftText: String,
+    rightText: String,
+    modifier: Modifier = Modifier,
+) {
+    if (rightText.isEmpty()) {
+        Text(
+            text = leftText,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+        return
+    }
+    if (leftText.isEmpty()) {
+        Box(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+            Text(
+                text = rightText,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = leftText,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = rightText,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    ) { measurables, constraints ->
+        val totalWidth = constraints.maxWidth
+        val gapPx = 8.dp.roundToPx()
+        val usableWidth = (totalWidth - gapPx).coerceAtLeast(0)
+        val leftMeasurable = measurables[0]
+        val rightMeasurable = measurables[1]
+        val leftIdeal = leftMeasurable.maxIntrinsicWidth(constraints.maxHeight)
+        val rightIdeal = rightMeasurable.maxIntrinsicWidth(constraints.maxHeight)
+
+        val (leftMaxW, rightMaxW) = if (leftIdeal + rightIdeal <= usableWidth) {
+            leftIdeal to rightIdeal
+        } else {
+            // Preserve the leading time/meta (up to 42% of row width) so long transfer account
+            // pairs never squeeze out the timestamp, while giving remaining width to the account.
+            val leftGuaranteed = minOf(leftIdeal, (usableWidth * 0.42f).toInt())
+            val rightBudget = (usableWidth - leftGuaranteed).coerceAtLeast(0)
+            val rightActual = minOf(rightIdeal, rightBudget)
+            val leftActual = (usableWidth - rightActual).coerceAtLeast(0)
+            leftActual to rightActual
+        }
+
+        val leftPlaceable = leftMeasurable.measure(
+            constraints.copy(minWidth = 0, maxWidth = leftMaxW.coerceAtMost(totalWidth)),
+        )
+        val rightPlaceable = rightMeasurable.measure(
+            constraints.copy(minWidth = 0, maxWidth = rightMaxW.coerceAtMost(totalWidth)),
+        )
+        val height = maxOf(leftPlaceable.height, rightPlaceable.height)
+        layout(totalWidth, height) {
+            leftPlaceable.placeRelative(0, (height - leftPlaceable.height) / 2)
+            rightPlaceable.placeRelative(
+                x = (totalWidth - rightPlaceable.width).coerceAtLeast(leftPlaceable.width + gapPx),
+                y = (height - rightPlaceable.height) / 2,
+            )
         }
     }
 }
