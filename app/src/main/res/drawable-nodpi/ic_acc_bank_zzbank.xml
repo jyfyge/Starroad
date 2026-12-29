@@ -5,10 +5,10 @@
     android:viewportWidth="128"
     android:viewportHeight="128">
   <group
-        android:scaleX="1.122972"
-        android:scaleY="1.122972"
-        android:translateX="-7.408244"
-        android:translateY="-7.263786">
+        android:scaleX="0.939632"
+        android:scaleY="0.939632"
+        android:translateX="4.250081"
+        android:translateY="4.370954">
   <path
       android:pathData="M73.35,39.21c-6.7,-0.43 -13.42,-1.2 -20.17,-1.49 -7.19,-0.31 -13.96,-0.11 -21.48,-0.22 0,0 10.33,-12.97 24.74,-15.3 0,0 12.19,7.04 16.92,17"
       android:fillType="evenOdd">

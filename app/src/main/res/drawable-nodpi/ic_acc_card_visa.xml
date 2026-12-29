@@ -5,10 +5,10 @@
     android:viewportWidth="128"
     android:viewportHeight="128">
     <group
-        android:scaleX="0.427275"
-        android:scaleY="0.427275"
-        android:translateX="10.339200"
-        android:translateY="46.822215">
+        android:scaleX="0.361275"
+        android:scaleY="0.361275"
+        android:translateX="18.205282"
+        android:translateY="49.475624">
         <group
             android:translateY="82.668"
             android:scaleY="-1">

@@ -4,10 +4,10 @@
     android:viewportWidth="46"
     android:viewportHeight="46">
     <group
-        android:scaleX="0.802892"
-        android:scaleY="0.802892"
-        android:translateX="4.713795"
-        android:translateY="4.713795">
+        android:scaleX="0.665623"
+        android:scaleY="0.665623"
+        android:translateX="7.840153"
+        android:translateY="7.840153">
     <group>
         <clip-path android:pathData="M0 0h46v46H0z" />
         <path

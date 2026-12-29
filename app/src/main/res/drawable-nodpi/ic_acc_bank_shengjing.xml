@@ -4,10 +4,10 @@
     android:viewportWidth="128"
     android:viewportHeight="128">
   <group
-        android:scaleX="1.058458"
-        android:scaleY="1.058458"
-        android:translateX="-3.302035"
-        android:translateY="-3.302035">
+        android:scaleX="1.518596"
+        android:scaleY="1.518596"
+        android:translateX="-32.559931"
+        android:translateY="-32.559931">
   <path
       android:pathData="M48.82,66.53v9.65a3,3 0,0 0,3 3h10.15L61.98,106.5L32.5,106.5c-6.07,0 -11,-4.93 -11,-11L21.5,66.53zM106.5,66.53L106.5,95.5c0,6.07 -4.93,11 -11,11L66.02,106.5L66.02,79.18h10.15a3,3 0,0 0,3 -2.89l0,-0.11L79.18,66.53zM61.98,21.5v27.32L51.82,48.82a3,3 0,0 0,-3 2.89l-0,0.11 -0,10.66L21.5,62.48L21.5,32.5c0,-6.07 4.93,-11 11,-11zM95.5,21.5c6.07,0 11,4.93 11,11v29.98L79.18,62.48v-10.66a3,3 0,0 0,-2.89 -3l-0.11,-0 -10.16,-0L66.02,21.5z"
       android:fillColor="#e60019"/>
