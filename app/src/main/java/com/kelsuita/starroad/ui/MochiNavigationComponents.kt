@@ -134,8 +134,9 @@ internal fun MochiBottomNavigationBar(
                 onSelect = onSelect,
                 items = tabItems,
                 modifier = Modifier.padding(
-                    horizontal = 16.dp,
-                    vertical = if (defaultWindowInsetsPadding) 12.dp else 0.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = if (defaultWindowInsetsPadding) 12.dp else 0.dp,
                 ),
                 colors = colors,
                 behavior = behavior,
