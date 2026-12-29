@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -18,9 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.feice.mochi.basic.MochiButtonColors
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -40,6 +43,7 @@ import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiHostTheme
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiShadows
+import ui.feice.mochi.theme.MochiTextStyles
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.defaultShapes
 import ui.feice.mochi.theme.defaultTextStyles
@@ -98,6 +102,48 @@ private object MochiNavHostControls : MochiHostControls {
     ) = Unit
 }
 
+private fun MochiTextStyles.withHostFontFamily(fontFamily: FontFamily?): MochiTextStyles {
+    if (fontFamily == null) return this
+    return copy(
+        displayLarge = displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = labelSmall.copy(fontFamily = fontFamily),
+        largeTitle = largeTitle.copy(fontFamily = fontFamily),
+        navTitle = navTitle.copy(fontFamily = fontFamily),
+        body = body.copy(fontFamily = fontFamily),
+        subhead = subhead.copy(fontFamily = fontFamily),
+        footnote = footnote.copy(fontFamily = fontFamily),
+    )
+}
+
+/**
+ * Builds [MochiTabItem]s via direct Compose [Icon] lambdas instead of the `ImageVector` constructor,
+ * avoiding `MochiNavigationRail`'s 96-point `MochiMorphIcon` polyline resampling on multi-path Miuix
+ * symbols (selected and unselected icons are identical).
+ */
+private fun List<Pair<String, ImageVector>>.toMochiTabItems(iconSize: Dp = 22.dp) = map { (label, icon) ->
+    MochiTabItem(label = label) { tint ->
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}.toImmutableList()
+
 /**
  * Isolated [MochiHostTheme] bridge so ONLY the Mochi navigation bar / rail adopts Mochi styling
  * and AGSL liquid glass while all other screens, windows, and system bars remain pure Miuix.
@@ -110,6 +156,7 @@ internal fun MochiNavThemeBridge(
     content: @Composable () -> Unit,
 ) {
     val miuix = MiuixTheme.colorScheme
+    val hostFontFamily = MiuixTheme.textStyles.body1.fontFamily
     val colors = remember(miuix, selectedColor, isDark) {
         MochiColorScheme(
             isDark = isDark,
@@ -120,13 +167,15 @@ internal fun MochiNavThemeBridge(
             inversePrimary = selectedColor,
             secondary = miuix.secondary,
             onSecondary = miuix.onSecondary,
-            secondaryContainer = miuix.secondaryContainer,
-            onSecondaryContainer = miuix.onSecondaryContainer,
+            // MochiDefaults.selectedIndicator() reads secondaryContainer and selectedContent(glass=false)
+            // reads onSecondaryContainer; map Miuix's accent-tinted tertiaryContainer pair here.
+            secondaryContainer = miuix.tertiaryContainer,
+            onSecondaryContainer = miuix.onTertiaryContainer,
             tertiary = miuix.primary,
             onTertiary = miuix.onPrimary,
             tertiaryContainer = miuix.tertiaryContainer,
             onTertiaryContainer = miuix.onTertiaryContainer,
-            background = miuix.background,
+            background = miuix.surface,
             onBackground = miuix.onBackground,
             surface = miuix.surface,
             onSurface = miuix.onSurface,
@@ -143,11 +192,13 @@ internal fun MochiNavThemeBridge(
             outlineVariant = miuix.dividerLine,
             scrim = Color.Black,
             shadow = Color.Black,
-            surfaceBright = miuix.surfaceContainerHigh,
+            // Align MochiDefaults.floatingContainer() / groupedBackground() / groupedContainer()
+            // with Miuix surface hierarchy across Light, Dark, Pure Black, and Monet themes.
+            surfaceBright = miuix.surfaceContainer,
             surfaceDim = miuix.surface,
-            surfaceContainerLowest = miuix.surface,
+            surfaceContainerLowest = if (isDark) miuix.surface else miuix.surfaceContainer,
             surfaceContainerLow = miuix.surfaceContainer,
-            surfaceContainer = miuix.surfaceContainer,
+            surfaceContainer = if (isDark) miuix.surfaceContainer else miuix.surface,
             surfaceContainerHigh = miuix.surfaceContainerHigh,
             surfaceContainerHighest = miuix.surfaceContainerHighest,
         )
@@ -156,7 +207,7 @@ internal fun MochiNavThemeBridge(
         if (glassEnabled) mochiGlassMaterials(scrollEdge = null) else MochiMaterials(scrollEdge = null)
     }
     val shadows = remember { MochiShadows() }
-    val textStyles = remember { defaultTextStyles() }
+    val textStyles = remember(hostFontFamily) { defaultTextStyles().withHostFontFamily(hostFontFamily) }
     val shapes = remember { defaultShapes() }
     MochiHostTheme(
         colors = colors,
@@ -184,9 +235,7 @@ internal fun MochiBottomNavigationBar(
     modifier: Modifier = Modifier,
 ) {
     val useGlass = blurActive && mochiBackdrop != null
-    val tabItems = remember(items) {
-        items.map { (label, icon) -> MochiTabItem(label = label, icon = icon) }.toImmutableList()
-    }
+    val tabItems = remember(items) { items.toMochiTabItems() }
     val behavior = remember(iconOnly, selectedLabelOnly) {
         if (iconOnly) {
             MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = selectedLabelOnly)
@@ -208,9 +257,9 @@ internal fun MochiBottomNavigationBar(
                 MochiTabBarDefaults.colors(selectedContent = selectedColor)
             } else {
                 MochiTabBarDefaults.colors(
-                    container = miuix.surfaceContainer,
+                    container = if (isDark) miuix.surfaceContainerHigh else miuix.surfaceContainer,
                     indicator = miuix.tertiaryContainer,
-                    selectedContent = selectedColor,
+                    selectedContent = miuix.onTertiaryContainer,
                     content = miuix.onSurfaceVariantSummary,
                 )
             }
@@ -250,9 +299,7 @@ internal fun MochiSideNavigationRail(
     applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val tabItems = remember(items) {
-        items.map { (label, icon) -> MochiTabItem(label = label, icon = icon) }.toImmutableList()
-    }
+    val tabItems = remember(items) { items.toMochiTabItems() }
     val style = if (railStyle == 1) MochiNavigationRailStyle.Floating else MochiNavigationRailStyle.Docked
     val indicator = if (railIndicator == 1) MochiNavigationRailIndicator.Tile else MochiNavigationRailIndicator.Pill
     val behavior = remember(railLabelMode) {
