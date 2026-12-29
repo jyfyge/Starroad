@@ -80,8 +80,8 @@ data class Appearance(
     val expenseRedIncomeGreen: Boolean = true,
     val floatingNavBar: Boolean = false,
     val floatingNavBarStyle: Int = 0, // 0 Miuix floating, 1 Miuix glass, 2 Liquid glass, 3 Mochi
-    val mochiTabBarIconOnly: Boolean = false,
-    val mochiTabBarSelectedLabelOnly: Boolean = false,
+    val mochiTabBarIconOnly: Boolean = true,
+    val mochiTabBarSelectedLabelOnly: Boolean = true,
     val mochiRailStyle: Int = 0, // 0 Docked, 1 Floating
     val mochiRailIndicator: Int = 0, // 0 Pill, 1 Tile
     val mochiRailLabelMode: Int = 1, // 0 All, 1 SelectedOnly, 2 IconOnly

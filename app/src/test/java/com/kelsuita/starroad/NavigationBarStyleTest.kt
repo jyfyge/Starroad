@@ -42,8 +42,8 @@ class NavigationBarStyleTest {
         val legacyJson = """{"floatingNavBar":true,"floatingNavBarStyle":2}"""
         val decoded = json.decodeFromString<Appearance>(legacyJson)
         assertEquals(2, decoded.floatingNavBarStyle)
-        assertFalse(decoded.mochiTabBarIconOnly)
-        assertFalse(decoded.mochiTabBarSelectedLabelOnly)
+        assertTrue(decoded.mochiTabBarIconOnly)
+        assertTrue(decoded.mochiTabBarSelectedLabelOnly)
         assertEquals(0, decoded.mochiRailStyle)
         assertEquals(0, decoded.mochiRailIndicator)
         assertEquals(1, decoded.mochiRailLabelMode)
@@ -52,8 +52,8 @@ class NavigationBarStyleTest {
 
         val custom = decoded.copy(
             floatingNavBarStyle = 3,
-            mochiTabBarIconOnly = true,
-            mochiTabBarSelectedLabelOnly = true,
+            mochiTabBarIconOnly = false,
+            mochiTabBarSelectedLabelOnly = false,
             mochiRailStyle = 1,
             mochiRailIndicator = 1,
             mochiRailLabelMode = 0,
