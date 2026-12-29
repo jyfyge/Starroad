@@ -796,6 +796,7 @@ internal fun CreditsPage(
                             CreditRow("kyant0:shapes", tr("about.credits_shapes"), "GitHub", "https://github.com/Kyant0/Shapes")
                             CreditRow("Jetpack Compose", tr("about.credits_compose"), "Android", "https://developer.android.com/jetpack/compose")
                             CreditRow("MPAndroidChart", tr("about.credits_mpchart"), "GitHub", "https://github.com/PhilJay/MPAndroidChart")
+                            CreditRow("SVGLOGO", tr("about.credits_svglogo"), "GitHub", "https://github.com/HeyHuazi/SVGLOGO")
                             CreditRow("HiddenApiBypass", tr("about.credits_hiddenapi"), "GitHub", "https://github.com/LSPosed/AndroidHiddenApiBypass")
                         }
                     }

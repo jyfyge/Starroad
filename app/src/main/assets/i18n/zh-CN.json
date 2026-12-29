@@ -934,6 +934,7 @@
   "about.credits_zip4j": "ZIP 与 AES-256 加密归档库",
   "about.credits_workmanager": "系统级后台定时任务调度",
   "about.credits_mpchart": "Android 交互式图表组件库",
+  "about.credits_svglogo": "国内开源矢量 LOGO 图标库（MIT）",
   "about.credits_onnx": "端侧 ONNX 模型推理运行时",
   "about.credits_bge": "智源中文文本语义向量模型",
   "about.credits_tally": "自动记账规则引擎、向量分类模型与预置训练数据参考来源",
