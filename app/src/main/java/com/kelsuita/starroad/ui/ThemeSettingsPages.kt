@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -407,6 +408,73 @@ internal fun ThemeSettingsPage(
 }
 
 @Composable
+private fun NavBarPreviewBackdropContent(
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val cardColor = if (isDark) {
+        MiuixTheme.colorScheme.surfaceContainer
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer
+    }
+    val accent = MiuixTheme.colorScheme.primary
+    val accentSoft = MiuixTheme.colorScheme.tertiaryContainer
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1.3f)
+                    .height(44.dp)
+                    .squircleSurface(accent.copy(alpha = if (isDark) 0.34f else 0.22f), 12.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .squircleSurface(cardColor, 12.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(0.9f)
+                    .height(44.dp)
+                    .squircleSurface(cardColor, 12.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1.2f)
+                    .height(44.dp)
+                    .squircleSurface(accentSoft, 12.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(0.7f)
+                    .height(44.dp)
+                    .squircleSurface(accent.copy(alpha = if (isDark) 0.28f else 0.18f), 12.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .squircleSurface(cardColor, 12.dp),
+        )
+    }
+}
+
+@Composable
 internal fun NavigationBarSettingsPage(
     appearance: Appearance,
     navItems: List<Pair<String, ImageVector>>,
@@ -417,7 +485,7 @@ internal fun NavigationBarSettingsPage(
     onBack: () -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
-    val previewSurface = MiuixTheme.colorScheme.surfaceContainerHigh
+    val previewSurface = if (dark) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.surfaceContainerHigh
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
@@ -479,14 +547,13 @@ internal fun NavigationBarSettingsPage(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(148.dp)
+                                .height(156.dp)
                                 .squircleSurface(previewSurface, 16.dp)
                                 .squircleClip(16.dp),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .background(previewSurface)
                                     .then(
                                         when {
                                             previewBackdrop != null -> Modifier.layerBackdrop(previewBackdrop)
@@ -494,13 +561,15 @@ internal fun NavigationBarSettingsPage(
                                             previewMochiBackdrop != null -> Modifier.mochiBackdropSource(previewMochiBackdrop)
                                             else -> Modifier
                                         },
-                                    ),
-                            )
+                                    )
+                                    .background(previewSurface),
+                            ) {
+                                NavBarPreviewBackdropContent(isDark = dark)
+                            }
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .padding(bottom = if (appearance.floatingNavBar) 12.dp else 0.dp),
+                                    .align(if (appearance.floatingNavBar) Alignment.Center else Alignment.BottomCenter)
+                                    .fillMaxWidth(),
                             ) {
                                 StarroadNavigationBar(
                                     items = navItems,
@@ -519,7 +588,6 @@ internal fun NavigationBarSettingsPage(
                                     isDark = dark,
                                     liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
                                     defaultWindowInsetsPadding = false,
-                                    modifier = Modifier.lockBarGestures { },
                                 )
                             }
                         }
@@ -603,6 +671,13 @@ internal fun MochiNavigationRailSettingsPage(
     onBack: () -> Unit,
 ) {
     val blurActive = LocalBlurActive.current
+    val previewStageBg = if (dark) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.surfaceContainerHigh
+    val isFloatingRail = appearance.mochiRailStyle == 1
+    val previewRailBackdrop = if (blurActive && isFloatingRail) {
+        rememberMochiBackdrop(background = previewStageBg)
+    } else {
+        null
+    }
     var previewIndex by remember { mutableIntStateOf(0) }
     val safePreviewIndex = previewIndex.coerceIn(0, (navItems.size - 1).coerceAtLeast(0))
 
@@ -632,97 +707,160 @@ internal fun MochiNavigationRailSettingsPage(
             insideMargin = PaddingValues(12.dp),
             showDividers = false,
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(340.dp)
-                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 16.dp)
+                    .squircleSurface(previewStageBg, 16.dp)
                     .squircleClip(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                MochiSideNavigationRail(
-                    items = navItems,
-                    selectedIndex = safePreviewIndex,
-                    onSelect = { previewIndex = it },
-                    selectedColor = MiuixTheme.colorScheme.primary,
-                    isDark = dark,
-                    blurActive = blurActive,
-                    railStyle = appearance.mochiRailStyle,
-                    railIndicator = appearance.mochiRailIndicator,
-                    railLabelMode = appearance.mochiRailLabelMode,
-                    solidSelected = appearance.mochiRailSolidSelected,
-                    showDividers = appearance.mochiRailShowDividers,
-                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
-                    applyWindowInsets = false,
-                    modifier = Modifier.fillMaxHeight(),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val activeItem = navItems.getOrNull(safePreviewIndex)
-                    Row(
+                if (previewRailBackdrop != null) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .matchParentSize()
+                            .mochiBackdropSource(previewRailBackdrop)
+                            .background(previewStageBg),
                     ) {
-                        if (activeItem != null) {
-                            Icon(
-                                imageVector = activeItem.second,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .width(104.dp)
+                                .padding(horizontal = 10.dp, vertical = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .squircleSurface(
+                                        MiuixTheme.colorScheme.primary.copy(alpha = if (dark) 0.30f else 0.18f),
+                                        14.dp,
+                                    ),
                             )
-                            Text(
-                                text = activeItem.first,
-                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                color = MiuixTheme.colorScheme.onSurface,
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1.2f)
+                                    .squircleSurface(MiuixTheme.colorScheme.tertiaryContainer, 14.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 14.dp),
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                }
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MochiSideNavigationRail(
+                        items = navItems,
+                        selectedIndex = safePreviewIndex,
+                        onSelect = { previewIndex = it },
+                        selectedColor = MiuixTheme.colorScheme.primary,
+                        isDark = dark,
+                        blurActive = blurActive,
+                        railStyle = appearance.mochiRailStyle,
+                        railIndicator = appearance.mochiRailIndicator,
+                        railLabelMode = appearance.mochiRailLabelMode,
+                        solidSelected = appearance.mochiRailSolidSelected,
+                        showDividers = appearance.mochiRailShowDividers,
+                        containerColor = if (isFloatingRail && dark) {
+                            MiuixTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MiuixTheme.colorScheme.surfaceContainer
+                        },
+                        mochiBackdrop = previewRailBackdrop,
+                        applyWindowInsets = false,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .then(
+                                if (!isFloatingRail) {
+                                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    if (!isFloatingRail) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .width(0.5.dp)
+                                .background(MiuixTheme.colorScheme.dividerLine),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        val activeItem = navItems.getOrNull(safePreviewIndex)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1.4f)
-                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
-                            )
+                            if (activeItem != null) {
+                                Icon(
+                                    imageVector = activeItem.second,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = activeItem.first,
+                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Row(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1.4f)
-                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1.4f)
+                                        .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1.4f)
+                                        .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 12.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -825,7 +963,7 @@ internal fun MochiTabBarSettingsPage(
     onBack: () -> Unit,
 ) {
     val blurActive = LocalBlurActive.current
-    val previewSurface = MiuixTheme.colorScheme.surfaceContainerHigh
+    val previewSurface = if (dark) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.surfaceContainerHigh
     val previewMochiBackdrop = if (blurActive) {
         rememberMochiBackdrop(background = previewSurface)
     } else {
@@ -847,22 +985,24 @@ internal fun MochiTabBarSettingsPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(128.dp)
+                        .height(148.dp)
                         .squircleSurface(previewSurface, 16.dp)
                         .squircleClip(16.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(previewSurface)
                             .then(
                                 if (previewMochiBackdrop != null) {
                                     Modifier.mochiBackdropSource(previewMochiBackdrop)
                                 } else {
                                     Modifier
                                 },
-                            ),
-                    )
+                            )
+                            .background(previewSurface),
+                    ) {
+                        NavBarPreviewBackdropContent(isDark = dark)
+                    }
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -879,7 +1019,6 @@ internal fun MochiTabBarSettingsPage(
                             iconOnly = appearance.mochiTabBarIconOnly,
                             selectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
                             defaultWindowInsetsPadding = false,
-                            modifier = Modifier.lockBarGestures { },
                         )
                     }
                 }
