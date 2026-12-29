@@ -25,6 +25,7 @@ class Stage2DRulesTest {
     fun secondaryRootsAndParentMappingsAreDerivedFromDirectoryTree() {
         val expectedRoots = setOf(
             StarroadRoute.BookData,
+            StarroadRoute.AutoAccounting,
             StarroadRoute.AccountingSettings,
             StarroadRoute.ChartSettings,
             StarroadRoute.ThemeSettings,
@@ -37,10 +38,11 @@ class Stage2DRulesTest {
         )
         assertEquals(expectedRoots, SETTINGS_SECONDARY_ROOTS)
 
-        // 5 root cards in declared order
+        // 6 root cards in declared order (AutoAccounting is its own card below BookData)
         val cardsWithDev = settingsDirectoryCardGroups(developerMode = true, features = FeatureSwitches())
-        assertEquals(5, cardsWithDev.size)
+        assertEquals(6, cardsWithDev.size)
         assertEquals(listOf(StarroadRoute.BookData), cardsWithDev[0].map { it.route })
+        assertEquals(listOf(StarroadRoute.AutoAccounting), cardsWithDev[1].map { it.route })
         assertEquals(
             listOf(
                 StarroadRoute.AccountingSettings,
@@ -48,14 +50,14 @@ class Stage2DRulesTest {
                 StarroadRoute.ThemeSettings,
                 StarroadRoute.Notifications,
             ),
-            cardsWithDev[1].map { it.route },
+            cardsWithDev[2].map { it.route },
         )
-        assertEquals(listOf(StarroadRoute.Extension, StarroadRoute.AppLock), cardsWithDev[2].map { it.route })
-        assertEquals(listOf(StarroadRoute.Backup), cardsWithDev[3].map { it.route })
-        assertEquals(listOf(StarroadRoute.About, StarroadRoute.DeveloperOptions), cardsWithDev[4].map { it.route })
+        assertEquals(listOf(StarroadRoute.Extension, StarroadRoute.AppLock), cardsWithDev[3].map { it.route })
+        assertEquals(listOf(StarroadRoute.Backup), cardsWithDev[4].map { it.route })
+        assertEquals(listOf(StarroadRoute.About, StarroadRoute.DeveloperOptions), cardsWithDev[5].map { it.route })
 
         val cardsNoDev = settingsDirectoryCardGroups(developerMode = false, features = FeatureSwitches())
-        assertEquals(listOf(StarroadRoute.About), cardsNoDev[4].map { it.route })
+        assertEquals(listOf(StarroadRoute.About), cardsNoDev[5].map { it.route })
 
         for (root in SETTINGS_SECONDARY_ROOTS) {
             assertNull("Secondary root should not have parent: $root", settingsParentRoot(root))
@@ -87,7 +89,6 @@ class Stage2DRulesTest {
             StarroadRoute.WebDavBackup to StarroadRoute.Backup,
             StarroadRoute.RecycleBin to StarroadRoute.Backup,
             StarroadRoute.UrlSchemeDocs to StarroadRoute.Extension,
-            StarroadRoute.AutoAccounting to StarroadRoute.Extension,
             StarroadRoute.Contributors to StarroadRoute.About,
             StarroadRoute.Credits to StarroadRoute.About,
         )
@@ -123,8 +124,8 @@ class Stage2DRulesTest {
         // External business routes stay outside settings detail pane, yet map to visual group root for search.
         assertFalse(isSettingsDetailRoute(StarroadRoute.BudgetList))
         assertEquals(StarroadRoute.BookData, settingsDisplayRoot(StarroadRoute.BudgetList))
-        assertFalse(isSettingsDetailRoute(StarroadRoute.CycleList))
-        assertEquals(StarroadRoute.AccountingSettings, settingsDisplayRoot(StarroadRoute.CycleList))
+        assertFalse(isSettingsDetailRoute(StarroadRoute.CycleList()))
+        assertEquals(StarroadRoute.AccountingSettings, settingsDisplayRoot(StarroadRoute.CycleList()))
 
         // Non-settings routes stay outside settings hierarchy.
         assertNull(settingsEffectiveRoot(StarroadRoute.Root))
@@ -163,7 +164,7 @@ class Stage2DRulesTest {
     fun searchIndexGatesDeveloperModeAndFeatureSwitches() {
         val allowedExternal = setOf(
             StarroadRoute.BudgetList,
-            StarroadRoute.CycleList,
+            StarroadRoute.CycleList(),
             StarroadRoute.Reimbursement,
             StarroadRoute.ReceivablePayable(),
             StarroadRoute.TemplateList,

@@ -341,6 +341,15 @@ internal fun AccountDetailPage(
     }
 
     val hasRepayMark = account.repayMark != 0 || repayMarkMs > 0L
+    val expireDaysLeft = remember(account.expireDateMs) {
+        if (account.expireDateMs <= 0L) null
+        else {
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val target = Instant.ofEpochMilli(account.expireDateMs).atZone(zone).toLocalDate()
+            ChronoUnit.DAYS.between(today, target)
+        }
+    }
     val moreEntries = remember(
         account.id,
         account.type,
@@ -922,15 +931,6 @@ internal fun AccountDetailPage(
                     }
 
                     // 4. Expiry reminder banner card (aligned with Xiaoxing layout_expire)
-                    val expireDaysLeft = remember(account.expireDateMs) {
-                        if (account.expireDateMs <= 0L) null
-                        else {
-                            val zone = ZoneId.systemDefault()
-                            val today = LocalDate.now(zone)
-                            val target = Instant.ofEpochMilli(account.expireDateMs).atZone(zone).toLocalDate()
-                            ChronoUnit.DAYS.between(today, target)
-                        }
-                    }
                     if (expireDaysLeft != null && (account.expireShowOnly == 0 || expireDaysLeft < 100L)) {
                         item(key = "expire_reminder_banner") {
                             val expireDateStr = expireDayFmt.format(Date(account.expireDateMs))
@@ -1168,6 +1168,7 @@ internal fun AccountDetailPage(
                     }
                 }
             }
+        }
         }
         if (blurActive) {
             GlassIconDropdownMenu(

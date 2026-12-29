@@ -579,9 +579,10 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                     accountAmountCents = absAccDelta,
                     accountAmount2Cents = absAccDelta,
                     baseCurrencyAmountCents = bookAmt,
+                    isReimbursement = 0,
                     bx = 0,
-                    bxDetailId = 0L,
                     bxAmountCents = 0L,
+                    bxCurrencyAmountCents = 0L,
                     isPre = 0,
                     isDeleted = 0,
                     cycleId = 0L,
@@ -631,8 +632,6 @@ class MasterDataRepository(private val database: StarroadDatabase) {
             )
             small = catDao.getSmallById(newSmallId)
         }
-        val activeMembers = database.memberDao().getActiveByBook(bookId)
-        val defaultMember = activeMembers.firstOrNull { it.isDefault != 0 } ?: activeMembers.firstOrNull()
         database.detailDao().insertDetail(
             DetailEntity(
                 bookId = bookId,
@@ -652,7 +651,6 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 accountAmountCents = absAccDelta,
                 accountAmount2Cents = absAccDelta,
                 baseCurrencyAmountCents = bookAmt,
-                memberId = defaultMember?.id ?: 0L,
                 remark = null,
                 isNotInclude = 0,
                 lastUpdateTimeMs = nowMs,
