@@ -6,11 +6,13 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.kelsuita.starroad.auto.AutoConfirmActivity
+import com.kelsuita.starroad.data.AppLock
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.SchemeRouter
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DetailForm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -39,8 +41,11 @@ class SchemeActivity : ComponentActivity() {
                 android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
             }.getOrDefault(-1)
             val elapsed = android.os.SystemClock.elapsedRealtime()
+            val bgAt = app.preferences.appLockBackgroundAt()
+            val timedOut = bgAt > 0L && AppLock.shouldLock(lock.enabled, lock.autoLockSeconds, elapsed - bgAt)
             val unlocked = lock.persistUnlocked &&
-                app.preferences.hasValidPersistedUnlock(bootCount, elapsed, lock.lockAfterReboot)
+                app.preferences.hasValidPersistedUnlock(bootCount, elapsed, lock.lockAfterReboot) &&
+                !timedOut
             if (!unlocked) {
                 Toast.makeText(this, tr("scheme.error_locked"), Toast.LENGTH_SHORT).show()
                 finish()
@@ -58,8 +63,9 @@ class SchemeActivity : ComponentActivity() {
                 put(name, uri.getQueryParameter(name))
             }
         }
-        val isDialog = uri.path == "/dialog"
-        val req = if (isDialog) {
+        val isBrowsable = intent?.hasCategory(Intent.CATEGORY_BROWSABLE) == true
+        val isDialog = uri.path == "/dialog" || isBrowsable
+        val req = if (uri.path == "/dialog") {
             SchemeRouter.parseDialogRequest(uri.path, params)
         } else {
             SchemeRouter.parseCreateRequest(uri.path, params)
@@ -70,6 +76,7 @@ class SchemeActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
+            app.seedDeferred.await()
             if (isDialog) {
                 val intent = withContext(Dispatchers.IO) {
                     runCatching {
@@ -80,7 +87,7 @@ class SchemeActivity : ComponentActivity() {
                             books.firstOrNull { it.name.equals(n, ignoreCase = true) }
                         } ?: books.firstOrNull { it.id == currentBookId } ?: books.firstOrNull()
                         val bookId = book?.id ?: 1L
-                        val accounts = db.accountDao().getActiveAccounts()
+                        val accounts = AccountLinkRules.filterForBook(db.accountDao().getActiveAccounts(), bookId)
                         val acc1 = req.accountName?.let { n ->
                             accounts.firstOrNull { it.name.equals(n, ignoreCase = true) }
                         } ?: accounts.firstOrNull()
@@ -89,7 +96,7 @@ class SchemeActivity : ComponentActivity() {
                         }
                         val bigs = db.categoryDao().observeBig(bookId).first()
                         val smalls = db.categoryDao().observeSmall(bookId).first()
-                        val matchedSmall = if (req.detailType in 0..1) {
+                        val matchedSmall = if (req.detailType in 0..3) {
                             val typed = smalls.filter { it.detailType == req.detailType && it.isDeleted == 0 }
                             req.childName?.let { c -> typed.firstOrNull { it.name.equals(c, ignoreCase = true) } }
                                 ?: req.parentName?.let { p ->
@@ -137,7 +144,7 @@ class SchemeActivity : ComponentActivity() {
                     } ?: books.firstOrNull { it.id == currentBookId } ?: books.firstOrNull()
                         ?: return@withContext tr("scheme.error_param")
 
-                    val accounts = db.accountDao().getActiveAccounts()
+                    val accounts = AccountLinkRules.filterForBook(db.accountDao().getActiveAccounts(), book.id)
                     val acc1 = req.accountName?.let { n ->
                         accounts.firstOrNull { it.name.equals(n, ignoreCase = true) }
                     } ?: accounts.firstOrNull() ?: return@withContext tr("scheme.error_no_account")
@@ -147,7 +154,7 @@ class SchemeActivity : ComponentActivity() {
 
                     val bigs = db.categoryDao().observeBig(book.id).first()
                     val smalls = db.categoryDao().observeSmall(book.id).first()
-                    val matchedSmall = if (req.detailType in 0..1) {
+                    val matchedSmall = if (req.detailType in 0..3) {
                         val typed = smalls.filter { it.detailType == req.detailType && it.isDeleted == 0 }
                         req.childName?.let { c -> typed.firstOrNull { it.name.equals(c, ignoreCase = true) } }
                             ?: req.parentName?.let { p ->
