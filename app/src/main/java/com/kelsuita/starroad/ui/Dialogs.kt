@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,19 +49,27 @@ internal fun AppDialog(
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val desiredGlass = blurActive && modalBackdrop != null
-    var sessionGlass by remember { mutableStateOf(desiredGlass) }
-    var sessionActive by remember { mutableStateOf(false) }
-    if (!sessionActive) {
-        if (show) {
-            sessionActive = true
-            sessionGlass = desiredGlass
-        } else if (sessionGlass != desiredGlass) {
-            sessionGlass = desiredGlass
+    var dismissing by remember { mutableStateOf(false) }
+    val sessionHolder = remember { object { var lockedGlass: Boolean? = null } }
+    if (!show && !dismissing) {
+        sessionHolder.lockedGlass = null
+    }
+    val useGlass = (sessionHolder.lockedGlass ?: desiredGlass) && modalBackdrop != null
+    if (show && sessionHolder.lockedGlass == null) {
+        sessionHolder.lockedGlass = useGlass
+    }
+    LaunchedEffect(show) {
+        if (show) dismissing = true
+    }
+    LaunchedEffect(useGlass) {
+        if (!show) {
+            dismissing = false
+            sessionHolder.lockedGlass = null
         }
     }
-    val useGlass = sessionGlass && modalBackdrop != null
     val handleDismissFinished = {
-        sessionActive = false
+        dismissing = false
+        sessionHolder.lockedGlass = null
         onDismissFinished()
     }
     if (useGlass) {

@@ -1,24 +1,19 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,9 +28,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,14 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -60,18 +56,16 @@ import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
-import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
-import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 
 /**
  * Unified segmented switcher following Miuix 0.9.5-rc06:
@@ -85,51 +79,19 @@ internal fun SegmentedTypeRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    insideCard: Boolean = false,
-    primaryFallback: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") insideCard: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") primaryFallback: Boolean = false,
 ) {
     val blurActive = LocalBlurActive.current
     if (blurActive) {
-        val inContainer = insideCard || LocalSheetGlass.current
-        if (inContainer) {
-            val spareBackdrop = rememberLayerBackdrop()
-            GlassSegmentedTabRow(
-                tabs = tabs,
-                selectedIndex = selectedIndex,
-                onSelect = onSelect,
-                backdrop = spareBackdrop,
-                surfaceAlpha = 0f,
-                shadow = null,
-                modifier = modifier.fillMaxWidth(),
-            )
-        } else {
-            val backdropColor = pageSurfaceColor()
-            Box(modifier.fillMaxWidth()) {
-                val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clip(CircleShape)
-                        .layerBackdrop(rowBackdrop)
-                        .background(backdropColor),
-                )
-                GlassSegmentedTabRow(
-                    tabs = tabs,
-                    selectedIndex = selectedIndex,
-                    onSelect = onSelect,
-                    backdrop = rowBackdrop,
-                    shadow = GlassShadows.Float,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    } else if (primaryFallback) {
-        GlassTabRow(
+        val spareBackdrop = rememberLayerBackdrop()
+        GlassSegmentedTabRow(
             tabs = tabs,
             selectedIndex = selectedIndex,
             onSelect = onSelect,
-            backdrop = null,
-            colors = GlassTabRowDefaults.primaryColors(),
+            backdrop = spareBackdrop,
+            surfaceAlpha = 0f,
+            shadow = null,
             modifier = modifier.fillMaxWidth(),
         )
     } else {
@@ -150,9 +112,9 @@ internal fun SegmentedTypeRow(
 
 /**
  * Scrollable multi-tab dimension selector:
- * - Inside cards/sheets (or when blur is off): uses Miuix ordinary [TabRowWithContour] so the
- *   selected pill stays clean and stable without sampling a solid-color sibling backdrop.
- * - Outside cards with blur ON: keeps [GlassScrollableTabRow] sampling a sibling [LayerBackdrop].
+ * - Inside cards/sheets (or when blur is off): uses Miuix ordinary [TabRowWithContour].
+ * - Outside cards with blur ON: uses flat in-flow [GlassScrollableTabRow] (`surfaceAlpha = 0f`,
+ *   `shadow = null`) wrapped in `LocalOverscrollFactory provides null` + `overScrollHorizontal()`.
  */
 @Composable
 internal fun ScrollableDimensionTabRow(
@@ -166,24 +128,20 @@ internal fun ScrollableDimensionTabRow(
     val blurActive = LocalBlurActive.current
     val inContainer = insideCard || LocalSheetGlass.current
     if (blurActive && !inContainer) {
-        val backdropColor = pageSurfaceColor()
-        Box(modifier.fillMaxWidth()) {
-            val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .layerBackdrop(rowBackdrop)
-                    .background(backdropColor),
-            )
+        val spareBackdrop = rememberLayerBackdrop()
+        CompositionLocalProvider(LocalOverscrollFactory provides null) {
             GlassScrollableTabRow(
                 tabs = tabs,
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
-                backdrop = rowBackdrop,
+                backdrop = spareBackdrop,
+                surfaceAlpha = 0f,
                 contentPadding = contentPadding,
-                shadow = GlassShadows.Float,
+                shadow = null,
                 colors = GlassTabRowDefaults.primaryColors(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier
+                    .fillMaxWidth()
+                    .overScrollHorizontal(),
             )
         }
     } else {
@@ -246,41 +204,43 @@ internal fun AppBottomSheet(
     onDismissFinished: () -> Unit = {},
     startAction: (@Composable () -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null,
-    progressiveBlur: Boolean = true,
+    progressiveBlur: Boolean = false,
     scrollOffset: (() -> Float)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val desiredGlass = blurActive && modalBackdrop != null
-    var sessionGlass by remember { mutableStateOf(desiredGlass) }
-    var sessionActive by remember { mutableStateOf(false) }
-    if (!sessionActive) {
-        if (show) {
-            sessionActive = true
-            sessionGlass = desiredGlass
-        } else if (sessionGlass != desiredGlass) {
-            sessionGlass = desiredGlass
+    var dismissing by remember { mutableStateOf(false) }
+    val sessionHolder = remember { object { var lockedGlass: Boolean? = null } }
+    if (!show && !dismissing) {
+        sessionHolder.lockedGlass = null
+    }
+    val useGlass = (sessionHolder.lockedGlass ?: desiredGlass) && modalBackdrop != null
+    if (show && sessionHolder.lockedGlass == null) {
+        sessionHolder.lockedGlass = useGlass
+    }
+    LaunchedEffect(show) {
+        if (show) dismissing = true
+    }
+    LaunchedEffect(useGlass) {
+        if (!show) {
+            dismissing = false
+            sessionHolder.lockedGlass = null
         }
     }
-    val useGlass = sessionGlass && modalBackdrop != null
     val handleDismissFinished = {
-        sessionActive = false
+        dismissing = false
+        sessionHolder.lockedGlass = null
         onDismissFinished()
     }
-    val sheetAnimModifier = Modifier
+    val sheetBodyModifier = Modifier
         .fillMaxWidth()
         .windowInsetsPadding(
             WindowInsets.systemBars
                 .union(WindowInsets.displayCutout)
                 .only(WindowInsetsSides.Bottom)
                 .exclude(WindowInsets.ime),
-        )
-        .animateContentSize(
-            animationSpec = spring(
-                dampingRatio = 0.88f,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
         )
     if (useGlass) {
         CompositionLocalProvider(LocalSheetGlass provides true) {
@@ -295,7 +255,7 @@ internal fun AppBottomSheet(
                 startAction = startAction,
                 endAction = endAction,
                 content = { inner ->
-                    Box(sheetAnimModifier) {
+                    Box(sheetBodyModifier) {
                         content(inner)
                     }
                 },
@@ -314,7 +274,7 @@ internal fun AppBottomSheet(
                     startAction = startAction,
                     endAction = endAction,
                 ) {
-                    Box(sheetAnimModifier) {
+                    Box(sheetBodyModifier) {
                         content(PaddingValues(0.dp))
                     }
                 }
@@ -327,7 +287,7 @@ internal fun AppBottomSheet(
                     startAction = startAction,
                     endAction = endAction,
                 ) {
-                    Box(sheetAnimModifier) {
+                    Box(sheetBodyModifier) {
                         content(PaddingValues(0.dp))
                     }
                 }
@@ -446,6 +406,7 @@ internal fun MiuixExpandArrow(
     modifier: Modifier = Modifier,
     color: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
         label = "miuixExpandArrow",
@@ -455,7 +416,10 @@ internal fun MiuixExpandArrow(
         contentDescription = null,
         modifier = modifier
             .size(18.dp)
-            .graphicsLayer { rotationZ = rotation },
+            .graphicsLayer {
+                scaleX = if (isRtl) -1f else 1f
+                rotationZ = rotation
+            },
         tint = color,
     )
 }
