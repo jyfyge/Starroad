@@ -700,18 +700,28 @@ internal fun DetailTagPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val searchState = rememberTextFieldState()
     val activeTagIds = remember(tags) { tags.mapTo(HashSet()) { it.id } }
-    var draftIds by remember(show, selectedIds) {
-        mutableStateOf(selectedIds.filter { it in activeTagIds })
-    }
-    LaunchedEffect(activeTagIds) {
-        if (draftIds.any { it !in activeTagIds }) {
-            draftIds = draftIds.filter { it in activeTagIds }
+    var isMulti by remember { mutableStateOf(multiSelect || selectedIds.count { it in activeTagIds } >= 2) }
+    var draftIds by remember { mutableStateOf(selectedIds.filter { it in activeTagIds }) }
+    var newlyCreatedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    LaunchedEffect(show) {
+        if (show) {
+            val validSelected = selectedIds.filter { it in activeTagIds }
+            draftIds = validSelected
+            isMulti = multiSelect || validSelected.size >= 2
+            newlyCreatedIds = emptySet()
+            searchState.setTextAndPlaceCursorAtEnd("")
         }
     }
-    val searchState = rememberTextFieldState()
-    LaunchedEffect(show) {
-        if (show) searchState.setTextAndPlaceCursorAtEnd("")
+    LaunchedEffect(activeTagIds) {
+        val stillPending = newlyCreatedIds.filterTo(HashSet()) { it !in activeTagIds }
+        if (stillPending.size != newlyCreatedIds.size) {
+            newlyCreatedIds = stillPending
+        }
+        if (draftIds.any { it !in activeTagIds && it !in newlyCreatedIds }) {
+            draftIds = draftIds.filter { it in activeTagIds || it in newlyCreatedIds }
+        }
     }
 
     val effectiveGroups = remember(tagGroups, bookId, com.kelsuita.starroad.data.Languages.current) {
@@ -744,11 +754,11 @@ internal fun DetailTagPickerSheet(
     var newTagColor by remember { mutableIntStateOf(1) }
     var newTagGroupId by remember { mutableLongStateOf(defaultGroupId) }
 
-    val activeSelected = if (multiSelect) draftIds else selectedIds.filter { it in activeTagIds }
+    val activeSelected = draftIds
 
     AppBottomSheet(
         show = show,
-        title = if (multiSelect) tr("picker.tag.title_multi") else tr("picker.tag.title"),
+        title = tr("picker.tag.title"),
         onDismissRequest = onDismiss,
         startAction = if (onOpenTagManage != null) {
             {
@@ -794,6 +804,17 @@ internal fun DetailTagPickerSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SegmentedTypeRow(
+                tabs = listOf(tr("picker.tag.mode_single"), tr("picker.tag.mode_multi")),
+                selectedIndex = if (isMulti) 1 else 0,
+                onSelect = { idx ->
+                    val nextMulti = idx == 1
+                    if (!nextMulti && draftIds.size > 1) {
+                        draftIds = draftIds.take(1)
+                    }
+                    isMulti = nextMulti
+                },
+            )
             if (tags.isNotEmpty()) {
                 SheetTextField(
                     state = searchState,
@@ -872,10 +893,10 @@ internal fun DetailTagPickerSheet(
                                                 .squircleClip(12.dp)
                                                 .background(if (checked) tagColor else chipUnselectedBg)
                                                 .clickable {
-                                                    if (multiSelect) {
+                                                    if (isMulti) {
                                                         draftIds = if (tag.id in draftIds) draftIds - tag.id else draftIds + tag.id
                                                     } else {
-                                                        onConfirm(if (tag.id in selectedIds) emptyList() else listOf(tag.id))
+                                                        onConfirm(if (tag.id in activeSelected) emptyList() else listOf(tag.id))
                                                         onDismiss()
                                                     }
                                                 }
@@ -915,7 +936,7 @@ internal fun DetailTagPickerSheet(
                 }
             }
 
-            if (multiSelect) {
+            if (isMulti) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1050,9 +1071,9 @@ internal fun DetailTagPickerSheet(
                     showAddDialog = false
                     if (newId > 0L) {
                         onShowNotice(tr("common.saved"))
-                        if (multiSelect) {
+                        if (isMulti) {
+                            newlyCreatedIds = newlyCreatedIds + newId
                             draftIds = (draftIds + newId).distinct()
-                            onConfirm(draftIds)
                         } else {
                             onConfirm(listOf(newId))
                             onDismiss()

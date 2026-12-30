@@ -2319,6 +2319,8 @@
   "auto.ui.type_transfer": "转账",
   "auto.ui.type_borrow": "借贷",
   "picker.tag.manage": "管理标签",
+  "picker.tag.mode_single": "单选",
+  "picker.tag.mode_multi": "多选",
   "picker.tag.search_hint": "搜索标签",
   "picker.tag.selected_count": "已选 %1$d 个标签",
   "picker.tag.confirm_count": "确定（%1$d）",
