@@ -287,7 +287,10 @@ internal fun AutoConfirmSheetHost(
     val masterRepo = remember(database) { MasterDataRepository(database) }
     var selectedBookId by remember { mutableLongStateOf(bookId) }
     val books by remember(database) { database.bookDao().observeActive() }.collectAsState(initial = emptyList())
-    val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
+    val allAccounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
+    val accounts = remember(allAccounts, selectedBookId) {
+        com.kelsuita.starroad.domain.AccountLinkRules.filterForBook(allAccounts, selectedBookId)
+    }
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
     val currencyList by remember(database) { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
     val currencies = remember(currencyList) { currencyList.associateBy { it.id.toInt() } }
@@ -445,23 +448,37 @@ internal fun AutoConfirmSheetHost(
     val currentMember = members.firstOrNull { it.id == selectedMemberId }
     val currentTag = tags.firstOrNull { it.id == selectedTagId }
     val currentShop = shops.firstOrNull { it.id == selectedShopId }
-    val accountBalances by androidx.compose.runtime.produceState<Map<Long, Long>>(emptyMap(), accounts, database) {
+    val activeCurrencyId = existingDetail?.currencyId ?: (currentBook?.currencyId ?: 0)
+    val activeCurrencyCode = currencies[activeCurrencyId]?.code ?: "CNY"
+    val activeCurrencySymbol = Money.currencySymbol(activeCurrencyCode)
+    val accountBalances by androidx.compose.runtime.produceState<Map<Long, Long>>(emptyMap(), accounts, currencies, database) {
         if (accounts.isNotEmpty()) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val all = database.detailDao().getAllActive()
-                BalanceCalculator.computeBalances(accounts, all, emptyList())
+                val plans = database.cyclePlanDao().getActive()
+                BalanceCalculator.computeBalances(accounts, all, plans, currencies)
             }
         }
     }
     val parsedAmountCents = Money.yuanStringToCents(
         amountState.text.toString().replace(",", "").trim(),
     ) ?: 0L
+    val requiredAccAmountCents = remember(parsedAmountCents, activeCurrencyId, currentAcc?.currencyId, currencies) {
+        val accCurId = currentAcc?.currencyId ?: activeCurrencyId
+        if (parsedAmountCents <= 0L || accCurId == activeCurrencyId) {
+            parsedAmountCents
+        } else {
+            val fromRate = currencies[activeCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+            val toRate = currencies[accCurId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+            Money.convert(parsedAmountCents, fromRate, toRate)
+        }
+    }
     val showInsufficientBalance = (detailType == 0 || detailType == 2) &&
         currentAcc != null &&
         currentAcc.type != 2 &&
-        parsedAmountCents > 0L &&
+        requiredAccAmountCents > 0L &&
         accountBalances.containsKey(currentAcc.id) &&
-        (accountBalances[currentAcc.id] ?: 0L) < parsedAmountCents
+        (accountBalances[currentAcc.id] ?: 0L) < requiredAccAmountCents
 
     val typeTabs = listOf(
         tr("detail.type.expense"),
@@ -498,16 +515,16 @@ internal fun AutoConfirmSheetHost(
                     detailType = detailType,
                     source = 1,
                     amountCents = cents,
-                    currencyId = loadedExisting?.currencyId ?: 0,
+                    currencyId = loadedExisting?.currencyId ?: (book?.currencyId ?: 0),
                     timeMs = timeMs,
-                    bigTypeId = if (detailType in 0..1) (currentBig?.id ?: 0L) else 0L,
-                    smallTypeId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
-                    smallTypeDetailType = detailType,
+                    bigTypeId = currentBig?.id ?: 0L,
+                    smallTypeId = currentSmall?.id ?: 0L,
+                    smallTypeDetailType = currentSmall?.detailType ?: detailType,
                     accountId = currentAcc?.id ?: 0L,
                     account2Id = if (detailType in 2..3) (currentAcc2?.id ?: 0L) else 0L,
-                    tagId = selectedTagId,
-                    shopId = selectedShopId,
-                    memberId = selectedMemberId,
+                    tagId = currentTag?.id ?: 0L,
+                    shopId = currentShop?.id ?: 0L,
+                    memberId = currentMember?.id ?: 0L,
                     bx = if (detailType == 0) bx else 0,
                     isNotInclude = isNotInclude,
                     img = attachedImg.ifBlank { null },
@@ -809,7 +826,7 @@ internal fun AutoConfirmSheetHost(
                                         horizontalArrangement = Arrangement.End,
                                     ) {
                                         Text(
-                                            text = "¥",
+                                            text = activeCurrencySymbol,
                                             fontSize = 22.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = amountColor,
@@ -1063,7 +1080,14 @@ internal fun AutoConfirmSheetHost(
         currentBookId = selectedBookId,
         title = tr("picker.book.title"),
         onSelect = { picked ->
-            selectedBookId = picked.id
+            if (picked.id != selectedBookId) {
+                selectedBookId = picked.id
+                selectedBigId = 0L
+                selectedSmallId = 0L
+                selectedShopId = 0L
+                selectedTagId = 0L
+                selectedMemberId = 0L
+            }
             showBookPicker = false
         },
         onDismiss = { showBookPicker = false },

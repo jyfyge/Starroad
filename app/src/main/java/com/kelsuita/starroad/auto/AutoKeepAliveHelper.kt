@@ -100,7 +100,8 @@ object AutoKeepAliveHelper {
         val allDetails = db.detailDao().getAllActive()
         val bookDetails = allDetails.filter { it.bookId == currentBookId }
         val accounts = db.accountDao().getActiveAccounts()
-        val balances = BalanceCalculator.computeBalances(accounts, allDetails, emptyList())
+        val cyclePlans = db.cyclePlanDao().getActive()
+        val balances = BalanceCalculator.computeBalances(accounts, allDetails, cyclePlans, currencies)
         val prefs = PreferencesStore(context)
         val accounting = prefs.accountingSettings()
         val pendingBx = if (accounting.reimburseIncludeInNetAssets) {
