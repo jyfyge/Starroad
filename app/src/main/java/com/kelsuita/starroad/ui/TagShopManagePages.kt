@@ -226,7 +226,6 @@ internal fun TagManagePage(
                             icon = iconSearch,
                             contentDescription = tr("common.search"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { openEdit(null) },
                             icon = iconAdd,
@@ -1098,7 +1097,6 @@ internal fun ShopManagePage(
                             icon = iconSearch,
                             contentDescription = tr("common.search"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { openEdit(null) },
                             icon = iconAdd,

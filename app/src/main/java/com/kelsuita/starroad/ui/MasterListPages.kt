@@ -175,7 +175,6 @@ internal fun MemberManagePage(
                             icon = iconSearch,
                             contentDescription = tr("common.search"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { openEdit(null) },
                             icon = iconAdd,
@@ -695,13 +694,11 @@ internal fun CurrencyManagePage(
                         icon = iconSearch,
                         contentDescription = tr("common.search"),
                     )
-                    Spacer(Modifier.width(8.dp))
                     TopBarIconButton(
                         onClick = ::syncNow,
                         icon = iconRefresh,
                         contentDescription = tr("currency.sync_now"),
                     )
-                    Spacer(Modifier.width(8.dp))
                     TopBarIconButton(
                         onClick = { openEdit(null) },
                         icon = iconAdd,

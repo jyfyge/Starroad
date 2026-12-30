@@ -181,7 +181,6 @@ internal fun BookManagePage(
                             icon = iconHide,
                             contentDescription = tr("book.manage.hidden_entry"),
                         )
-                        Spacer(Modifier.width(8.dp))
                     }
                     TopBarIconButton(
                         onClick = { openEditor(null) },

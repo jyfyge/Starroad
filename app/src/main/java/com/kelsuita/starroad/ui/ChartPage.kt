@@ -552,7 +552,6 @@ internal fun ChartPage(
                             icon = if (amountsHidden) iconHide else iconShow,
                             contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = onOpenChartSettings,
                             icon = iconSettings,
