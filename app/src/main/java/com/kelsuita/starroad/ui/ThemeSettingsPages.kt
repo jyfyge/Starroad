@@ -949,7 +949,8 @@ internal fun CustomHomeSettingsPage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val scrollController = rememberSettingsScrollController()
+    var isDraggingModules by remember { mutableStateOf(false) }
+    val scrollController = rememberSettingsScrollController(canScroll = { !isDraggingModules })
     val home = displaySettings.home
     var showClearCoverConfirm by remember { mutableStateOf(false) }
 
@@ -1201,6 +1202,7 @@ internal fun CustomHomeSettingsPage(
                         DragReorderCard(
                             items = order,
                             itemKey = { it },
+                            onDraggingChange = { isDraggingModules = it },
                             onReorder = { next -> updateHome { copy(moduleOrder = next) } },
                         ) { id, _ ->
                             val moduleEnabled = when (id) {
