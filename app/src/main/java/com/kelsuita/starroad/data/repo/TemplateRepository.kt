@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.domain.DetailForm
+import com.kelsuita.starroad.domain.TagCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -65,10 +66,14 @@ class TemplateRepository(private val database: StarroadDatabase) {
             accountId = template.accountId,
             account2Id = template.account2Id,
             tagId = template.tagId,
+            tagIds = TagCodec.parseTagIds(template.tagIds, template.tagId),
             shopId = template.shopId,
             memberId = template.memberId,
             remark = template.remark.orEmpty(),
             preferentialCents = template.preferentialCents,
+            handlingFeeCents = template.handlingFeeCents,
+            outIncludeHandlingFee = template.outIncludeHandlingFee != 0,
+            interestCents = template.interestCents,
             isPre = template.isPre != 0,
             bx = if (template.detailType == 0 && template.isPre == 0) template.bx else 0,
             isReimbursement = template.isReimbursement != 0,
