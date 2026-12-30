@@ -348,18 +348,6 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 flashKey = "theme.hide_system_details",
             ),
             SettingsItemSpec(
-                key = "theme.show_record_time",
-                titleKey = "theme.show_record_time",
-                keywordsKey = "settings.search.theme.show_record_time",
-                flashKey = "theme.show_record_time",
-            ),
-            SettingsItemSpec(
-                key = "theme.short_date",
-                titleKey = "theme.short_date",
-                keywordsKey = "settings.search.theme.short_date",
-                flashKey = "theme.short_date",
-            ),
-            SettingsItemSpec(
                 key = "theme.settings_icons",
                 titleKey = "theme.settings_icons",
                 keywordsKey = "settings.search.theme.settings_icons",
@@ -418,10 +406,22 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 flashKey = "detail_style.big_category",
                 items = listOf(
                     SettingsItemSpec(
+                        key = "theme.show_record_time",
+                        titleKey = "theme.show_record_time",
+                        keywordsKey = "settings.search.theme.show_record_time",
+                        flashKey = "theme.show_record_time",
+                    ),
+                    SettingsItemSpec(
                         key = "detail_style.icon_center_vertical",
                         titleKey = "detail_style.icon_center_vertical",
                         keywordsKey = "settings.search.detail_style.icon_center_vertical",
                         flashKey = "detail_style.icon_center_vertical",
+                    ),
+                    SettingsItemSpec(
+                        key = "theme.short_date",
+                        titleKey = "theme.short_date",
+                        keywordsKey = "settings.search.theme.short_date",
+                        flashKey = "theme.short_date",
                     ),
                 ),
             ),

@@ -267,11 +267,6 @@ internal fun ThemeSettingsPage(
                                 modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
                                 onClick = onOpenDetailStyle,
                             )
-                            ArrowPreference(
-                                title = tr("divider_settings.title"),
-                                modifier = Modifier.preferenceFlashTarget("divider_settings.entry"),
-                                onClick = onOpenDividerSettings,
-                            )
                             SwitchPreference(
                                 title = tr("theme.hide_system_details"),
                                 modifier = Modifier.preferenceFlashTarget("theme.hide_system_details"),
@@ -280,21 +275,10 @@ internal fun ThemeSettingsPage(
                                     onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(hideSystemDetails = it)))
                                 },
                             )
-                            SwitchPreference(
-                                title = tr("theme.show_record_time"),
-                                modifier = Modifier.preferenceFlashTarget("theme.show_record_time"),
-                                checked = displaySettings.dataDisplay.showRecordTime,
-                                onCheckedChange = {
-                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it)))
-                                },
-                            )
-                            SwitchPreference(
-                                title = tr("theme.short_date"),
-                                modifier = Modifier.preferenceFlashTarget("theme.short_date"),
-                                checked = displaySettings.dataDisplay.shortDate,
-                                onCheckedChange = {
-                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(shortDate = it)))
-                                },
+                            ArrowPreference(
+                                title = tr("divider_settings.title"),
+                                modifier = Modifier.preferenceFlashTarget("divider_settings.entry"),
+                                onClick = onOpenDividerSettings,
                             )
                             SwitchPreference(
                                 title = tr("theme.settings_icons"),
@@ -1367,35 +1351,104 @@ internal fun DetailListStylePage(
                         }
                     }
 
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(title = tr("detail_style.check_state"), checked = style.showCheckState, onCheckedChange = { updateStyle { copy(showCheckState = it) } })
-                            SwitchPreference(title = tr("detail_style.account"), checked = style.showAccount, onCheckedChange = { updateStyle { copy(showAccount = it) } })
-                            SwitchPreference(title = tr("detail_style.remark"), checked = style.showRemark, onCheckedChange = { updateStyle { copy(showRemark = it) } })
-                            SwitchPreference(title = tr("detail_style.remark_single_line"), checked = style.remarkSingleLine, onCheckedChange = { updateStyle { copy(remarkSingleLine = it) } })
-                            if (features.tag) {
-                                SwitchPreference(title = tr("detail_style.tag"), checked = style.showTag, onCheckedChange = { updateStyle { copy(showTag = it) } })
+                    item(key = "detail_style_fields") {
+                        CardSection(tr("detail_style.section_fields")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                SwitchPreference(
+                                    title = tr("detail_style.big_category"),
+                                    modifier = Modifier.preferenceFlashTarget("detail_style.big_category"),
+                                    checked = style.showBigCategory,
+                                    onCheckedChange = { updateStyle { copy(showBigCategory = it) } },
+                                )
+                                SwitchPreference(
+                                    title = tr("theme.show_record_time"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.show_record_time"),
+                                    checked = displaySettings.dataDisplay.showRecordTime,
+                                    onCheckedChange = {
+                                        onUpdateDisplay(
+                                            displaySettings.copy(
+                                                dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it),
+                                            ),
+                                        )
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("detail_style.account"),
+                                    checked = style.showAccount,
+                                    onCheckedChange = { updateStyle { copy(showAccount = it) } },
+                                )
+                                SwitchPreference(
+                                    title = tr("detail_style.remark"),
+                                    checked = style.showRemark,
+                                    onCheckedChange = { updateStyle { copy(showRemark = it) } },
+                                )
+                                if (features.shop) {
+                                    SwitchPreference(
+                                        title = tr("detail_style.shop"),
+                                        checked = style.showShop,
+                                        onCheckedChange = { updateStyle { copy(showShop = it) } },
+                                    )
+                                }
+                                if (features.member) {
+                                    SwitchPreference(
+                                        title = tr("detail_style.member"),
+                                        checked = style.showMember,
+                                        onCheckedChange = { updateStyle { copy(showMember = it) } },
+                                    )
+                                }
+                                if (features.tag) {
+                                    SwitchPreference(
+                                        title = tr("detail_style.tag"),
+                                        checked = style.showTag,
+                                        onCheckedChange = { updateStyle { copy(showTag = it) } },
+                                    )
+                                }
+                                SwitchPreference(
+                                    title = tr("detail_style.image"),
+                                    checked = style.showImage,
+                                    onCheckedChange = { updateStyle { copy(showImage = it) } },
+                                )
+                                SwitchPreference(
+                                    title = tr("detail_style.check_state"),
+                                    checked = style.showCheckState,
+                                    onCheckedChange = { updateStyle { copy(showCheckState = it) } },
+                                )
                             }
-                            SwitchPreference(title = tr("detail_style.thousand_sep"), checked = style.useThousandSeparator, onCheckedChange = { updateStyle { copy(useThousandSeparator = it) } })
-                            SwitchPreference(
-                                title = tr("detail_style.big_category"),
-                                modifier = Modifier.preferenceFlashTarget("detail_style.big_category"),
-                                checked = style.showBigCategory,
-                                onCheckedChange = { updateStyle { copy(showBigCategory = it) } },
-                            )
-                            if (features.member) {
-                                SwitchPreference(title = tr("detail_style.member"), checked = style.showMember, onCheckedChange = { updateStyle { copy(showMember = it) } })
+                        }
+                    }
+
+                    item(key = "detail_style_layout") {
+                        CardSection(tr("detail_style.section_layout")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                SwitchPreference(
+                                    title = tr("detail_style.icon_center_vertical"),
+                                    modifier = Modifier.preferenceFlashTarget("detail_style.icon_center_vertical"),
+                                    checked = style.iconCenterVertical,
+                                    onCheckedChange = { updateStyle { copy(iconCenterVertical = it) } },
+                                )
+                                SwitchPreference(
+                                    title = tr("detail_style.remark_single_line"),
+                                    checked = style.remarkSingleLine,
+                                    onCheckedChange = { updateStyle { copy(remarkSingleLine = it) } },
+                                )
+                                SwitchPreference(
+                                    title = tr("theme.short_date"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.short_date"),
+                                    checked = displaySettings.dataDisplay.shortDate,
+                                    onCheckedChange = {
+                                        onUpdateDisplay(
+                                            displaySettings.copy(
+                                                dataDisplay = displaySettings.dataDisplay.copy(shortDate = it),
+                                            ),
+                                        )
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("detail_style.thousand_sep"),
+                                    checked = style.useThousandSeparator,
+                                    onCheckedChange = { updateStyle { copy(useThousandSeparator = it) } },
+                                )
                             }
-                            if (features.shop) {
-                                SwitchPreference(title = tr("detail_style.shop"), checked = style.showShop, onCheckedChange = { updateStyle { copy(showShop = it) } })
-                            }
-                            SwitchPreference(title = tr("detail_style.image"), checked = style.showImage, onCheckedChange = { updateStyle { copy(showImage = it) } })
-                            SwitchPreference(
-                                title = tr("detail_style.icon_center_vertical"),
-                                modifier = Modifier.preferenceFlashTarget("detail_style.icon_center_vertical"),
-                                checked = style.iconCenterVertical,
-                                onCheckedChange = { updateStyle { copy(iconCenterVertical = it) } },
-                            )
                         }
                     }
                 }
