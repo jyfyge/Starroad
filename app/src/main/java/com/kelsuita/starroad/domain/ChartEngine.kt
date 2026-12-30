@@ -356,7 +356,7 @@ object ChartEngine {
             anchorDate.minusMonths(1).withDayOfMonth(startDay)
         }
         val months = if (mode == ChartPeriodMode.YEAR) {
-            (1..12).map { YearMonth.of(anchorDate.year, it) }
+            (1..12).map { YearMonth.of(anchorPeriodStart.year, it) }
         } else {
             val base = YearMonth.from(anchorPeriodStart)
             (-5..0).map { base.plusMonths(it.toLong()) }
@@ -485,8 +485,19 @@ object ChartEngine {
                 if (items.isEmpty()) return@runCatching null
                 val positiveTotal = items.sumOf { it.second.coerceAtLeast(0L) }
                 if (positiveTotal > 0L) {
-                    items.map { (mid, cents) ->
-                        val share = if (positiveTotal == netCents) cents else (cents * netCents) / positiveTotal
+                    val bdNet = java.math.BigDecimal.valueOf(netCents)
+                    val bdTotal = java.math.BigDecimal.valueOf(positiveTotal)
+                    var allocated = 0L
+                    items.mapIndexed { idx, (mid, cents) ->
+                        val share = when {
+                            positiveTotal == netCents -> cents
+                            idx == items.lastIndex -> netCents - allocated
+                            else -> java.math.BigDecimal.valueOf(cents)
+                                .multiply(bdNet)
+                                .divide(bdTotal, 0, java.math.RoundingMode.HALF_UP)
+                                .longValueExact()
+                        }
+                        allocated += share
                         Triple(mid, memberNames[mid] ?: defaultMemberName, share)
                     }
                 } else {
