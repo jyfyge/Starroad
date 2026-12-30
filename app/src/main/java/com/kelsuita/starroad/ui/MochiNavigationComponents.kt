@@ -259,6 +259,7 @@ private fun Modifier.lockMochiCapsuleGestures(
     val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
     return pointerInput(Unit) {
         val hitSlopPx = 4.dp.toPx()
+        val touchSlop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val rect = rectUpdated()
@@ -266,12 +267,16 @@ private fun Modifier.lockMochiCapsuleGestures(
                 return@awaitEachGesture
             }
             onInteractingUpdated(true)
+            var dragged = false
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Main)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    if (change.position != change.previousPosition) {
+                    if (!dragged && (change.position - down.position).getDistance() > touchSlop) {
+                        dragged = true
+                    }
+                    if (dragged && change.position != change.previousPosition) {
                         change.consume()
                     }
                 }

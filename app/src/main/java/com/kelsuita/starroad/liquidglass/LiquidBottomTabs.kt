@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +27,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -445,17 +450,44 @@ internal fun LiquidGlassNavigationBar(
     val glassActive = backdrop != null
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
 
-    val navBarBottomPadding =
-        WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues()
-            .calculateBottomPadding()
+    val safeInsets = WindowInsets.systemBars
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.captionBar)
+    val safeBottomPadding = safeInsets.only(WindowInsetsSides.Bottom).asPaddingValues()
+        .calculateBottomPadding()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val density = LocalDensity.current
+    val cornerRadiusDp = remember(view, density) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val rc = view.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)
+                ?: view.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT)
+            val px = rc?.radius ?: 0
+            if (px > 0) with(density) { px.toDp() } else 0.dp
+        } else {
+            0.dp
+        }
+    }
+    val minFloatingBottom = if (cornerRadiusDp > 0.dp) {
+        (cornerRadiusDp * 0.38f).coerceIn(12.dp, 28.dp)
+    } else {
+        21.dp
+    }
     val bottomPadding = if (defaultWindowInsetsPadding) {
-        if (navBarBottomPadding != 0.dp) 8.dp + navBarBottomPadding else 36.dp
+        maxOf(safeBottomPadding, minFloatingBottom)
     } else {
         0.dp
     }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (defaultWindowInsetsPadding) {
+                    Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal))
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val barWidth = floatingGlassBarWidth(maxWidth)

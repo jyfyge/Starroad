@@ -3,9 +3,8 @@ package com.kelsuita.starroad.ui
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 
 @Composable
@@ -103,7 +103,7 @@ internal fun StarroadNavigationBar(
             modifier = modifier.fillMaxWidth(),
         )
 
-        else -> BoxWithConstraints(
+        else -> Box(
             modifier = modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
@@ -113,9 +113,11 @@ internal fun StarroadNavigationBar(
                 onSelect = onSelect,
                 backdrop = if (blurActive) backdrop else null,
                 selectedColor = selectedColor,
+                capsuleMaxWidth = GlassNavigationBarDefaults.maxWidth(glassItems.size),
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
                 modifier = Modifier
-                    .width(floatingGlassBarWidth(maxWidth))
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
                     .lockBarGestures(onInteractingChange),
             )
         }
@@ -131,15 +133,20 @@ internal fun Modifier.lockBarGestures(
 ): Modifier {
     val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
     return pointerInput(Unit) {
+        val touchSlop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             onInteractingUpdated?.invoke(true)
+            var dragged = false
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Main)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    if (change.position != change.previousPosition) {
+                    if (!dragged && (change.position - down.position).getDistance() > touchSlop) {
+                        dragged = true
+                    }
+                    if (dragged && change.position != change.previousPosition) {
                         change.consume()
                     }
                 }
