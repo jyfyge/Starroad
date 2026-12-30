@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -342,12 +344,10 @@ internal fun AppLockSettingsPage(
         requireCurrent = dialogRequiresCurrent,
         onVerifyCurrent = onVerifyPassword,
         onConfirm = { pw ->
-            scope.launch {
-                val ok = onSavePassword(pw, dialogEnablePending)
-                if (ok) {
-                    showCreateOrChangeDialog = false
-                    onShowNotice(tr("common.saved"))
-                }
+            val ok = onSavePassword(pw, dialogEnablePending)
+            if (ok) {
+                showCreateOrChangeDialog = false
+                onShowNotice(tr("common.saved"))
             }
         },
         onDismiss = { showCreateOrChangeDialog = false },
@@ -422,6 +422,10 @@ private fun <T> RadioSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .selectableGroup()
                 .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
         ) {
             SheetCard(
@@ -447,7 +451,7 @@ private fun PasswordSetupDialog(
     show: Boolean,
     requireCurrent: Boolean,
     onVerifyCurrent: (String) -> Boolean,
-    onConfirm: (String) -> Unit,
+    onConfirm: suspend (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -486,7 +490,10 @@ private fun PasswordSetupDialog(
         }
         if (!requireCurrent) {
             error = ""
-            onConfirm(pw)
+            busy = true
+            scope.launch {
+                try { onConfirm(pw) } finally { busy = false }
+            }
             return
         }
         val curText = currentState.text.toString()
@@ -500,7 +507,8 @@ private fun PasswordSetupDialog(
                 error = tr("app_lock.password_wrong")
             } else {
                 error = ""
-                onConfirm(pw)
+                busy = true
+                try { onConfirm(pw) } finally { busy = false }
             }
         }
     }
@@ -518,11 +526,12 @@ private fun PasswordSetupDialog(
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (glass) 12.dp else 20.dp)) {
-                DialogTextButton(text = tr("common.cancel"), onClick = onDismiss, glass = glass, modifier = Modifier.weight(1f))
+                DialogTextButton(text = tr("common.cancel"), onClick = onDismiss, glass = glass, enabled = !busy, modifier = Modifier.weight(1f))
                 DialogTextButton(
                     text = tr("common.confirm"),
                     onClick = ::submit,
                     glass = glass,
+                    enabled = !busy,
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary,
                 )
@@ -805,6 +814,7 @@ internal fun AppLockGate(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .overScrollVertical()
                 .padding(
                     start = 24.dp,
                     end = 24.dp,
@@ -871,39 +881,21 @@ internal fun AppLockGate(
                             )
                         }
                     }
-                    if (blurActive) {
-                        GlassTextField(
-                            state = passwordState,
-                            modifier = gateFieldModifier,
-                            enabled = interactive && !verifying && retryAfter <= 0L,
-                            label = tr("app_lock.password_label"),
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                            onKeyboardAction = { submit() },
-                            outputTransformation = if (passwordVisible) null else StarroadPasswordMask,
-                            trailingIcon = gateTrailingIcon,
-                        )
-                    } else {
-                        TextField(
-                            state = passwordState,
-                            modifier = gateFieldModifier,
-                            enabled = interactive && !verifying && retryAfter <= 0L,
-                            label = tr("app_lock.password_label"),
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                            onKeyboardAction = { submit() },
-                            outputTransformation = if (passwordVisible) null else StarroadPasswordMask,
-                            trailingIcon = gateTrailingIcon,
-                        )
-                    }
+                    TextField(
+                        state = passwordState,
+                        modifier = gateFieldModifier,
+                        enabled = interactive && !verifying && retryAfter <= 0L,
+                        label = tr("app_lock.password_label"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        onKeyboardAction = { submit() },
+                        outputTransformation = if (passwordVisible) null else StarroadPasswordMask,
+                        trailingIcon = gateTrailingIcon,
+                    )
                     if (unlockError.isNotEmpty() && retryAfter <= 0L) {
                         Text(unlockError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
                     }
