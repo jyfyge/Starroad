@@ -379,7 +379,8 @@ internal fun MochiBottomNavigationBar(
                                 val w = rect.width.roundToInt().coerceAtLeast(0)
                                 val h = rect.height.roundToInt().coerceAtLeast(0)
                                 val placeable = measurable.measure(Constraints.fixed(w, h))
-                                layout(0, 0) {
+                                val layoutW = if (constraints.hasBoundedWidth) constraints.maxWidth else w
+                                layout(layoutW, h) {
                                     if (w > 0 && h > 0) {
                                         val x = if (layoutDirection == LayoutDirection.Rtl && constraints.hasBoundedWidth) {
                                             (constraints.maxWidth - rect.right).roundToInt()
@@ -506,15 +507,15 @@ internal fun MochiSideNavigationRail(
             BoxWithConstraints(modifier = railContainerModifier) {
                 if (useFloatingGlass && tabItems.isNotEmpty()) {
                     val isTile = indicator == MochiNavigationRailIndicator.Tile
-                    val showLabels = behavior.showLabels
+                    val hasAnyLabel = behavior.showLabels || behavior.selectedLabelOnly
                     val labelLineHeightDp = with(density) {
-                        val lh = MochiTheme.textStyles.labelSmall.lineHeight
+                        val lh = MochiTheme.textStyles.labelMedium.lineHeight
                         (if (lh.isSp) lh else 16.sp).toDp()
                     }
                     val rowHeightDp = when {
-                        isTile && showLabels -> maxOf(64.dp, 48.dp + labelLineHeightDp)
+                        isTile && hasAnyLabel -> maxOf(64.dp, 48.dp + labelLineHeightDp)
                         isTile -> 60.dp
-                        showLabels -> maxOf(60.dp, 42.dp + labelLineHeightDp)
+                        hasAnyLabel -> maxOf(60.dp, 42.dp + labelLineHeightDp)
                         else -> MochiNavigationRailDefaults.MinItemHeight
                     }
                     val outerPad = MochiNavigationRailDefaults.Padding
@@ -522,18 +523,19 @@ internal fun MochiSideNavigationRail(
                     val indWidth = if (isTile) MochiNavigationRailDefaults.TileWidth else MochiNavigationRailDefaults.IndicatorWidth
                     val indHeight = when {
                         isTile -> (rowHeightDp - 4.dp).coerceAtLeast(MochiNavigationRailDefaults.TileIconOnlyHeight)
-                        showLabels -> MochiNavigationRailDefaults.IndicatorHeight
+                        hasAnyLabel -> MochiNavigationRailDefaults.IndicatorHeight
                         else -> 36.dp
                     }
                     val indTopOffset = when {
                         isTile -> ((rowHeightDp - indHeight) / 2f).coerceAtLeast(0.dp)
-                        showLabels -> 4.dp
+                        hasAnyLabel -> 4.dp
                         else -> ((rowHeightDp - indHeight) / 2f).coerceAtLeast(0.dp)
                     }
                     val indCorner = if (isTile) MochiNavigationRailDefaults.TileCornerRadius else indHeight / 2f
-                    val innerPad = ((pillWidth - indWidth) / 2f).coerceAtLeast(0.dp)
-                    val labelTighten = if (behavior.selectedLabelOnly && !isTile) 8.dp else 0.dp
-                    val totalHeightDp = innerPad * 2 +
+                    val horizGap = ((pillWidth - indWidth) / 2f).coerceAtLeast(0.dp)
+                    val floatingPad = (horizGap - indTopOffset).coerceAtLeast(0.dp)
+                    val labelTighten = if (hasAnyLabel && behavior.selectedLabelOnly) 8.dp else 0.dp
+                    val totalHeightDp = floatingPad * 2 +
                         rowHeightDp * tabItems.size -
                         labelTighten * (tabItems.size - 1).coerceAtLeast(0) +
                         17.dp * dividersAfter.size
@@ -543,7 +545,7 @@ internal fun MochiSideNavigationRail(
                             indCorner.toPx(),
                             pillWidth.toPx(),
                             indWidth.toPx(),
-                            innerPad.toPx(),
+                            floatingPad.toPx(),
                             indTopOffset.toPx(),
                         ).toDp()
                     }
