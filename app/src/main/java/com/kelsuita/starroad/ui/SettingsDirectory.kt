@@ -300,6 +300,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         icon = iconTheme,
         items = listOf(
             SettingsItemSpec(
+                key = "settings.follow_system",
+                titleKey = "settings.follow_system",
+                keywordsKey = "settings.search.settings.follow_system",
+                flashKey = "settings.follow_system",
+            ),
+            SettingsItemSpec(
                 key = "theme.monet",
                 titleKey = "theme.monet",
                 keywordsKey = "settings.search.theme.monet",
@@ -396,7 +402,15 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 route = StarroadRoute.CustomFont,
                 titleKey = "theme.font",
                 keywordsKey = "settings.search.theme.font",
-                flashKey = "theme.font",
+                flashKey = "theme.font_select",
+                items = listOf(
+                    SettingsItemSpec(
+                        key = "theme.font_weight",
+                        titleKey = "theme.font_weight",
+                        keywordsKey = "settings.search.theme.font_weight",
+                        flashKey = "theme.font_weight",
+                    ),
+                ),
             ),
             SettingsNode(
                 key = "detail_style.entry",
@@ -483,6 +497,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 keywordsKey = "settings.search.settings.navigation",
                 items = listOf(
                     SettingsItemSpec(
+                        key = "nav.floating_style",
+                        titleKey = "settings.floating_bar_style",
+                        keywordsKey = "settings.search.nav.floating_style",
+                        flashKey = "nav.floating_style",
+                    ),
+                    SettingsItemSpec(
                         key = "theme.mochi_tabbar_layout",
                         titleKey = "theme.mochi_tabbar_layout",
                         keywordsKey = "settings.search.theme.mochi_tabbar_layout",
@@ -501,7 +521,6 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                         route = StarroadRoute.MochiRailSettings,
                         titleKey = "theme.mochi_rail_title",
                         keywordsKey = "settings.search.theme.mochi_rail",
-                        flashKey = "theme.mochi_rail_entry",
                     ),
                 ),
             ),
@@ -533,6 +552,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
         iconAccent = SettingsAccents.Red,
         icon = iconNotifications,
         items = listOf(
+            SettingsItemSpec(
+                key = "notify.system",
+                titleKey = "notify.system_entry",
+                keywordsKey = "settings.search.notify.system",
+                flashKey = "notify.system",
+            ),
             SettingsItemSpec(
                 key = "notify.daily",
                 titleKey = "notify.daily_title",
@@ -687,7 +712,6 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 route = StarroadRoute.Contributors,
                 titleKey = "about.contributors",
                 keywordsKey = "settings.search.about.contributors",
-                flashKey = "about.contributors",
             ),
             SettingsNode(
                 key = "about.credits",
