@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -107,6 +109,7 @@ internal fun AutoAccountingPage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pageBackground = MiuixTheme.colorScheme.surface
+    val statusGreen = if (pageBackground.luminance() < 0.5f) Color(0xFF4CD97B) else Color(0xFF15803D)
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
@@ -243,7 +246,7 @@ internal fun AutoAccountingPage(
                                         Text(
                                             text = if (a11yRunning) tr("auto.status_on") else tr("auto.status_off"),
                                             style = MiuixTheme.textStyles.body2,
-                                            color = if (a11yRunning) SettingsAccents.Green else MiuixTheme.colorScheme.error,
+                                            color = if (a11yRunning) statusGreen else MiuixTheme.colorScheme.error,
                                         )
                                     },
                                     onClick = ::openAccessibilitySettings,
@@ -255,7 +258,7 @@ internal fun AutoAccountingPage(
                                         Text(
                                             text = if (overlayGranted) tr("auto.status_granted") else tr("auto.status_denied"),
                                             style = MiuixTheme.textStyles.body2,
-                                            color = if (overlayGranted) SettingsAccents.Green else MiuixTheme.colorScheme.error,
+                                            color = if (overlayGranted) statusGreen else MiuixTheme.colorScheme.error,
                                         )
                                     },
                                     onClick = {
@@ -773,9 +776,8 @@ internal fun AutoAccountingPage(
                 } else {
                     items(logs.size, key = { idx -> "${logs[idx].time}_${logs[idx].module}_$idx" }) { idx ->
                         val entry = logs[idx]
-                        Card(
+                        SheetCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(12.dp),
                         ) {
                             Text(
@@ -824,6 +826,7 @@ internal fun AutoAccountingPage(
         onClearAll = {
             AutoMemoryStore.clearAll(context)
             memories = emptyList()
+            scope.launch(Dispatchers.IO) { database.categoryVectorDao().deleteAll() }
             onShowNotice(tr("auto.memory_cleared"))
         },
         onDismiss = { showMemoriesSheet = false },
