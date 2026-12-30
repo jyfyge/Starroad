@@ -294,13 +294,20 @@ object BudgetEngine {
         ) {
             val boundary = cursor.nextCarryOverTimeMs
             val prevRange = previousRangeBefore(cursor, boundary, monthStart, weekStart, zoneId)
-            val prevUsed = usedCents(cursor, filters, details, prevRange)
-            val prevTransfer = if (cursor.transferValidTimeMs > 0L && prevRange.contains(cursor.transferValidTimeMs)) {
-                cursor.transferAmountCents
+            val prevDayExcluded = basePeriodOf(cursor.type) == TYPE_DAY &&
+                dayFilterOf(cursor.type) != DAY_FILTER_ALL &&
+                !matchesDayFilter(DatePeriods.localDateOf(prevRange.startMs, zoneId), cursor.type)
+            val nextCarry = if (prevDayExcluded) {
+                cursor.carryOverAmountCents
             } else {
-                0L
+                val prevUsed = usedCents(cursor, filters, details, prevRange, zoneId)
+                val prevTransfer = if (cursor.transferValidTimeMs > 0L && prevRange.contains(cursor.transferValidTimeMs)) {
+                    cursor.transferAmountCents
+                } else {
+                    0L
+                }
+                cursor.carryOverAmountCents + cursor.amountCents + prevTransfer - prevUsed
             }
-            val nextCarry = cursor.carryOverAmountCents + cursor.amountCents + prevTransfer - prevUsed
             val nextBoundary = currentRange(cursor, boundary, monthStart, weekStart, zoneId).endMs
             cursor = cursor.copy(
                 carryOverAmountCents = nextCarry,
