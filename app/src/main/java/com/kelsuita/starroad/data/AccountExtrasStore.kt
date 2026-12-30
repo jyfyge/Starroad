@@ -116,15 +116,45 @@ object AccountExtrasStore {
         prefs(ctx).edit { putString(KEY_ASSET_REPORT_PREFS, json.encodeToString(config)) }
     }
 
+    private const val TYPED_PREFIX = "__starroad_typed__:"
+
     fun exportAll(ctx: Context): Map<String, String> =
         prefs(ctx).all.entries.mapNotNull { (k, v) ->
-            (v as? String)?.let { k to it }
+            when (v) {
+                is String -> k to if (v.startsWith(TYPED_PREFIX)) "${TYPED_PREFIX}str:$v" else v
+                is Boolean -> k to "${TYPED_PREFIX}bool:$v"
+                is Long -> k to "${TYPED_PREFIX}long:$v"
+                is Int -> k to "${TYPED_PREFIX}int:$v"
+                is Float -> k to "${TYPED_PREFIX}float:$v"
+                else -> null
+            }
         }.toMap()
 
     fun importAll(ctx: Context, values: Map<String, String>) {
         prefs(ctx).edit {
             clear()
-            values.forEach { (k, v) -> putString(k, v) }
+            values.forEach { (k, v) ->
+                if (!v.startsWith(TYPED_PREFIX)) {
+                    putString(k, v)
+                    return@forEach
+                }
+                val body = v.removePrefix(TYPED_PREFIX)
+                val sep = body.indexOf(':')
+                if (sep <= 0) {
+                    putString(k, v)
+                    return@forEach
+                }
+                val type = body.substring(0, sep)
+                val raw = body.substring(sep + 1)
+                when (type) {
+                    "str" -> putString(k, raw)
+                    "bool" -> putBoolean(k, raw.toBooleanStrictOrNull() ?: false)
+                    "long" -> raw.toLongOrNull()?.let { putLong(k, it) } ?: putString(k, v)
+                    "int" -> raw.toIntOrNull()?.let { putInt(k, it) } ?: putString(k, v)
+                    "float" -> raw.toFloatOrNull()?.let { putFloat(k, it) } ?: putString(k, v)
+                    else -> putString(k, v)
+                }
+            }
         }
     }
 
