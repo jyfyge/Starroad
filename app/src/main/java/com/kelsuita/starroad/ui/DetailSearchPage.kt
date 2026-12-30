@@ -60,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -174,11 +175,14 @@ internal fun DetailSearchPage(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding())
                 .imePadding(),
         ) {
             CenteredContentBox {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = innerPadding.calculateTopPadding()),
+                ) {
                     SearchBar(
                         inputField = {
                             InputField(
@@ -225,7 +229,7 @@ internal fun DetailSearchPage(
                             item(key = "history") {
                                 CardSection(title = tr("detail.search.history")) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         searchHistory.forEach { term ->
@@ -238,7 +242,7 @@ internal fun DetailSearchPage(
 
                         item(key = "quick_filter_presets") {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -263,7 +267,11 @@ internal fun DetailSearchPage(
                                             onlyRefunds = preset.onlyRefunds
                                             criteria = DetailFilterCriteria(
                                                 detailTypes = preset.detailTypes,
-                                                accountIds = preset.accountIds,
+                                                accountIds = if (preset.accountIds.isEmpty() && initialAccountId != null && initialAccountId > 0L) {
+                                                    setOf(initialAccountId)
+                                                } else {
+                                                    preset.accountIds
+                                                },
                                                 smallTypeIds = preset.smallTypeIds,
                                                 tagIds = preset.tagIds,
                                                 shopIds = preset.shopIds,

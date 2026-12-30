@@ -120,7 +120,12 @@ internal fun RecycleBinPage(
         if (selectionMode) toggleSelection(id) else enterSelection(id)
     }
 
-    AppBackHandler(enabled = selectionMode && !actionBusy) { exitSelection() }
+    com.kelsuita.starroad.InterceptBack(enabled = selectionMode || actionBusy) {
+        if (!actionBusy) exitSelection()
+    }
+    AppBackHandler(enabled = selectionMode || actionBusy) {
+        if (!actionBusy) exitSelection()
+    }
 
     fun executeRestore(ids: List<Long>) {
         if (ids.isEmpty() || actionBusy) return

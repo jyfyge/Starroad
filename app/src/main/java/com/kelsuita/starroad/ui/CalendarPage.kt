@@ -104,11 +104,12 @@ internal fun CalendarPage(
     val accountNames = rememberAccountNames(accounts)
     val memberNames = remember(members) { members.associate { it.id to it.name } }
 
-    val monthDetailsByDay = remember(details, currentMonth, filterAccountId) {
+    val monthDetailsByDay = remember(details, currentMonth, filterAccountId, dataDisplay.hideSystemDetails) {
         details
             .filter {
                 it.isDeleted == 0 &&
                     it.isPre == 0 &&
+                    (!dataDisplay.hideSystemDetails || it.detailType != 4) &&
                     (filterAccountId == 0L || it.accountId == filterAccountId || it.account2Id == filterAccountId)
             }
             .groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() }
@@ -155,7 +156,11 @@ internal fun CalendarPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
+                IconButton(onClick = {
+                    val nextMonth = currentMonth.minusMonths(1)
+                    currentMonth = nextMonth
+                    selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
+                }) {
                     Icon(iconBack, tr("detail.calendar.prev_month"), tint = MiuixTheme.colorScheme.onSurface)
                 }
                 Row(
@@ -176,7 +181,11 @@ internal fun CalendarPage(
                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                     )
                 }
-                IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
+                IconButton(onClick = {
+                    val nextMonth = currentMonth.plusMonths(1)
+                    currentMonth = nextMonth
+                    selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
+                }) {
                     Icon(iconChevronForward, tr("detail.calendar.next_month"), tint = MiuixTheme.colorScheme.onSurface)
                 }
             }
