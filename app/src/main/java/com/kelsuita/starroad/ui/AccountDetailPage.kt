@@ -36,11 +36,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +69,7 @@ import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
@@ -117,6 +120,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -131,7 +135,9 @@ internal fun AccountDetailPage(
     balances: Map<Long, Long> = emptyMap(),
     reconciledIds: Set<Long> = emptySet(),
     allDetails: List<DetailEntity>,
+    currentBook: BookEntity? = null,
     books: List<BookEntity> = emptyList(),
+    smallCategories: List<CategorySmallEntity> = emptyList(),
     tags: List<TagEntity> = emptyList(),
     shops: List<ShopEntity> = emptyList(),
     members: List<MemberEntity> = emptyList(),
@@ -146,6 +152,8 @@ internal fun AccountDetailPage(
     amountsHidden: Boolean,
     masterRepo: MasterDataRepository,
     detailRepository: DetailRepository? = null,
+    searchHistory: List<String> = emptyList(),
+    onSaveSearchHistory: (List<String>) -> Unit = {},
     onBack: () -> Unit,
     onEditAccount: (Long) -> Unit,
     onOpenSearch: (Long) -> Unit = {},
@@ -165,6 +173,9 @@ internal fun AccountDetailPage(
     val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val moreAnchor = rememberGlassPopupAnchor()
     var showMoreMenu by remember { mutableStateOf(false) }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    InterceptBack(enabled = searchExpanded) { searchExpanded = false }
+    val pageAlpha = rememberGlassSearchBarAlpha(searchExpanded)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
     val isScrolled by remember(listState, scrollBehavior) {
@@ -434,7 +445,7 @@ internal fun AccountDetailPage(
                     listOf(
                         DropdownItem(
                             text = tr("account.detail.menu.search"),
-                            onClick = { onOpenSearch(account.id) },
+                            onClick = { searchExpanded = true },
                         ),
                         DropdownItem(
                             text = if (reconcileMode) tr("account.detail.menu.reconcile_exit") else tr("account.detail.reconcile_mode"),
@@ -525,6 +536,8 @@ internal fun AccountDetailPage(
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = pageAlpha.value }
+                .searchLayer(active = !searchExpanded)
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
             containerColor = pageBackground,
             topBar = {
@@ -541,6 +554,7 @@ internal fun AccountDetailPage(
                     backdrop = contentBackdrop,
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
+                    searchExpanded = searchExpanded,
                     navigationIcon = {
                         TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                     },
@@ -622,6 +636,7 @@ internal fun AccountDetailPage(
                 LazyColumn(
                     state = listState,
                     overscrollEffect = null,
+                    userScrollEnabled = !searchExpanded,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
@@ -1296,6 +1311,31 @@ internal fun AccountDetailPage(
                 collapseOnSelection = true,
             )
         }
+        DetailSearchOverlay(
+            expanded = searchExpanded,
+            onDismiss = { searchExpanded = false },
+            currentBook = currentBook,
+            books = books,
+            details = allDetails,
+            accounts = allAccounts,
+            smallCategories = smallCategories,
+            tags = tags,
+            shops = shops,
+            members = members,
+            detailRepository = detailRepository,
+            currencies = currencies,
+            validLinkIds = validLinkIds,
+            reconciledIds = reconciledIds,
+            linkPriorityView = linkPriorityView,
+            dataDisplay = dataDisplay,
+            amountsHidden = amountsHidden,
+            initialAccountId = account.id,
+            initialHistory = searchHistory,
+            onSaveHistory = onSaveSearchHistory,
+            onEditDetail = onEditDetail,
+            onOpenLink = onOpenLink,
+            onShowNotice = onShowNotice,
+        )
     }
 
     // Balance adjustment dialog (aligned with Xiaoxing: credit sign inversion + record delta as income/expense)

@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -76,6 +77,7 @@ import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
@@ -121,6 +123,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.material.GlassCapsule
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -135,6 +138,7 @@ internal fun HomePage(
     books: List<BookEntity> = emptyList(),
     accounts: List<AccountEntity>,
     details: List<DetailEntity>,
+    smallCategories: List<CategorySmallEntity> = emptyList(),
     members: List<MemberEntity> = emptyList(),
     tags: List<TagEntity> = emptyList(),
     shops: List<ShopEntity> = emptyList(),
@@ -161,7 +165,11 @@ internal fun HomePage(
     onToggleAmountsHidden: () -> Unit,
     onOpenBookPicker: () -> Unit = {},
     onSelectBook: (BookEntity) -> Unit = {},
-    onOpenSearch: () -> Unit,
+    searchExpanded: Boolean = false,
+    onSearchExpandedChange: (Boolean) -> Unit = {},
+    searchHistory: List<String> = emptyList(),
+    onSaveSearchHistory: (List<String>) -> Unit = {},
+    onOpenSearch: () -> Unit = { onSearchExpandedChange(true) },
     onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDetailList: () -> Unit,
@@ -405,10 +413,13 @@ internal fun HomePage(
     }
     val fabLongPressModifier = rememberFabLongPressModifier(onFabLongClick)
 
+    val pageAlpha = rememberGlassSearchBarAlpha(searchExpanded)
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = pageAlpha.value }
+                .searchLayer(active = !searchExpanded)
                 .then(
                     if (blurActive && etaBookPickerEnabled) Modifier.layerBackdrop(pageBackdrop)
                     else Modifier,
@@ -456,6 +467,7 @@ internal fun HomePage(
                     },
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
+                    searchExpanded = searchExpanded,
                     navigationIcon = {
                         if (etaBookPickerEnabled) {
                             if (blurActive) {
@@ -562,6 +574,7 @@ internal fun HomePage(
                     ) {
                         LazyColumn(
                             state = listState,
+                            userScrollEnabled = !searchExpanded,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .scrollEndHaptic()
@@ -1001,6 +1014,30 @@ internal fun HomePage(
             },
             onDismiss = { showBookPopup = false },
             onSelect = confirmBookPick,
+        )
+        DetailSearchOverlay(
+            expanded = searchExpanded,
+            onDismiss = { onSearchExpandedChange(false) },
+            currentBook = currentBook,
+            books = books,
+            details = details,
+            accounts = accounts,
+            smallCategories = smallCategories,
+            tags = tags,
+            shops = shops,
+            members = members,
+            detailRepository = detailRepository,
+            currencies = currencies,
+            validLinkIds = validLinkIds,
+            reconciledIds = reconciledIds,
+            linkPriorityView = linkPriorityView,
+            dataDisplay = dataDisplay,
+            amountsHidden = amountsHidden,
+            initialHistory = searchHistory,
+            onSaveHistory = onSaveSearchHistory,
+            onEditDetail = onEditDetail,
+            onOpenLink = onOpenLink,
+            onShowNotice = onShowNotice,
         )
     }
 

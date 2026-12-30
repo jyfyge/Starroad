@@ -396,6 +396,7 @@ internal fun StarroadApp(
     }
     var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var moreSearchExpanded by rememberSaveable { mutableStateOf(false) }
+    var homeSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var homeBatchSelection by remember { mutableStateOf(false) }
     var settingsRootFromFlattenedTab by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
@@ -419,7 +420,16 @@ internal fun StarroadApp(
         when {
             target == "detail_create" -> pushRoute(StarroadRoute.DetailCreate())
             target == "template_list" -> pushRoute(StarroadRoute.TemplateList)
-            target == "detail_search" -> pushRoute(StarroadRoute.DetailSearch())
+            target == "detail_search" -> {
+                val targetHomeIdx = navTabOrderForPreset(displaySettings.dataDisplay.navOrderPreset)
+                    .indexOf(0)
+                    .coerceAtLeast(0)
+                while (backStack.size > 1) backStack.removeLastOrNull()
+                moreSearchExpanded = false
+                selectedTab = targetHomeIdx
+                pagerState.scrollToPage(targetHomeIdx)
+                homeSearchExpanded = true
+            }
             target == "custom_font" -> {
                 settingsRootFromFlattenedTab = false
                 pushRoute(StarroadRoute.SettingsRoot)
@@ -697,6 +707,21 @@ internal fun StarroadApp(
         navTabOrderForPreset(displaySettings.dataDisplay.navOrderPreset)
     }
     val homeTabIndex = tabOrder.indexOf(0).coerceAtLeast(0)
+    val persistedSearchHistory = remember(configMap[DatabaseSeeder.KEY_SEARCH_HISTORY]) {
+        configMap[DatabaseSeeder.KEY_SEARCH_HISTORY]?.let { raw ->
+            runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
+        }.orEmpty()
+    }
+    fun saveSearchHistory(terms: List<String>) {
+        scope.launch {
+            database.appConfigDao().put(
+                AppConfigEntity(
+                    DatabaseSeeder.KEY_SEARCH_HISTORY,
+                    Json.encodeToString(terms),
+                ),
+            )
+        }
+    }
     var activeTabId by rememberSaveable { mutableIntStateOf(tabOrder.getOrElse(selectedTab) { 0 }) }
     LaunchedEffect(selectedTab, tabOrder) {
         activeTabId = tabOrder.getOrElse(selectedTab) { 0 }
@@ -708,7 +733,7 @@ internal fun StarroadApp(
             pagerState.scrollToPage(newIdx)
         }
     }
-    val pagerSwipeEnabled = !navBarInteracting && !moreSearchExpanded
+    val pagerSwipeEnabled = !navBarInteracting && !moreSearchExpanded && !homeSearchExpanded
     LaunchedEffect(pagerSwipeEnabled, appearance.pagerInterceptionMode) {
         if (!pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction != 0f) {
             pagerState.requestScrollToPage(pagerState.currentPage)
@@ -730,6 +755,7 @@ internal fun StarroadApp(
             return
         }
         moreSearchExpanded = false
+        homeSearchExpanded = false
         while (backStack.size > 1) backStack.removeLastOrNull()
         val animate = !(useGlassRail && glassRailState.expanded)
         val token = ++tabGeneration
@@ -759,8 +785,8 @@ internal fun StarroadApp(
     LaunchedEffect(topRoute) {
         if (topRoute != StarroadRoute.Root && moreSearchExpanded) moreSearchExpanded = false
     }
-    LaunchedEffect(moreSearchExpanded) {
-        if (moreSearchExpanded) navBarInteracting = false
+    LaunchedEffect(moreSearchExpanded, homeSearchExpanded) {
+        if (moreSearchExpanded || homeSearchExpanded) navBarInteracting = false
     }
     val moreTabIndex = tabOrder.indexOf(3).coerceAtLeast(0)
     val railSelectedIndex = if (topRoute != null && topRoute != StarroadRoute.Root) {
@@ -1009,7 +1035,7 @@ internal fun StarroadApp(
                                 state = pagerState,
                                 beyondViewportPageCount = 0,
                                 overscrollEffect = null,
-                                userScrollEnabled = !navBarInteracting && !moreSearchExpanded && !homeBatchSelection &&
+                                userScrollEnabled = !navBarInteracting && !moreSearchExpanded && !homeSearchExpanded && !homeBatchSelection &&
                                     pagerMode == PagerInterceptionMode.Native,
                                 flingBehavior = pagerFlingBehavior,
                                 pageNestedScrollConnection = if (pagerMode == PagerInterceptionMode.CrossAxis) {
@@ -1023,7 +1049,7 @@ internal fun StarroadApp(
                                         pagerState = pagerState,
                                         flingBehavior = pagerFlingBehavior,
                                         mode = pagerMode,
-                                        enabled = !navBarInteracting && !moreSearchExpanded && !homeBatchSelection,
+                                        enabled = !navBarInteracting && !moreSearchExpanded && !homeSearchExpanded && !homeBatchSelection,
                                     )
                                     .then(
                                         if (blurActive && !wideLayout) {
@@ -1058,6 +1084,7 @@ internal fun StarroadApp(
                                         books = books,
                                         accounts = accounts,
                                         details = bookDetails,
+                                        smallCategories = smallCategories,
                                         members = members,
                                         tags = tags,
                                         shops = shops,
@@ -1092,7 +1119,11 @@ internal fun StarroadApp(
                                         onSelectBook = { target ->
                                             scope.launch { detailRepository.switchCurrentBook(target.id) }
                                         },
-                                        onOpenSearch = { pushRoute(StarroadRoute.DetailSearch()) },
+                                        searchExpanded = homeSearchExpanded,
+                                        onSearchExpandedChange = { homeSearchExpanded = it },
+                                        searchHistory = persistedSearchHistory,
+                                        onSaveSearchHistory = ::saveSearchHistory,
+                                        onOpenSearch = { homeSearchExpanded = true },
                                         onOpenCalendar = { pushRoute(StarroadRoute.Calendar) },
                                         onOpenBackup = { pushRoute(StarroadRoute.Backup) },
                                         onOpenDetailList = { pushRoute(StarroadRoute.DetailList()) },
@@ -1275,7 +1306,7 @@ internal fun StarroadApp(
                         if (wideLayout) {
                             pagerContent(PaddingValues(0.dp))
                         } else {
-                            val navBarHidden = moreSearchExpanded || homeBatchSelection
+                            val navBarHidden = moreSearchExpanded || homeSearchExpanded || homeBatchSelection
                             val navBarAlpha by androidx.compose.animation.core.animateFloatAsState(
                                 targetValue = if (navBarHidden) 0f else 1f,
                                 animationSpec = androidx.compose.animation.core.tween(
@@ -1672,8 +1703,9 @@ internal fun StarroadApp(
                             initialCriteria = initialCriteria,
                             fixedRange = range,
                             detailRepository = detailRepository,
+                            searchHistory = persistedSearchHistory,
+                            onSaveSearchHistory = ::saveSearchHistory,
                             onBack = { backStack.removeLastOrNull() },
-                            onOpenSearch = { pushRoute(StarroadRoute.DetailSearch()) },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateDetail = { pushRoute(StarroadRoute.DetailCreate()) },
@@ -1826,7 +1858,9 @@ internal fun StarroadApp(
                             balances = balances,
                             reconciledIds = reconciledIds,
                             allDetails = allDetails,
+                            currentBook = currentBook,
                             books = books,
+                            smallCategories = smallCategories,
                             tags = tags,
                             shops = shops,
                             members = members,
@@ -1841,9 +1875,10 @@ internal fun StarroadApp(
                             amountsHidden = appearance.amountsHidden,
                             masterRepo = masterDataRepository,
                             detailRepository = detailRepository,
+                            searchHistory = persistedSearchHistory,
+                            onSaveSearchHistory = ::saveSearchHistory,
                             onBack = { backStack.removeLastOrNull() },
                             onEditAccount = { id -> pushRoute(StarroadRoute.AccountEdit(id)) },
-                            onOpenSearch = { id -> pushRoute(StarroadRoute.DetailSearch(initialAccountId = id)) },
                             onOpenInstallments = { id -> pushRoute(StarroadRoute.CycleList(accountId = id, initialTab = 2)) },
                             onCreateInstallment = { pushRoute(StarroadRoute.CycleEdit(initialCycleType = 1)) },
                             onQuickRecord = { detailType, accId, acc2Id, smallName ->

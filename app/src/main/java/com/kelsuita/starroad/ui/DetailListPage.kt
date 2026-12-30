@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -111,6 +113,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassActionBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -137,8 +140,10 @@ internal fun DetailListPage(
     initialCriteria: DetailFilterCriteria? = null,
     fixedRange: PeriodRange? = null,
     detailRepository: DetailRepository,
+    searchHistory: List<String> = emptyList(),
+    onSaveSearchHistory: (List<String>) -> Unit = {},
     onBack: () -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: () -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onCreateDetail: () -> Unit,
@@ -240,9 +245,16 @@ internal fun DetailListPage(
         onShowNotice = onShowNotice,
     )
 
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    InterceptBack(enabled = searchExpanded) { searchExpanded = false }
+    val pageAlpha = rememberGlassSearchBarAlpha(searchExpanded)
+
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = pageAlpha.value }
+                .searchLayer(active = !searchExpanded),
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
@@ -257,11 +269,12 @@ internal fun DetailListPage(
                 backdrop = pageBackdrop,
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
+                searchExpanded = searchExpanded,
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    TopBarIconButton(onClick = onOpenSearch, icon = iconSearch, contentDescription = tr("common.search"))
+                    TopBarIconButton(onClick = { searchExpanded = true }, icon = iconSearch, contentDescription = tr("common.search"))
                     TopBarIconButton(
                         onClick = { showFilterSheet = true },
                         icon = iconFilter,
@@ -307,6 +320,7 @@ internal fun DetailListPage(
                 LazyColumn(
                     state = listState,
                     overscrollEffect = null,
+                    userScrollEnabled = !searchExpanded,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
@@ -579,6 +593,30 @@ internal fun DetailListPage(
             backdrop = if (blurActive) pageBackdrop else null,
             visible = selectionMode,
             modifier = Modifier.align(Alignment.BottomCenter),
+        )
+        DetailSearchOverlay(
+            expanded = searchExpanded,
+            onDismiss = { searchExpanded = false },
+            currentBook = currentBook,
+            books = books,
+            details = details,
+            accounts = accounts,
+            smallCategories = smallCategories,
+            tags = tags,
+            shops = shops,
+            members = members,
+            detailRepository = detailRepository,
+            currencies = currencies,
+            validLinkIds = validLinkIds,
+            reconciledIds = reconciledIds,
+            linkPriorityView = linkPriorityView,
+            dataDisplay = dataDisplay,
+            amountsHidden = amountsHidden,
+            initialHistory = searchHistory,
+            onSaveHistory = onSaveSearchHistory,
+            onEditDetail = onEditDetail,
+            onOpenLink = onOpenLink,
+            onShowNotice = onShowNotice,
         )
     }
 
