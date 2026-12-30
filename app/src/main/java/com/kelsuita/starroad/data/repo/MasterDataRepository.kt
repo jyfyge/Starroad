@@ -68,7 +68,12 @@ object MasterDataRules {
         }
         .sortedWith(compareBy<CurrencyEntity> { it.sortOrder }.thenBy { it.id })
 
+    val LOCKED_TRANSFER_CATEGORY_NAMES: Set<String> = setOf("账户互转", "信用还款")
+
     fun canDeleteOrRenameCategory(isSystem: Int): Boolean = isSystem == 0
+
+    fun isLockedCategory(isSystem: Int, detailType: Int, name: String): Boolean =
+        isSystem != 0 || (detailType == 2 && name in LOCKED_TRANSFER_CATEGORY_NAMES)
 
     fun formatBlockingAccounts(names: List<String>): String =
         names.mapIndexed { idx, name -> "${idx + 1}. $name" }.joinToString("\n")
@@ -847,7 +852,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 database.categoryDao().insertBig(entity.copy(name = entity.name.trim(), sortOrder = order))
             } else {
                 val old = database.categoryDao().getBigById(entity.id) ?: return@withTransaction entity.id
-                val final = if (!MasterDataRules.canDeleteOrRenameCategory(old.isSystem)) {
+                val final = if (MasterDataRules.isLockedCategory(old.isSystem, old.detailType, old.name)) {
                     old.copy(icon = entity.icon, tint = entity.tint)
                 } else {
                     entity.copy(name = entity.name.trim())
@@ -876,7 +881,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 database.categoryDao().insertSmall(entity.copy(name = entity.name.trim(), sortOrder = order))
             } else {
                 val old = database.categoryDao().getSmallById(entity.id) ?: return@withTransaction entity.id
-                val final = if (!MasterDataRules.canDeleteOrRenameCategory(old.isSystem)) {
+                val final = if (MasterDataRules.isLockedCategory(old.isSystem, old.detailType, old.name)) {
                     old.copy(icon = entity.icon, tint = entity.tint)
                 } else {
                     entity.copy(name = entity.name.trim())
@@ -889,7 +894,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
 
     suspend fun softDeleteSmallCategory(smallId: Long): Boolean = withContext(Dispatchers.IO) {
         val old = database.categoryDao().getSmallById(smallId) ?: return@withContext false
-        if (!MasterDataRules.canDeleteOrRenameCategory(old.isSystem)) return@withContext false
+        if (MasterDataRules.isLockedCategory(old.isSystem, old.detailType, old.name)) return@withContext false
         database.categoryDao().softDeleteSmall(smallId)
         true
     }
@@ -935,7 +940,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 toSmallName = to.name,
                 nowMs = nowMs,
             )
-            if (deleteSource && MasterDataRules.canDeleteOrRenameCategory(from.isSystem)) {
+            if (deleteSource && !MasterDataRules.isLockedCategory(from.isSystem, from.detailType, from.name)) {
                 database.categoryDao().softDeleteSmall(fromSmallId)
             }
             true
@@ -947,7 +952,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             for (id in smallIds) {
                 val old = database.categoryDao().getSmallById(id) ?: continue
-                if (!MasterDataRules.canDeleteOrRenameCategory(old.isSystem)) continue
+                if (MasterDataRules.isLockedCategory(old.isSystem, old.detailType, old.name)) continue
                 database.categoryDao().softDeleteSmall(id)
                 count++
             }
