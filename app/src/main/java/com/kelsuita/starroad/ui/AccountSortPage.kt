@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
@@ -43,7 +46,8 @@ internal fun AccountSortPage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val scrollController = rememberLazyScrollController()
+    var isDragging by remember { mutableStateOf(false) }
+    val scrollController = rememberLazyScrollController(canScroll = { !isDragging })
 
     val activeAccounts = remember(accounts) {
         accounts.filter { it.isDeleted == 0 }
@@ -56,7 +60,7 @@ internal fun AccountSortPage(
             .filter { it.isHidden != 0 }
             .sortedWith(compareBy<AccountEntity> { it.sortOrder }.thenBy { it.id })
     }
-    val groupedVisible = remember(visibleAccounts, groups) {
+    val groupedVisible = remember(visibleAccounts, groups, com.kelsuita.starroad.data.Languages.current) {
         val persistedMap = groups.associateBy { it.id }
         val byType = visibleAccounts.groupBy { it.type }
         byType.keys.map { type ->
@@ -139,6 +143,7 @@ internal fun AccountSortPage(
                                     items = effectiveGroups,
                                     itemKey = { it.id },
                                     showDividers = LocalDividerConfig.current.showAccount,
+                                    onDraggingChange = { isDragging = it },
                                     onReorder = { ordered ->
                                         scope.launch { masterRepo.reorderAccountGroups(ordered) }
                                     },
@@ -166,6 +171,7 @@ internal fun AccountSortPage(
                                                 items = groupAccounts,
                                                 itemKey = { it.id },
                                                 showDividers = LocalDividerConfig.current.showAccount,
+                                                onDraggingChange = { isDragging = it },
                                                 onReorder = { ordered ->
                                                     scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
                                                 },
@@ -193,6 +199,7 @@ internal fun AccountSortPage(
                                             items = hiddenAccounts,
                                             itemKey = { it.id },
                                             showDividers = LocalDividerConfig.current.showAccount,
+                                            onDraggingChange = { isDragging = it },
                                             onReorder = { ordered ->
                                                 scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
                                             },

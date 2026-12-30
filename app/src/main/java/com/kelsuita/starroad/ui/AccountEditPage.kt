@@ -502,6 +502,9 @@ internal fun AccountEditPage(
             if (!saving) onBack()
         },
     )
+    com.kelsuita.starroad.InterceptBack(enabled = keypadVisible) {
+        collapseBalanceKeypad()
+    }
     AppBackHandler(enabled = keypadVisible) {
         collapseBalanceKeypad()
     }
@@ -1125,6 +1128,7 @@ internal fun AccountEditPage(
             DialogTextButton(
                 text = tr("common.confirm"),
                 onClick = { showBooksDialog = false },
+                role = top.yukonga.miuix.kmp.glass.GlassDialogButtonRole.Primary,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1140,7 +1144,8 @@ internal fun AccountEditPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.50f)
-                .verticalScroll(rememberScrollState()),
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             SheetCard(modifier = Modifier.fillMaxWidth()) {

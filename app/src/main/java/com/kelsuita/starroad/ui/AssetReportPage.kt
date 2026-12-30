@@ -193,6 +193,7 @@ internal fun AssetReportPage(
         baseCurrencyId,
         prefs.balanceByYear,
         includePendingReimbursement,
+        cyclePlans,
     ) {
         AssetReportEngine.computeNetAssetsHistory(
             accounts = accounts,
@@ -829,7 +830,7 @@ private fun NetAssetsTrendLineChart(
             }
         },
         update = { chart ->
-            val tagKey = listOf(rawValues, labels, lineColorArgb, amountsHidden)
+            val tagKey = listOf(rawValues, labels, lineColorArgb, xLabelColorArgb, refLineColorArgb, amountsHidden)
             if (chart.tag == tagKey) return@AndroidView
             chart.tag = tagKey
 
