@@ -236,6 +236,11 @@ object AssetReportEngine {
         }
 
         if (includePendingReimbursement) {
+            fun detailAmountToReportBase(cents: Long, detailBaseCurrencyId: Int): Long {
+                if (cents == 0L || detailBaseCurrencyId == baseCurrencyId || currencies.isEmpty()) return cents
+                val detailRate = currencies[detailBaseCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                return Money.convert(cents, detailRate, baseRate)
+            }
             val activeNonPre = allDetails.filter { d ->
                 d.isDeleted == 0 && d.isPre == 0 &&
                     !Instant.ofEpochMilli(d.timeMs).atZone(zoneId).toLocalDate().isAfter(today)
@@ -246,16 +251,20 @@ object AssetReportEngine {
             for (d in activeNonPre) {
                 if (d.detailType != 0 || d.bx != 1 || d.accountId !in included) continue
                 val dDate = Instant.ofEpochMilli(d.timeMs).atZone(zoneId).toLocalDate()
-                val remaining = ReimbursementEngine.remainingCents(d)
+                val remaining = detailAmountToReportBase(ReimbursementEngine.remainingCents(d), d.baseCurrencyId)
                 val receipts = ReimbursementEngine.linkedSettlementDetails(d, activeNonPre)
                     .filter { it.detailType == 1 && it.bx == 2 && it.id !in consumedReceiptIds }
-                val receiptSum = receipts.sumOf { it.amountCents }
-                if (receipts.isNotEmpty() && receiptSum == d.bxAmountCents && receiptSum > 0L) {
-                    addDelta(dDate, remaining + receiptSum)
-                    for (r in receipts) {
+                val rawReceiptSum = receipts.sumOf { it.amountCents }
+                if (receipts.isNotEmpty() && rawReceiptSum == d.bxAmountCents && rawReceiptSum > 0L) {
+                    val convertedReceipts = receipts.map { r ->
+                        r to detailAmountToReportBase(r.amountCents, r.baseCurrencyId)
+                    }
+                    val convertedReceiptSum = convertedReceipts.sumOf { it.second }
+                    addDelta(dDate, remaining + convertedReceiptSum)
+                    for ((r, rBaseAmt) in convertedReceipts) {
                         consumedReceiptIds += r.id
                         val rDate = Instant.ofEpochMilli(r.timeMs).atZone(zoneId).toLocalDate()
-                        addDelta(rDate, -r.amountCents)
+                        addDelta(rDate, -rBaseAmt)
                     }
                 } else if (remaining > 0L) {
                     addDelta(dDate, remaining)
@@ -274,9 +283,13 @@ object AssetReportEngine {
                     .flatMap { ReimbursementEngine.linkedSettlementDetails(it, activeNonPre) }
                     .filter { it.detailType == 1 && it.bx == 2 && it.id !in consumedReceiptIds }
                     .distinctBy { it.id }
-                val receiptSum = receipts.sumOf { it.amountCents }
+                val convertedReceipts = receipts.map { r ->
+                    r to detailAmountToReportBase(r.amountCents, r.baseCurrencyId)
+                }
+                val receiptSum = convertedReceipts.sumOf { it.second }
                 if (receiptSum <= 0L) continue
-                val expWeights = groupExpenses.map { it to ReimbursementEngine.completedCents(it) }
+                val expWeights = groupExpenses
+                    .map { it to detailAmountToReportBase(ReimbursementEngine.completedCents(it), it.baseCurrencyId) }
                     .filter { it.second > 0L }
                 val weightSum = expWeights.sumOf { it.second }
                 if (weightSum <= 0L) continue
@@ -290,21 +303,24 @@ object AssetReportEngine {
                     allocated += credit
                     addDelta(Instant.ofEpochMilli(exp.timeMs).atZone(zoneId).toLocalDate(), credit)
                 }
-                for (r in receipts) {
+                for ((r, rBaseAmt) in convertedReceipts) {
                     consumedReceiptIds += r.id
-                    addDelta(Instant.ofEpochMilli(r.timeMs).atZone(zoneId).toLocalDate(), -r.amountCents)
+                    addDelta(Instant.ofEpochMilli(r.timeMs).atZone(zoneId).toLocalDate(), -rBaseAmt)
                 }
             }
 
             for (exp in unlinkedCompleted) {
                 val receipts = ReimbursementEngine.linkedSettlementDetails(exp, activeNonPre)
                     .filter { it.detailType == 1 && it.bx == 2 && it.id !in consumedReceiptIds }
-                val receiptSum = receipts.sumOf { it.amountCents }
+                val convertedReceipts = receipts.map { r ->
+                    r to detailAmountToReportBase(r.amountCents, r.baseCurrencyId)
+                }
+                val receiptSum = convertedReceipts.sumOf { it.second }
                 if (receiptSum <= 0L) continue
                 addDelta(Instant.ofEpochMilli(exp.timeMs).atZone(zoneId).toLocalDate(), receiptSum)
-                for (r in receipts) {
+                for ((r, rBaseAmt) in convertedReceipts) {
                     consumedReceiptIds += r.id
-                    addDelta(Instant.ofEpochMilli(r.timeMs).atZone(zoneId).toLocalDate(), -r.amountCents)
+                    addDelta(Instant.ofEpochMilli(r.timeMs).atZone(zoneId).toLocalDate(), -rBaseAmt)
                 }
             }
         }
