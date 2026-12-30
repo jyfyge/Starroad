@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,10 +32,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.LIQUID_BAR_BLUR_DEFAULT_PX
@@ -66,6 +67,8 @@ import ui.feice.mochi.navigation.MochiNavigationRailIndicator
 import ui.feice.mochi.navigation.MochiNavigationRailPreset
 import ui.feice.mochi.navigation.MochiNavigationRailStyle
 import ui.feice.mochi.theme.MochiColorScheme
+import ui.feice.mochi.theme.MochiGlass
+import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiHostTheme
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiShadows
@@ -321,10 +324,16 @@ internal fun MochiBottomNavigationBar(
             MochiTabBarDefaults.behavior(selectedLabelOnly = selectedLabelOnly)
         }
     }
+    // Use MochiGlassTabBar with transparent fallback and null MochiBackdrop so Mochi skips its
+    // hardcoded milky GlassBody while keeping its authentic glass capsule + refractive tabLens
+    // indicator cleanly layered over our Backdrop 2.0.0 capsule.
+    val glassMaterial = remember {
+        MochiGlass(style = MochiGlassStyle.Regular, adaptive = false, fallback = Color.Transparent)
+    }
     var capsuleRect by remember { mutableStateOf(Rect.Zero) }
+    var hasCapsuleRect by remember { mutableStateOf(false) }
     val miuix = MiuixTheme.colorScheme
     val glassSurfaceColor = miuix.surfaceContainer.copy(alpha = MOCHI_GLASS_SURFACE_ALPHA)
-    val density = LocalDensity.current
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
@@ -362,18 +371,25 @@ internal fun MochiBottomNavigationBar(
                         onInteractingChange = onInteractingChange,
                     ),
             ) {
-                if (useGlass && !capsuleRect.isEmpty) {
-                    val wDp = with(density) { capsuleRect.width.toDp() }
-                    val hDp = with(density) { capsuleRect.height.toDp() }
+                if (useGlass && hasCapsuleRect) {
                     Box(
                         modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    capsuleRect.left.roundToInt(),
-                                    capsuleRect.top.roundToInt(),
-                                )
+                            .layout { measurable, constraints ->
+                                val rect = capsuleRect
+                                val w = rect.width.roundToInt().coerceAtLeast(0)
+                                val h = rect.height.roundToInt().coerceAtLeast(0)
+                                val placeable = measurable.measure(Constraints.fixed(w, h))
+                                layout(0, 0) {
+                                    if (w > 0 && h > 0) {
+                                        val x = if (layoutDirection == LayoutDirection.Rtl && constraints.hasBoundedWidth) {
+                                            (constraints.maxWidth - rect.right).roundToInt()
+                                        } else {
+                                            rect.left.roundToInt()
+                                        }
+                                        placeable.place(x, rect.top.roundToInt())
+                                    }
+                                }
                             }
-                            .size(wDp, hDp)
                             .drawBackdrop(
                                 backdrop = liquidBackdrop,
                                 shape = { Capsule() },
@@ -394,9 +410,12 @@ internal fun MochiBottomNavigationBar(
                     colors = colors,
                     behavior = behavior,
                     windowInsets = if (defaultWindowInsetsPadding) MochiTabBarDefaults.windowInsets else WindowInsets(0),
-                    material = null,
+                    material = if (useGlass) glassMaterial else null,
                     backdrop = null,
-                    onCapsuleRectChange = { capsuleRect = it },
+                    onCapsuleRectChange = { rect ->
+                        capsuleRect = rect
+                        if (!hasCapsuleRect && !rect.isEmpty) hasCapsuleRect = true
+                    },
                 )
             }
         }
@@ -426,12 +445,13 @@ internal fun MochiSideNavigationRail(
     val style = if (railStyle == 1) MochiNavigationRailStyle.Floating else MochiNavigationRailStyle.Docked
     val indicator = if (railIndicator == 1) MochiNavigationRailIndicator.Tile else MochiNavigationRailIndicator.Pill
     val useFloatingGlass = blurActive && style == MochiNavigationRailStyle.Floating && liquidBackdrop != null
-    val behavior = remember(railLabelMode) {
-        when (railLabelMode) {
+    val behavior = remember(railLabelMode, useFloatingGlass) {
+        val base = when (railLabelMode) {
             0 -> MochiNavigationRailDefaults.behavior(showLabels = true, selectedLabelOnly = false)
             2 -> MochiTabBarDefaults.iconOnlyBehavior()
             else -> MochiNavigationRailDefaults.behavior(showLabels = true, selectedLabelOnly = true)
         }
+        if (useFloatingGlass) base.copy(fuseRadius = 0.dp) else base
     }
     val dividersAfter = remember(showDividers, items.size) {
         if (showDividers && items.size >= 3) setOf(items.lastIndex - 1) else emptySet()
