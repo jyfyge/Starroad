@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,12 +53,16 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.AccountingSettings
@@ -729,6 +734,7 @@ internal fun StarroadApp(
         }
         moreSearchExpanded = false
         while (backStack.size > 1) backStack.removeLastOrNull()
+        val animate = !(useGlassRail && glassRailState.expanded)
         val token = ++tabGeneration
         selectedTab = target
         activeTabId = tabOrder.getOrElse(target) { 0 }
@@ -736,7 +742,11 @@ internal fun StarroadApp(
         isNavigatingTab = true
         navJob = scope.launch {
             try {
-                pagerState.springAnimateToPage(target)
+                if (animate) {
+                    pagerState.springAnimateToPage(target)
+                } else {
+                    pagerState.scrollToPage(target)
+                }
             } finally {
                 if (token == tabGeneration) {
                     isNavigatingTab = false
@@ -1031,6 +1041,20 @@ internal fun StarroadApp(
                                         },
                                     ),
                             ) { page ->
+                                val pageActive = page == pagerState.settledPage
+                                val pageFocusManager = LocalFocusManager.current
+                                var pageHasFocus by remember { mutableStateOf(false) }
+                                LaunchedEffect(pageActive) {
+                                    if (!pageActive && pageHasFocus) pageFocusManager.clearFocus()
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .focusProperties { onEnter = { if (!pageActive) cancelFocusChange() } }
+                                        .onFocusChanged { pageHasFocus = it.hasFocus }
+                                        .focusGroup()
+                                        .then(if (pageActive) Modifier else Modifier.clearAndSetSemantics { }),
+                                ) {
                                 when (tabOrder.getOrElse(page) { page }) {
                                     0 -> HomePage(
                                         currentBook = currentBook,
@@ -1246,6 +1270,7 @@ internal fun StarroadApp(
                                         showBackButton = false,
                                         contentPadding = shellPadding,
                                     )
+                                }
                                 }
                             }
                         }
