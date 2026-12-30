@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -38,6 +41,7 @@ private data class AccountSortModule(
     val title: String,
     val summary: String? = null,
     val group: AccountGroupEntity? = null,
+    val enabled: Boolean = true,
 )
 
 @Composable
@@ -84,7 +88,14 @@ internal fun AccountSortPage(
         }.sortedWith(compareBy<Pair<AccountGroupEntity, List<AccountEntity>>> { it.first.sortOrder }.thenBy { it.first.id })
     }
     val effectiveGroups = remember(groupedVisible) { groupedVisible.map { it.first } }
-    val orderedGroupModules = remember(effectiveGroups, groupedVisible, settings.accountModuleOrder, com.kelsuita.starroad.data.Languages.current) {
+    val orderedGroupModules = remember(
+        effectiveGroups,
+        groupedVisible,
+        settings.accountModuleOrder,
+        settings.accountListDisplay.showCover,
+        settings.reimburseShowOnAccount,
+        com.kelsuita.starroad.data.Languages.current,
+    ) {
         AccountPageModuleIds.normalize(settings.accountModuleOrder, effectiveGroups.map { it.id })
             .mapNotNull { id ->
             when (id) {
@@ -92,11 +103,13 @@ internal fun AccountSortPage(
                     id = id,
                     title = tr("account.sort.module_cover"),
                     summary = tr("account.sort.module_cover_summary"),
+                    enabled = settings.accountListDisplay.showCover,
                 )
                 AccountPageModuleIds.REIMBURSE -> AccountSortModule(
                     id = id,
                     title = tr("account.sort.module_reimburse"),
                     summary = tr("account.sort.module_reimburse_summary"),
+                    enabled = settings.reimburseShowOnAccount,
                 )
                 else -> AccountPageModuleIds.groupId(id)?.let { gid ->
                     effectiveGroups.firstOrNull { it.id == gid }?.let { g ->
@@ -196,7 +209,19 @@ internal fun AccountSortPage(
                                         title = module.title,
                                         summary = module.summary,
                                         endActions = {
-                                            Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                if (!module.enabled) {
+                                                    Text(
+                                                        text = tr("custom_home.mod_state_off"),
+                                                        style = MiuixTheme.textStyles.footnote1,
+                                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                    )
+                                                }
+                                                Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                            }
                                         },
                                     )
                                 }
