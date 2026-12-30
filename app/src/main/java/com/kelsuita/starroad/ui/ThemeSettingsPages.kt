@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.BuildConfig
 import com.kelsuita.starroad.PredictiveBack
 import com.kelsuita.starroad.data.Appearance
+import com.kelsuita.starroad.data.DetailBatchBarIds
 import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.HomeQuickEntryIds
@@ -1436,10 +1438,153 @@ internal fun DetailListStylePage(
                             )
                         }
                     }
+
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        // 设置页内容区左右各含 12dp 滚动留白，而悬浮底栏左右各留白 20dp，
+                        // 因此底栏实际可用宽度比当前内容宽度窄 16dp。
+                        val barAvailableWidth = (maxWidth - 16.dp).coerceAtLeast(0.dp)
+                        val maxPinned = detailBatchMaxPinnedCountForAvailableWidth(barAvailableWidth)
+                        CardSection(tr("detail_style.section_batch_bar")) {
+                            val pinnedActions = remember(style.batchBarPinned, maxPinned) {
+                                style.batchBarPinned
+                                    .filter { it in DetailBatchBarIds.pinnedCandidates }
+                                    .distinct()
+                                    .take(maxPinned)
+                            }
+                            val availableActions = DetailBatchBarIds.pinnedCandidates.filter { it !in pinnedActions }
+                            val atLimit = pinnedActions.size >= maxPinned
+                            if (pinnedActions.isEmpty()) {
+                                Card(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .preferenceFlashTarget("detail_style.batch_bar_edit"),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(0.dp),
+                                ) {
+                                    BasicComponent(
+                                        title = tr("detail_style.batch_bar_header"),
+                                        summary = tr("detail_style.batch_bar_empty"),
+                                    )
+                                }
+                            } else {
+                                Card(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .preferenceFlashTarget("detail_style.batch_bar_edit"),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(0.dp),
+                                ) {
+                                    BasicComponent(
+                                        title = tr("detail_style.batch_bar_header"),
+                                        summary = tr("detail_style.batch_bar_summary", maxPinned),
+                                    )
+                                    DragReorderCard(
+                                        items = pinnedActions,
+                                        itemKey = { it },
+                                        onReorder = { next ->
+                                            updateStyle {
+                                                copy(
+                                                    batchBarPinned = (next + style.batchBarPinned.filter { it !in next })
+                                                        .filter { it in DetailBatchBarIds.pinnedCandidates }
+                                                        .distinct(),
+                                                )
+                                            }
+                                        },
+                                        wrapInCard = false,
+                                    ) { actionId, _ ->
+                                        BasicComponent(
+                                            title = batchBarActionLabel(actionId),
+                                            startAction = {
+                                                Icon(
+                                                    imageVector = iconDragHandle,
+                                                    contentDescription = null,
+                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                                )
+                                            },
+                                            endActions = {
+                                                IconButton(
+                                                    onClick = {
+                                                        updateStyle {
+                                                            copy(batchBarPinned = style.batchBarPinned.filterNot { it == actionId })
+                                                        }
+                                                    },
+                                                ) {
+                                                    Icon(
+                                                        imageVector = iconClose,
+                                                        contentDescription = tr("detail_style.batch_bar_remove"),
+                                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (availableActions.isNotEmpty()) {
+                                CardSection(tr("detail_style.section_batch_bar_available")) {
+                                    Card(
+                                        Modifier.fillMaxWidth(),
+                                        cornerRadius = AppCardRadius,
+                                        insideMargin = PaddingValues(0.dp),
+                                    ) {
+                                        BasicComponent(
+                                            title = tr("detail_style.batch_bar_available_header"),
+                                            summary = if (atLimit) {
+                                                tr("detail_style.batch_bar_limit_reached", maxPinned)
+                                            } else {
+                                                tr("detail_style.batch_bar_add_hint")
+                                            },
+                                        )
+                                        availableActions.forEach { actionId ->
+                                            BasicComponent(
+                                                title = batchBarActionLabel(actionId),
+                                                startAction = {
+                                                    Icon(
+                                                        imageVector = iconAdd,
+                                                        contentDescription = null,
+                                                        tint = if (atLimit) {
+                                                            MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                                                        } else {
+                                                            MiuixTheme.colorScheme.primary
+                                                        },
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                },
+                                                onClick = {
+                                                    if (!atLimit) {
+                                                        updateStyle {
+                                                            copy(
+                                                                batchBarPinned = (style.batchBarPinned + actionId)
+                                                                    .filter { it in DetailBatchBarIds.pinnedCandidates }
+                                                                    .distinct(),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+private fun batchBarActionLabel(id: String): String = when (id) {
+    DetailBatchBarIds.EDIT -> tr("detail_style.batch_bar_edit")
+    DetailBatchBarIds.COPY -> tr("detail_style.batch_bar_copy")
+    DetailBatchBarIds.REFUND -> tr("detail_style.batch_bar_refund")
+    DetailBatchBarIds.DELETE -> tr("detail_style.batch_bar_delete")
+    DetailBatchBarIds.MERGE -> tr("detail_style.batch_bar_merge")
+    DetailBatchBarIds.LINK -> tr("detail_style.batch_bar_link")
+    DetailBatchBarIds.RECONCILE -> tr("detail_style.batch_bar_reconcile")
+    DetailBatchBarIds.UNLINK -> tr("detail_style.batch_bar_unlink")
+    else -> id
 }
 
 @Composable
