@@ -227,7 +227,10 @@ internal fun ChartRankPage(
         )
     }
 
-    CompositionLocalProvider(LocalChartAnimatedKeys provides animatedChartKeys) {
+    CompositionLocalProvider(
+        LocalChartAnimatedKeys provides animatedChartKeys,
+        LocalChartCompactAmounts provides chartConfig.compactLargeAmounts,
+    ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,

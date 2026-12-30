@@ -262,7 +262,14 @@ internal fun ChartPage(
 
     val chartConfig = displaySettings.chart
     val features = displaySettings.features
-    val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+    val singleSelectedBook = remember(customBookIds, activeBooks, currentBook, allBooksScope) {
+        when {
+            customBookIds.size == 1 -> activeBooks.firstOrNull { it.id == customBookIds.first() }
+            !allBooksScope && customBookIds.isEmpty() -> currentBook
+            else -> currentBook
+        }
+    }
+    val baseCurrencyCode = currencies[singleSelectedBook?.currencyId ?: 0]?.code ?: "CNY"
     val scopeTitle = when {
         customBookIds.isNotEmpty() -> {
             val names = activeBooks.filter { it.id in customBookIds }.map { it.name }
@@ -437,8 +444,23 @@ internal fun ChartPage(
         }
     }
 
-    val summaryKey = "chart_summary:${if (allBooksScope) 0L else (currentBook?.id ?: 0L)}:$periodLabel"
-    val currentSummaryText = configMap[summaryKey].orEmpty()
+    val canonicalPeriodKey = remember(periodMode, anchorDate, activeRange, customRange) {
+        val range = customRange
+        if (range != null) {
+            "custom:${range.startMs}:${range.endMs}"
+        } else {
+            when (periodMode) {
+                ChartPeriodMode.WEEK -> "week:${activeRange?.startMs ?: anchorDate}"
+                ChartPeriodMode.MONTH -> "month:${anchorDate.year}-${anchorDate.monthValue}"
+                ChartPeriodMode.YEAR -> "year:${anchorDate.year}"
+                ChartPeriodMode.ALL -> "all"
+            }
+        }
+    }
+    val scopeBookIdKey = if (allBooksScope) 0L else (singleSelectedBook?.id ?: currentBook?.id ?: 0L)
+    val summaryKey = "chart_summary:$scopeBookIdKey:$canonicalPeriodKey"
+    val legacySummaryKey = "chart_summary:${if (allBooksScope) 0L else (currentBook?.id ?: 0L)}:$periodLabel"
+    val currentSummaryText = configMap[summaryKey]?.takeIf { it.isNotBlank() } ?: configMap[legacySummaryKey].orEmpty()
 
     val selectAllBooksScope = {
         allBooksScope = true
@@ -783,7 +805,8 @@ internal fun ChartPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.68f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -829,18 +852,10 @@ internal fun ChartPage(
                     ) {
                         activeBooks.forEach { b ->
                             val checked = b.id in customBookIds
-                            BasicComponent(
+                            top.yukonga.miuix.kmp.preference.CheckboxPreference(
                                 title = b.name,
-                                endActions = {
-                                    Checkbox(
-                                        checked = checked,
-                                        onCheckedChange = {
-                                            updateCustomBookIds(if (checked) customBookIds - b.id else customBookIds + b.id)
-                                            allBooksScope = false
-                                        },
-                                    )
-                                },
-                                onClick = {
+                                checked = checked,
+                                onCheckedChange = {
                                     updateCustomBookIds(if (checked) customBookIds - b.id else customBookIds + b.id)
                                     allBooksScope = false
                                 },
@@ -1571,6 +1586,21 @@ internal fun XiaoxingBezierAreaChart(
             }
         },
         update = { chart ->
+            val renderKey = listOf(
+                rawValues,
+                labels,
+                lineColorArgb,
+                xLabelColorArgb,
+                valueLabelColorArgb,
+                refLineColorArgb,
+                dotFillColorArgb,
+                amountsHidden,
+                compactAmounts,
+                averageCents,
+                allowNegative,
+            )
+            if (chart.tag == renderKey) return@AndroidView
+            chart.tag = renderKey
             val entries = rawValues.mapIndexed { idx, cents ->
                 Entry(idx.toFloat(), (cents / 100.0).toFloat())
             }
