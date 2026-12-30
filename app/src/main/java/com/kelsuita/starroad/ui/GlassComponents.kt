@@ -38,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,10 +61,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -243,10 +248,29 @@ internal fun AppBottomSheet(
                 .exclude(WindowInsets.ime),
         )
     if (useGlass) {
+        val imeInsets = WindowInsets.ime
+        val backingColor = GlassBottomSheetDefaults.containerColor()
+        val glassBottomSeamGuard = Modifier.drawBehind {
+            // Miuix 0.9.5-rc07 backdropTextureSize() rounds (fullHeight / 16f) to nearest int for
+            // 60.dp dialogGlass, so the blurred layer can stop up to 8px short of the bottom edge
+            // during upward handle drag. Paint a matching backing below the top squircle curve
+            // (hidden anywhere the opaque glass draws, sealing any bottom-edge shortfall).
+            val sheetBottom = (size.height - imeInsets.getBottom(this).toFloat()).coerceAtLeast(0f)
+            val safeTop = (BottomSheetDefaults.cornerRadius * 2f).toPx().coerceAtMost(sheetBottom)
+            val fillHeight = sheetBottom - safeTop
+            if (fillHeight > 0f && size.width > 0f) {
+                drawRect(
+                    color = backingColor,
+                    topLeft = Offset(0f, safeTop),
+                    size = Size(size.width, fillHeight),
+                )
+            }
+        }
         CompositionLocalProvider(LocalSheetGlass provides true) {
             GlassBottomSheet(
                 show = show,
                 backdrop = modalBackdrop,
+                modifier = glassBottomSeamGuard,
                 title = title,
                 progressiveBlur = progressiveBlur,
                 scrollOffset = scrollOffset,
