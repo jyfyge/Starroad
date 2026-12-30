@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.auto.vector
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
@@ -249,8 +250,9 @@ object CategoryVectorEngine {
         val bigs = database.categoryDao().getAllBig().associateBy { it.id }
         val smalls = database.categoryDao().getAllSmall().associateBy { it.id }
         val total = details.size
-        var learned = 0
         val seen = HashSet<String>()
+        val candidates = ArrayList<CategoryVectorEntity>()
+        val now = System.currentTimeMillis()
         details.forEachIndexed { idx, d ->
             val raw = listOfNotNull(d.shopName?.takeIf { it.isNotBlank() }, d.remark?.takeIf { it.isNotBlank() }).joinToString(" ")
             val core = TextNormalizer.clean(raw)
@@ -260,27 +262,44 @@ object CategoryVectorEngine {
             if (TextNormalizer.isUsable(core) && bigName.isNotBlank() && seen.add(dedupKey)) {
                 val vec = embedder.embedSync(core)
                 if (vec != null) {
-                    database.categoryVectorDao().upsert(
-                        CategoryVectorEntity(
-                            textHash = TextNormalizer.sha1(core),
-                            rawText = raw.take(256),
-                            coreText = core,
-                            type = d.detailType,
-                            category = bigName,
-                            subCategory = smallName,
-                            vector = VectorCodec.encodeF16(vec),
-                            weight = 0.90,
-                            source = CategoryVectorEntity.SOURCE_LOCAL_TX,
-                            detailId = d.id,
-                            modelVersion = VectorConfig.MODEL_VERSION,
-                            createdAt = System.currentTimeMillis(),
-                        ),
+                    candidates += CategoryVectorEntity(
+                        textHash = TextNormalizer.sha1(core),
+                        rawText = raw.take(256),
+                        coreText = core,
+                        type = d.detailType,
+                        category = bigName,
+                        subCategory = smallName,
+                        vector = VectorCodec.encodeF16(vec),
+                        weight = 0.90,
+                        source = CategoryVectorEntity.SOURCE_LOCAL_TX,
+                        detailId = d.id,
+                        modelVersion = VectorConfig.MODEL_VERSION,
+                        createdAt = now,
                     )
-                    learned++
                 }
             }
             if ((idx + 1) % 10 == 0 || idx == total - 1) {
                 onProgress(idx + 1, total)
+            }
+        }
+        var learned = 0
+        if (candidates.isNotEmpty()) {
+            database.withTransaction {
+                val dao = database.categoryVectorDao()
+                for (entity in candidates) {
+                    val existing = dao.find(
+                        modelVersion = entity.modelVersion,
+                        hash = entity.textHash,
+                        type = entity.type,
+                        category = entity.category,
+                        subCategory = entity.subCategory,
+                    )
+                    if (existing != null && existing.source == CategoryVectorEntity.SOURCE_MANUAL_FIX) {
+                        continue
+                    }
+                    dao.upsert(entity)
+                    learned++
+                }
             }
         }
         VectorConfig.setLastLearnTime(context, System.currentTimeMillis())
