@@ -1,6 +1,5 @@
 package com.kelsuita.starroad.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -25,13 +23,8 @@ import com.kelsuita.starroad.liquidglass.LiquidGlassNavigationBar
 import com.kyant.backdrop.Backdrop as LiquidBackdrop
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
-import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 
@@ -40,10 +33,8 @@ internal fun StarroadNavigationBar(
     items: List<Pair<String, ImageVector>>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    floating: Boolean,
     style: Int,
     selectedColor: Color,
-    background: Color,
     backdrop: LayerBackdrop?,
     liquidBackdrop: LiquidBackdrop? = null,
     blurActive: Boolean = backdrop != null || liquidBackdrop != null,
@@ -55,7 +46,6 @@ internal fun StarroadNavigationBar(
     defaultWindowInsetsPadding: Boolean = true,
     onInteractingChange: ((Boolean) -> Unit)? = null,
 ) {
-    val barColor = if (backdrop != null) Color.Transparent else background
     val itemColors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = selectedColor)
     val badges = remember(items.size) { List<(@Composable () -> Unit)?>(items.size) { null } }
     val glassItems = remember(items) {
@@ -63,42 +53,6 @@ internal fun StarroadNavigationBar(
     }
     val effectiveStyle = effectiveFloatingNavBarStyle(style, blurActive)
     when {
-        !floating -> Box(
-            modifier = modifier
-                .lockBarGestures(onInteractingChange)
-                .fillMaxWidth()
-                .then(
-                    if (backdrop != null) {
-                        Modifier.textureBlur(
-                            backdrop,
-                            RectangleShape,
-                            BlurDefaults.BlurRadius,
-                            colors = BlurDefaults.blurColors(
-                                blendColors = listOf(BlendColorEntry(background.copy(alpha = 0.8f))),
-                            ),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .background(barColor),
-        ) {
-            NavigationBar(
-                color = barColor,
-                defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-            ) {
-                items.forEachIndexed { index, item ->
-                    NavigationBarItem(
-                        selected = selectedIndex == index,
-                        onClick = { onSelect(index) },
-                        icon = item.second,
-                        label = item.first,
-                        colors = itemColors,
-                    )
-                }
-            }
-        }
-
         effectiveStyle == 3 -> MochiBottomNavigationBar(
             items = items,
             selectedIndex = selectedIndex,

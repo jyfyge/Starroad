@@ -488,8 +488,8 @@ internal fun NavigationBarSettingsPage(
     val scrollController = rememberSettingsScrollController()
     var previewIndex by remember { mutableIntStateOf(0) }
     val effectiveStyle = effectiveFloatingNavBarStyle(appearance.floatingNavBarStyle, blurActive)
-    val useLiquidPreview = appearance.floatingNavBar && effectiveStyle == 2 && blurActive
-    val useMochiPreview = appearance.floatingNavBar && effectiveStyle == 3 && blurActive
+    val useLiquidPreview = effectiveStyle == 2 && blurActive
+    val useMochiPreview = effectiveStyle == 3 && blurActive
     val previewBackdrop = if (blurActive && !useLiquidPreview && !useMochiPreview) {
         rememberLayerBackdrop(backgroundColor = previewSurface)
     } else null
@@ -561,17 +561,15 @@ internal fun NavigationBarSettingsPage(
                             }
                             Box(
                                 modifier = Modifier
-                                    .align(if (appearance.floatingNavBar) Alignment.Center else Alignment.BottomCenter)
+                                    .align(Alignment.Center)
                                     .fillMaxWidth(),
                             ) {
                                 StarroadNavigationBar(
                                     items = navItems,
                                     selectedIndex = previewIndex,
                                     onSelect = { previewIndex = it },
-                                    floating = appearance.floatingNavBar,
                                     style = appearance.floatingNavBarStyle,
                                     selectedColor = MiuixTheme.colorScheme.primary,
-                                    background = MiuixTheme.colorScheme.surface,
                                     backdrop = previewBackdrop,
                                     liquidBackdrop = previewLiquidBackdrop,
                                     blurActive = blurActive,
@@ -586,78 +584,63 @@ internal fun NavigationBarSettingsPage(
                     }
 
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        SwitchPreference(
-                            title = tr("settings.floating_bar_enabled"),
-                            modifier = Modifier.preferenceFlashTarget("nav.floating_bar"),
-                            summary = tr("settings.floating_bar_summary"),
-                            checked = appearance.floatingNavBar,
-                            onCheckedChange = { onUpdateAppearance(appearance.copy(floatingNavBar = it)) },
+                        val styleOptions = if (blurActive) {
+                            listOf(
+                                0 to tr("theme.nav_style_miuix"),
+                                1 to tr("theme.nav_style_glass"),
+                                2 to tr("theme.nav_style_liquid_glass"),
+                                3 to tr("theme.nav_style_mochi"),
+                            )
+                        } else {
+                            listOf(
+                                0 to tr("theme.nav_style_miuix"),
+                                1 to tr("theme.nav_style_glass"),
+                                3 to tr("theme.nav_style_mochi"),
+                            )
+                        }
+                        AppDropdownPreference(
+                            title = tr("settings.floating_bar_style"),
+                            modifier = Modifier.preferenceFlashTarget("nav.floating_style"),
+                            summary = if (!blurActive) tr("theme.nav_style_blur_hint") else null,
+                            items = styleOptions.map { it.second },
+                            selectedIndex = styleOptions.indexOfFirst { it.first == effectiveStyle }.coerceAtLeast(0),
+                            onSelectedIndexChange = { idx ->
+                                val chosenStyle = styleOptions.getOrNull(idx)?.first ?: 0
+                                onUpdateAppearance(appearance.copy(floatingNavBarStyle = chosenStyle))
+                            },
                         )
                         AnimatedVisibility(
-                            visible = appearance.floatingNavBar,
+                            visible = effectiveStyle == 3,
                             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                         ) {
                             OptionDividerColumn {
-                                val styleOptions = if (blurActive) {
-                                    listOf(
-                                        0 to tr("theme.nav_style_miuix"),
-                                        1 to tr("theme.nav_style_glass"),
-                                        2 to tr("theme.nav_style_liquid_glass"),
-                                        3 to tr("theme.nav_style_mochi"),
-                                    )
-                                } else {
-                                    listOf(
-                                        0 to tr("theme.nav_style_miuix"),
-                                        1 to tr("theme.nav_style_glass"),
-                                        3 to tr("theme.nav_style_mochi"),
-                                    )
-                                }
                                 AppDropdownPreference(
-                                    title = tr("settings.floating_bar_style"),
-                                    modifier = Modifier.preferenceFlashTarget("nav.floating_style"),
-                                    summary = if (!blurActive) tr("theme.nav_style_blur_hint") else null,
-                                    items = styleOptions.map { it.second },
-                                    selectedIndex = styleOptions.indexOfFirst { it.first == effectiveStyle }.coerceAtLeast(0),
+                                    title = tr("theme.mochi_tabbar_layout"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_layout"),
+                                    items = listOf(
+                                        tr("theme.mochi_tabbar_layout_standard"),
+                                        tr("theme.mochi_tabbar_layout_icon_only"),
+                                    ),
+                                    selectedIndex = if (appearance.mochiTabBarIconOnly) 1 else 0,
                                     onSelectedIndexChange = { idx ->
-                                        val chosenStyle = styleOptions.getOrNull(idx)?.first ?: 0
-                                        onUpdateAppearance(appearance.copy(floatingNavBarStyle = chosenStyle))
+                                        onUpdateAppearance(appearance.copy(mochiTabBarIconOnly = idx == 1))
                                     },
                                 )
-                                AnimatedVisibility(
-                                    visible = effectiveStyle == 3,
-                                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-                                ) {
-                                    OptionDividerColumn {
-                                        AppDropdownPreference(
-                                            title = tr("theme.mochi_tabbar_layout"),
-                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_layout"),
-                                            items = listOf(
-                                                tr("theme.mochi_tabbar_layout_standard"),
-                                                tr("theme.mochi_tabbar_layout_icon_only"),
-                                            ),
-                                            selectedIndex = if (appearance.mochiTabBarIconOnly) 1 else 0,
-                                            onSelectedIndexChange = { idx ->
-                                                onUpdateAppearance(appearance.copy(mochiTabBarIconOnly = idx == 1))
-                                            },
-                                        )
-                                        SwitchPreference(
-                                            title = tr("theme.mochi_tabbar_selected_label_only"),
-                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_selected_label_only"),
-                                            checked = appearance.mochiTabBarSelectedLabelOnly,
-                                            onCheckedChange = {
-                                                onUpdateAppearance(appearance.copy(mochiTabBarSelectedLabelOnly = it))
-                                            },
-                                        )
-                                        ArrowPreference(
-                                            title = tr("theme.mochi_rail_title"),
-                                            modifier = Modifier.preferenceFlashTarget("theme.mochi_rail_entry"),
-                                            summary = tr("theme.mochi_rail_summary"),
-                                            onClick = onOpenMochiRail,
-                                        )
-                                    }
-                                }
+                                SwitchPreference(
+                                    title = tr("theme.mochi_tabbar_selected_label_only"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.mochi_tabbar_selected_label_only"),
+                                    checked = appearance.mochiTabBarSelectedLabelOnly,
+                                    onCheckedChange = {
+                                        onUpdateAppearance(appearance.copy(mochiTabBarSelectedLabelOnly = it))
+                                    },
+                                )
+                                ArrowPreference(
+                                    title = tr("theme.mochi_rail_title"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.mochi_rail_entry"),
+                                    summary = tr("theme.mochi_rail_summary"),
+                                    onClick = onOpenMochiRail,
+                                )
                             }
                         }
                     }
@@ -1605,10 +1588,7 @@ internal fun DeveloperOptionsPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
-    val liquidEnabled = blurActive && (
-        (appearance.floatingNavBar && appearance.floatingNavBarStyle in 2..3) ||
-            (appearance.floatingNavBarStyle == 3 && appearance.mochiRailStyle == 1)
-        )
+    val liquidEnabled = blurActive && appearance.floatingNavBarStyle in 2..3
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

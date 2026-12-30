@@ -39,7 +39,6 @@ class PreferencesStore(context: Context) {
             blurEnabled = prefs.getBoolean("blur_enabled", true),
             pureBlackBackground = prefs.getBoolean("pure_black", false),
             expenseRedIncomeGreen = prefs.getBoolean("expense_red_income_green", true),
-            floatingNavBar = prefs.getBoolean("floating_nav_bar", false),
             floatingNavBarStyle = prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 3),
             predictiveBackEnabled = prefs.getBoolean("predictive_back", true),
             predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),

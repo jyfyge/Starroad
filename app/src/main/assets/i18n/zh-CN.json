@@ -769,8 +769,6 @@
   "settings.page_scale_summary": "调整全局界面比例（保留系统字体缩放）",
   "settings.page_scale_range": "默认 %1$d%%，支持范围 %2$d%%–%3$d%%",
   "settings.page_scale_percent": "缩放百分比",
-  "settings.floating_bar_enabled": "悬浮底栏",
-  "settings.floating_bar_summary": "使用居中悬浮胶囊导航栏",
   "settings.floating_bar_style": "悬浮样式",
   "theme.nav_style_miuix": "Miuix 悬浮",
   "theme.nav_style_glass": "Miuix 玻璃",

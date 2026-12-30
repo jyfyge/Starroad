@@ -63,7 +63,7 @@ internal fun Appearance.withMonet(enabled: Boolean, wallpaperAvailable: Boolean)
  * - Follow system theme (0), Monet off, key color default (0), pure black off
  * - Blur & motion on
  * - Expense red / income green (`expenseRedIncomeGreen = true`)
- * - Floating nav bar off, floating style Miuix floating (0)
+ * - Floating nav bar always on (OS4 design), floating style Miuix floating (0)
  * - Predictive back on, predictive back fix off, swipe back on
  * - Pager interception = CrossAxis (1), UI scale = 1.0
  * - Liquid glass blur radius = 25px
@@ -78,7 +78,6 @@ data class Appearance(
     val blurEnabled: Boolean = true,
     val pureBlackBackground: Boolean = false,
     val expenseRedIncomeGreen: Boolean = true,
-    val floatingNavBar: Boolean = false,
     val floatingNavBarStyle: Int = 0, // 0 Miuix floating, 1 Miuix glass, 2 Liquid glass, 3 Mochi
     val mochiTabBarIconOnly: Boolean = true,
     val mochiTabBarSelectedLabelOnly: Boolean = true,

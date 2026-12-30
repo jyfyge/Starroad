@@ -31,7 +31,7 @@ class NavigationBarStyleTest {
         assertEquals(3, effectiveFloatingNavBarStyle(3, blurActive = false))
 
         // Stored preference stays 2 so turning blur back ON restores Liquid glass automatically.
-        val saved = Appearance(floatingNavBar = true, floatingNavBarStyle = 2, blurEnabled = false)
+        val saved = Appearance(floatingNavBarStyle = 2, blurEnabled = false)
         assertEquals(1, effectiveFloatingNavBarStyle(saved.floatingNavBarStyle, blurActive = false))
         val reenabled = saved.copy(blurEnabled = true)
         assertEquals(2, effectiveFloatingNavBarStyle(reenabled.floatingNavBarStyle, blurActive = true))
@@ -39,7 +39,7 @@ class NavigationBarStyleTest {
 
     @Test
     fun legacyAppearanceJsonDecodesWithMochiDefaultsAndRoundTrips() {
-        val legacyJson = """{"floatingNavBar":true,"floatingNavBarStyle":2}"""
+        val legacyJson = """{"floatingNavBar":false,"floatingNavBarStyle":2}"""
         val decoded = json.decodeFromString<Appearance>(legacyJson)
         assertEquals(2, decoded.floatingNavBarStyle)
         assertTrue(decoded.mochiTabBarIconOnly)

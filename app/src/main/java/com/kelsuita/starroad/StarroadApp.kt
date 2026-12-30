@@ -440,9 +440,9 @@ internal fun StarroadApp(
     val windowWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val expandedRail = windowWidthDp >= 1200.dp
     val effectiveNavStyle = effectiveFloatingNavBarStyle(appearance.floatingNavBarStyle, blurActive)
-    val useGlassBar = appearance.floatingNavBar && effectiveNavStyle == 1 && blurActive
-    val useLiquidBar = appearance.floatingNavBar && effectiveNavStyle == 2 && blurActive
-    val useMochiBar = appearance.floatingNavBar && effectiveNavStyle == 3
+    val useGlassBar = effectiveNavStyle == 1 && blurActive
+    val useLiquidBar = effectiveNavStyle == 2 && blurActive
+    val useMochiBar = effectiveNavStyle == 3
     val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
     val useFloatingMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 1
     val useDockedMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 0
@@ -1204,10 +1204,8 @@ internal fun StarroadApp(
                                             items = navItems,
                                             selectedIndex = selectedTab,
                                             onSelect = ::selectTab,
-                                            floating = appearance.floatingNavBar,
                                             style = appearance.floatingNavBarStyle,
                                             selectedColor = MiuixTheme.colorScheme.primary,
-                                            background = MiuixTheme.colorScheme.surface,
                                             backdrop = if (blurActive) navBackdrop else null,
                                             liquidBackdrop = if (blurActive) liquidNavBackdrop else null,
                                             blurActive = blurActive,
