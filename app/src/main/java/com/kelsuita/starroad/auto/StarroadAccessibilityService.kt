@@ -238,7 +238,7 @@ class StarroadAccessibilityService : AccessibilityService() {
     }
 
     private fun runScanOnMain() {
-        val assistantEnabled = AutoTrackConfig.isEnabled(this)
+        val assistantEnabled = AutoTrackConfig.isEnabled(this) && !isAutoPaused
         val logEnabled = AutoTrackConfig.isLogEnabled(this)
         if (!assistantEnabled && !logEnabled) return
         if (::overlayHost.isInitialized && overlayHost.isShowing) return
@@ -584,6 +584,16 @@ class StarroadAccessibilityService : AccessibilityService() {
             }
             val fallbackSmall = smalls.firstOrNull { it.id == defaultSmallId && it.detailType == detailType }
                 ?: smalls.firstOrNull { it.detailType == detailType }
+            smallId = fallbackSmall?.id ?: 0L
+            bigId = fallbackSmall?.bigTypeId ?: 0L
+            smallName = fallbackSmall?.name.orEmpty()
+            bigName = bigs.firstOrNull { it.id == bigId }?.name.orEmpty()
+        } else if (bigId == 0L && detailType in 2..3) {
+            val typed = smalls.filter { it.detailType == detailType }
+            val fallbackSmall = when (detailType) {
+                2 -> typed.firstOrNull { it.name == "账户互转" } ?: typed.firstOrNull()
+                else -> typed.firstOrNull { it.name == "借出" || it.name == "借入" } ?: typed.firstOrNull()
+            }
             smallId = fallbackSmall?.id ?: 0L
             bigId = fallbackSmall?.bigTypeId ?: 0L
             smallName = fallbackSmall?.name.orEmpty()

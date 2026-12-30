@@ -157,9 +157,7 @@ object AutoDedupEngine {
                 if (link?.name == "报销关联") continue
                 val members = groupedMembers[linkId].orEmpty()
                 if (members.size < 2) continue
-                val sumCents = members.sumOf { d ->
-                    if (d.refundAmountCents > 0L) d.refundAmountCents else d.amountCents
-                }
+                val sumCents = members.sumOf { d -> d.amountCents }
                 if (sumCents == amountCents) {
                     return AutoDedupResult.Duplicate(members.first().id, "P2:关联明细组汇总命中#${members.first().id}")
                 }
