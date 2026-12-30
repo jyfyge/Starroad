@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -872,16 +874,18 @@ internal fun TagManagePage(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagColorPickerGrid(
+internal fun TagColorPickerGrid(
     selectedColor: Int,
     onSelect: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // 8 Xiaoxing preset colors (1..8)
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TagColorPalette.presetIndices.forEach { idx ->
                 val color = TagColorPalette.resolve(idx)
@@ -902,22 +906,21 @@ private fun TagColorPickerGrid(
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         // Extra ARGB swatches (stored as raw ARGB ints, fully compatible with Xiaoxing LCH custom colors)
-        TagColorPalette.customSwatches.chunked(5).forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                row.forEach { argb ->
-                    val sel = selectedColor == argb
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color(argb))
-                            .then(if (sel) Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                            .clickable { onSelect(argb) },
-                    )
-                }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TagColorPalette.customSwatches.forEach { argb ->
+                val sel = selectedColor == argb
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                        .then(if (sel) Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                        .clickable { onSelect(argb) },
+                )
             }
         }
     }

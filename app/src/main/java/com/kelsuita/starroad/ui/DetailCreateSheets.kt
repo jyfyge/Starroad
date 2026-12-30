@@ -1,17 +1,24 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -28,15 +35,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
@@ -674,26 +684,78 @@ internal fun DetailRefundEditorSheet(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailTagPickerSheet(
     show: Boolean,
     tags: List<TagEntity>,
+    tagGroups: List<TagGroupEntity> = emptyList(),
     selectedIds: List<Long>,
     multiSelect: Boolean,
     masterRepo: MasterDataRepository? = null,
     bookId: Long = 1L,
+    onOpenTagManage: (() -> Unit)? = null,
     onShowNotice: (String) -> Unit = {},
     onConfirm: (List<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var draftIds by remember(show, selectedIds) { mutableStateOf(selectedIds) }
+    val searchState = rememberTextFieldState()
+    LaunchedEffect(show) {
+        if (show) searchState.setTextAndPlaceCursorAtEnd("")
+    }
+
+    val effectiveGroups = remember(tagGroups, bookId, com.kelsuita.starroad.data.Languages.current) {
+        if (tagGroups.isNotEmpty()) tagGroups
+        else listOf(TagGroupEntity(id = 0L, bookId = bookId, name = tr("master.group.default_name")))
+    }
+    val groupIds = remember(effectiveGroups) { effectiveGroups.mapTo(HashSet()) { it.id } }
+    val defaultGroupId = effectiveGroups.first().id
+
+    val query = searchState.text.toString().trim()
+    val filteredTags = remember(tags, query) {
+        if (query.isEmpty()) tags
+        else tags.filter { it.name.contains(query, ignoreCase = true) }
+    }
+    val groupedSections = remember(effectiveGroups, filteredTags, groupIds, defaultGroupId) {
+        val bucketMap = linkedMapOf<Long, MutableList<TagEntity>>()
+        effectiveGroups.forEach { bucketMap[it.id] = mutableListOf() }
+        filteredTags.forEach { tag ->
+            val targetGroupId = if (tag.groupId in groupIds) tag.groupId else defaultGroupId
+            bucketMap.getOrPut(targetGroupId) { mutableListOf() }.add(tag)
+        }
+        effectiveGroups.mapNotNull { group ->
+            val items = bucketMap[group.id].orEmpty()
+            if (items.isEmpty()) null else group to items
+        }
+    }
+
     var showAddDialog by remember { mutableStateOf(false) }
     val newNameState = rememberTextFieldState()
+    var newTagColor by remember { mutableIntStateOf(1) }
+    var newTagGroupId by remember { mutableLongStateOf(defaultGroupId) }
+
+    val activeSelected = if (multiSelect) draftIds else selectedIds
+
     AppBottomSheet(
         show = show,
         title = if (multiSelect) tr("picker.tag.title_multi") else tr("picker.tag.title"),
         onDismissRequest = onDismiss,
+        startAction = if (onOpenTagManage != null) {
+            {
+                SheetTextAction(
+                    text = tr("picker.tag.manage"),
+                    icon = iconSettings,
+                    onClick = {
+                        onDismiss()
+                        onOpenTagManage()
+                    },
+                )
+            }
+        } else {
+            null
+        },
         endAction = if (multiSelect && draftIds.isNotEmpty()) {
             {
                 SheetTextAction(
@@ -709,8 +771,7 @@ internal fun DetailTagPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .sheetMaxHeight(0.68f)
-                .verticalScroll(rememberScrollState())
+                .sheetMaxHeight(0.72f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -719,57 +780,263 @@ internal fun DetailTagPickerSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SheetCard(insideMargin = PaddingValues(0.dp)) {
-                BasicComponent(
-                    title = tr("detail.tag.none"),
-                    endActions = {
-                        val none = if (multiSelect) draftIds.isEmpty() else selectedIds.isEmpty()
-                        if (none) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+            if (tags.isNotEmpty()) {
+                SheetTextField(
+                    state = searchState,
+                    label = tr("picker.tag.search_hint"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = iconSearch,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
                     },
-                    onClick = {
-                        if (multiSelect) {
-                            draftIds = emptyList()
-                        } else {
-                            onConfirm(emptyList())
-                            onDismiss()
-                        }
-                    },
-                )
-                tags.forEach { tag ->
-                    val checked = if (multiSelect) tag.id in draftIds else tag.id in selectedIds
-                    BasicComponent(
-                        title = tag.name,
-                        startAction = {
-                            ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 28, 15, 8, tint = TagColorPalette.onColor(tag.color))
-                        },
-                        endActions = {
-                            if (checked) {
-                                Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(
+                                onClick = { searchState.setTextAndPlaceCursorAtEnd("") },
+                            ) {
+                                Icon(
+                                    imageVector = iconClose,
+                                    contentDescription = tr("detail.tag.clear"),
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
                             }
-                        },
-                        onClick = {
+                        }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            // Quick utility pills: No tag + Add new tag + multi-select count badge
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val noneSelected = activeSelected.isEmpty()
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (noneSelected) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (noneSelected) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            shape = CircleShape,
+                        )
+                        .clickable {
                             if (multiSelect) {
-                                draftIds = if (tag.id in draftIds) draftIds - tag.id else draftIds + tag.id
+                                draftIds = emptyList()
                             } else {
-                                onConfirm(if (tag.id in selectedIds) emptyList() else listOf(tag.id))
+                                onConfirm(emptyList())
                                 onDismiss()
                             }
-                        },
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (noneSelected) {
+                        Icon(
+                            imageVector = iconOk,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                    Text(
+                        text = tr("detail.tag.none"),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = if (noneSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (noneSelected) MiuixTheme.colorScheme.onPrimary
+                        else MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+
                 if (masterRepo != null) {
-                    BasicComponent(
-                        title = tr("detail.picker.add_tag"),
-                        startAction = {
-                            Icon(iconAdd, null, tint = MiuixTheme.colorScheme.primary)
-                        },
-                        onClick = {
-                            newNameState.setTextAndPlaceCursorAtEnd("")
-                            showAddDialog = true
-                        },
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.10f))
+                            .border(
+                                width = 1.dp,
+                                color = MiuixTheme.colorScheme.primary.copy(alpha = 0.32f),
+                                shape = CircleShape,
+                            )
+                            .clickable {
+                                newNameState.setTextAndPlaceCursorAtEnd(query)
+                                newTagColor = 1
+                                newTagGroupId = defaultGroupId
+                                showAddDialog = true
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = iconAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MiuixTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = tr("detail.picker.add_tag"),
+                            style = MiuixTheme.textStyles.footnote1,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (multiSelect && draftIds.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = tr("picker.tag.selected_count", draftIds.size),
+                            style = MiuixTheme.textStyles.footnote1,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
+
+            // Grouped pill-chip sections (Xiaoxing-aligned)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (groupedSections.isEmpty()) {
+                    SheetCard(insideMargin = PaddingValues(vertical = 24.dp, horizontal = 16.dp)) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = tr(if (tags.isEmpty()) "picker.tag.empty" else "picker.tag.search_empty"),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                } else {
+                    groupedSections.forEach { (group, groupTags) ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = group.name,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = groupTags.size.toString(),
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                                )
+                            }
+                            SheetCard(insideMargin = PaddingValues(12.dp)) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    groupTags.forEach { tag ->
+                                        val checked = tag.id in activeSelected
+                                        val tagColor = TagColorPalette.resolve(tag.color)
+                                        val onTagColor = TagColorPalette.onColor(tag.color)
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (checked) tagColor
+                                                    else tagColor.copy(alpha = 0.11f),
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = if (checked) tagColor
+                                                    else tagColor.copy(alpha = 0.28f),
+                                                    shape = CircleShape,
+                                                )
+                                                .clickable {
+                                                    if (multiSelect) {
+                                                        draftIds = if (tag.id in draftIds) draftIds - tag.id else draftIds + tag.id
+                                                    } else {
+                                                        onConfirm(if (tag.id in selectedIds) emptyList() else listOf(tag.id))
+                                                        onDismiss()
+                                                    }
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            if (checked) {
+                                                Icon(
+                                                    imageVector = iconOk,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = onTagColor,
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(tagColor),
+                                                )
+                                            }
+                                            Text(
+                                                text = tag.name,
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
+                                                color = if (checked) onTagColor else MiuixTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (multiSelect) {
                 Button(
                     onClick = {
@@ -779,23 +1046,86 @@ internal fun DetailTagPickerSheet(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+                    Text(
+                        text = if (draftIds.isNotEmpty()) {
+                            tr("picker.tag.confirm_count", draftIds.size)
+                        } else {
+                            tr("common.confirm")
+                        },
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
                 }
             }
         }
     }
+
     AppDialog(
         show = showAddDialog,
         title = tr("detail.picker.add_tag"),
         onDismissRequest = { showAddDialog = false },
     ) {
-        SheetTextField(
-            state = newNameState,
-            label = tr("detail.picker.tag_name"),
-            useLabelAsPlaceholder = true,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 380.dp)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SheetTextField(
+                state = newNameState,
+                label = tr("detail.picker.tag_name"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (tagGroups.isNotEmpty()) {
+                Text(
+                    text = tr("master.tag.group"),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tagGroups.forEach { group ->
+                        val selected = group.id == newTagGroupId
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.75f),
+                                )
+                                .clickable { newTagGroupId = group.id }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = group.name,
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color = if (selected) MiuixTheme.colorScheme.onPrimary
+                                else MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = tr("master.tag.color"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            TagColorPickerGrid(
+                selectedColor = newTagColor,
+                onSelect = { newTagColor = it },
+            )
+        }
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showAddDialog = false },
@@ -803,8 +1133,22 @@ internal fun DetailTagPickerSheet(
                 val name = newNameState.text.toString().trim()
                 val repo = masterRepo ?: return@DialogActionRow
                 if (name.isEmpty()) return@DialogActionRow
+                val targetGroupId = if (tagGroups.isNotEmpty() && newTagGroupId in groupIds) {
+                    newTagGroupId
+                } else if (tagGroups.isNotEmpty()) {
+                    tagGroups.first().id
+                } else {
+                    0L
+                }
                 scope.launch {
-                    val newId = repo.saveTag(TagEntity(bookId = bookId, name = name))
+                    val newId = repo.saveTag(
+                        TagEntity(
+                            bookId = bookId,
+                            groupId = targetGroupId,
+                            name = name,
+                            color = newTagColor,
+                        ),
+                    )
                     showAddDialog = false
                     if (newId > 0L) {
                         onShowNotice(tr("common.saved"))

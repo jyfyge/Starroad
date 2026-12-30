@@ -83,6 +83,7 @@ import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.repo.CycleRepository
 import com.kelsuita.starroad.data.repo.DetailRepository
@@ -192,6 +193,7 @@ internal fun DetailCreatePage(
     bigCategories: List<CategoryBigEntity>,
     smallCategories: List<CategorySmallEntity>,
     tags: List<TagEntity>,
+    tagGroups: List<TagGroupEntity> = emptyList(),
     shops: List<ShopEntity>,
     members: List<MemberEntity>,
     defaultAccountId: Long,
@@ -202,6 +204,7 @@ internal fun DetailCreatePage(
     detailRepository: DetailRepository,
     masterRepo: MasterDataRepository? = null,
     onOpenCategoryManage: ((Int) -> Unit)? = null,
+    onOpenTagManage: (() -> Unit)? = null,
     onOpenLink: ((Long, Long?) -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit,
@@ -1771,10 +1774,12 @@ internal fun DetailCreatePage(
     DetailTagPickerSheet(
         show = showTagPicker,
         tags = tags,
+        tagGroups = tagGroups,
         selectedIds = selectedTagIds,
         multiSelect = accountingSettings.tagDefaultMulti,
         masterRepo = masterRepo,
         bookId = currentBook?.id ?: 1L,
+        onOpenTagManage = onOpenTagManage,
         onShowNotice = onShowNotice,
         onConfirm = { selectedTagIds = it },
         onDismiss = { showTagPicker = false },

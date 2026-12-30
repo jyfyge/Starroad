@@ -620,6 +620,9 @@ internal fun StarroadApp(
     val tags by remember(database, effectiveBookId) {
         database.tagDao().observeActive(effectiveBookId)
     }.collectAsState(emptyList())
+    val tagGroups by remember(database, effectiveBookId) {
+        database.tagDao().observeActiveGroups(effectiveBookId)
+    }.collectAsState(emptyList())
     val shops by remember(database, effectiveBookId) {
         database.shopDao().observeActive(effectiveBookId)
     }.collectAsState(emptyList())
@@ -1343,6 +1346,7 @@ internal fun StarroadApp(
                             bigCategories = bigCategories,
                             smallCategories = smallCategories,
                             tags = tags,
+                            tagGroups = tagGroups,
                             shops = shops,
                             members = members,
                             defaultAccountId = defaultAccountId,
@@ -1355,6 +1359,7 @@ internal fun StarroadApp(
                             detailRepository = detailRepository,
                             masterRepo = masterDataRepository,
                             onOpenCategoryManage = { type -> pushRoute(StarroadRoute.CategoryManage(type)) },
+                            onOpenTagManage = { pushRoute(StarroadRoute.TagManage) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onBack = { backStack.removeLastOrNull() },
                             onShowNotice = ::showNotice,
