@@ -412,7 +412,14 @@ class CycleRepository(private val database: StarroadDatabase) {
         return when (plan.cycleType) {
             CycleEngine.CYCLE_FAMILY_RESET -> {
                 val relevant = database.detailDao().getAllActive().filter { it.timeMs <= exec.runTimeMs }
-                val currentBalance = BalanceCalculator.computeBalances(listOf(acc), relevant)[acc.id] ?: 0L
+                val activePlans = database.cyclePlanDao().getActive()
+                val currencies = database.currencyDao().getAll().associateBy { it.id.toInt() }
+                val currentBalance = BalanceCalculator.computeBalances(
+                    accounts = listOf(acc),
+                    details = relevant,
+                    cyclePlans = activePlans,
+                    currencies = currencies,
+                )[acc.id] ?: 0L
                 val delta = exec.principalCents - currentBalance
                 if (delta == 0L) return 0
                 val sysSmall = database.categoryDao().getSystemSmallByName(plan.bookId, "余额变更")
