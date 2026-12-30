@@ -65,11 +65,38 @@ object RestartResetKeys {
  */
 @Serializable
 data class AccountListDisplayOptions(
+    val showCover: Boolean = true,
     val showRemark: Boolean = true,
     val showCardNum: Boolean = true,
     val showCreditAvailable: Boolean = true,
     val showNotInNetAssets: Boolean = true,
 )
+
+/**
+ * Page-level module ids that can be interleaved with account groups on the accounts page and
+ * reordered from the account sort page.
+ */
+object AccountPageModuleIds {
+    const val COVER = "cover"
+    const val REIMBURSE = "reimburse"
+    const val GROUP_PREFIX = "group:"
+
+    val leading: List<String> = listOf(COVER, REIMBURSE)
+
+    fun group(groupId: Long): String = "$GROUP_PREFIX$groupId"
+
+    fun groupId(id: String): Long? =
+        if (id.startsWith(GROUP_PREFIX)) id.removePrefix(GROUP_PREFIX).toLongOrNull() else null
+
+    /**
+     * Keeps saved positions, prepends cover / pending reimbursement before groups for legacy
+     * settings, drops unknown ids and appends newly added groups at the end.
+     */
+    fun normalize(order: List<String>, groupIds: List<Long>): List<String> {
+        val defaults = leading + groupIds.map(::group)
+        return (order.filter { it in defaults }.distinct() + defaults).distinct()
+    }
+}
 
 /**
  * Full §5.6 Accounting Settings & §5.5 Account Sort settings with exact specified defaults.
@@ -105,4 +132,6 @@ data class AccountingSettings(
     val accountSortMode: Int = 0, // 0 custom, 1 balance desc, 2 balance asc
     val creditCardAutoSort: Boolean = false,
     val accountListDisplay: AccountListDisplayOptions = AccountListDisplayOptions(),
+    /** Order of accounts page cover / pending reimbursement / groups; see [AccountPageModuleIds]. */
+    val accountModuleOrder: List<String> = AccountPageModuleIds.leading,
 )

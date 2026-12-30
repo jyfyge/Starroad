@@ -97,6 +97,7 @@ internal fun BookManagePage(
     var isHidden by remember { mutableStateOf(false) }
     var showHiddenSheet by remember { mutableStateOf(false) }
     var showClearDetailsConfirm by remember { mutableStateOf(false) }
+    var showClearCoverConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCurrencyChangeConfirm by remember { mutableStateOf(false) }
 
@@ -344,12 +345,7 @@ internal fun BookManagePage(
                     if (!coverRel.isNullOrBlank()) {
                         BasicComponent(
                             title = tr("book.manage.cover_clear"),
-                            onClick = {
-                                scope.launch {
-                                    masterRepo.setBookCoverPath(editingBook!!.id, null)
-                                    onShowNotice(tr("common.saved"))
-                                }
-                            },
+                            onClick = { showClearCoverConfirm = true },
                         )
                     }
                     if ((detailCountsByBook[editingBook!!.id] ?: 0) > 0) {
@@ -451,6 +447,23 @@ internal fun BookManagePage(
             }
         }
     }
+
+    AppConfirmDialog(
+        show = showClearCoverConfirm,
+        title = tr("book.manage.cover_clear"),
+        summary = tr("book.manage.cover_clear_confirm"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showClearCoverConfirm = false
+            val book = editingBook ?: return@AppConfirmDialog
+            scope.launch {
+                masterRepo.setBookCoverPath(book.id, null)
+                onShowNotice(tr("common.saved"))
+            }
+        },
+        onDismissRequest = { showClearCoverConfirm = false },
+    )
 
     AppConfirmDialog(
         show = showClearDetailsConfirm,

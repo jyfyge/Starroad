@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.AccountListDisplayOptions
+import com.kelsuita.starroad.data.AccountPageModuleIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -116,6 +117,7 @@ internal fun AccountsPage(
     creditCardAutoSort: Boolean = false,
     accountListDisplay: AccountListDisplayOptions = AccountListDisplayOptions(),
     onUpdateAccountListDisplay: (AccountListDisplayOptions) -> Unit = {},
+    accountModuleOrder: List<String> = emptyList(),
     pendingReimburseCents: Long = 0L,
     pendingReimburseCount: Int = 0,
     showReimburseEntry: Boolean = true,
@@ -315,39 +317,77 @@ internal fun AccountsPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "accounts_cover") {
-                        AccountsCoverCard(
-                            netAssets = netAssets,
-                            baseCurrencyCode = baseCode,
-                            amountsHidden = amountsHidden,
-                            coverRelPath = coverRelPath,
-                            coverTextDark = coverTextDark,
-                            onCoverClick = onCoverClick,
-                            onToggleHidden = onToggleAmountsHidden,
-                        )
-                    }
-
-                    if (showReimburseEntry && pendingReimburseCount > 0) {
-                        item(key = "accounts_reimburse_entry") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(0.dp),
-                            ) {
-                                BasicComponent(
-                                    title = tr("accounts.pending_reimburse", pendingReimburseCount),
-                                    startAction = {
-                                        ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 32, iconSizeDp = 18, cornerDp = 9)
-                                    },
-                                    endActions = {
-                                        Text(
-                                            Money.format(pendingReimburseCents, currencyCode = baseCode, hidden = amountsHidden),
-                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                            color = SettingsAccents.Orange,
+                    val visibleGroups = displayGroups.filter { it.key != HIDDEN_GROUP_KEY }
+                    val hiddenGroup = displayGroups.firstOrNull { it.key == HIDDEN_GROUP_KEY }
+                    val orderedSections = AccountPageModuleIds.normalize(
+                        accountModuleOrder,
+                        visibleGroups.map { accountGroupOrderId(it) },
+                    )
+                    orderedSections.forEach { sectionId ->
+                        when {
+                            sectionId == AccountPageModuleIds.COVER -> if (accountListDisplay.showCover) {
+                                item(key = "accounts_cover") {
+                                    AccountsCoverCard(
+                                        netAssets = netAssets,
+                                        baseCurrencyCode = baseCode,
+                                        amountsHidden = amountsHidden,
+                                        coverRelPath = coverRelPath,
+                                        coverTextDark = coverTextDark,
+                                        onCoverClick = onCoverClick,
+                                        onToggleHidden = onToggleAmountsHidden,
+                                    )
+                                }
+                            }
+                            sectionId == AccountPageModuleIds.REIMBURSE -> if (showReimburseEntry && pendingReimburseCount > 0) {
+                                item(key = "accounts_reimburse_entry") {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = AppCardRadius,
+                                        insideMargin = PaddingValues(0.dp),
+                                    ) {
+                                        BasicComponent(
+                                            title = tr("accounts.pending_reimburse", pendingReimburseCount),
+                                            startAction = {
+                                                ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 32, iconSizeDp = 18, cornerDp = 9)
+                                            },
+                                            endActions = {
+                                                Text(
+                                                    Money.format(pendingReimburseCents, currencyCode = baseCode, hidden = amountsHidden),
+                                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                                    color = SettingsAccents.Orange,
+                                                )
+                                            },
+                                            onClick = onOpenReimbursement,
                                         )
-                                    },
-                                    onClick = onOpenReimbursement,
-                                )
+                                    }
+                                }
+                            }
+                            else -> {
+                                val groupId = AccountPageModuleIds.groupId(sectionId)
+                                val group = visibleGroups.firstOrNull { accountGroupOrderId(it) == groupId }
+                                if (group != null) {
+                                    item(key = group.key) {
+                                        AccountExpandableGroupCard(
+                                            group = group,
+                                            baseCurrencyCode = baseCode,
+                                            expanded = isGroupExpanded(group),
+                                            amountsHidden = amountsHidden,
+                                            balances = balances,
+                                            currencies = currencies,
+                                            creditShares = creditShares,
+                                            display = accountListDisplay,
+                                            onToggle = {
+                                                val target = !isGroupExpanded(group)
+                                                if (group.persistedGroupId != null) {
+                                                    onSetGroupClosed(group.persistedGroupId, !target)
+                                                } else {
+                                                    ephemeralExpanded[group.key] = target
+                                                }
+                                            },
+                                            onAccountClick = onOpenAccountDetail,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -384,26 +424,19 @@ internal fun AccountsPage(
                                 }
                             }
                         }
-                    } else {
-                        items(displayGroups, key = { it.key }) { group ->
-                            val expanded = isGroupExpanded(group)
-                            val toggle: (Boolean) -> Unit = { target ->
-                                if (group.persistedGroupId != null) {
-                                    onSetGroupClosed(group.persistedGroupId, !target)
-                                } else {
-                                    ephemeralExpanded[group.key] = target
-                                }
-                            }
+                    }
+                    hiddenGroup?.let { group ->
+                        item(key = group.key) {
                             AccountExpandableGroupCard(
                                 group = group,
                                 baseCurrencyCode = baseCode,
-                                expanded = expanded,
+                                expanded = isGroupExpanded(group),
                                 amountsHidden = amountsHidden,
                                 balances = balances,
                                 currencies = currencies,
                                 creditShares = creditShares,
                                 display = accountListDisplay,
-                                onToggle = { toggle(!expanded) },
+                                onToggle = { ephemeralExpanded[group.key] = !isGroupExpanded(group) },
                                 onAccountClick = onOpenAccountDetail,
                             )
                         }
@@ -591,6 +624,11 @@ internal fun AccountsPage(
                 ),
         ) {
             SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                SwitchPreference(
+                    title = tr("accounts.display.cover"),
+                    checked = accountListDisplay.showCover,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showCover = it)) },
+                )
                 SwitchPreference(
                     title = tr("accounts.display.remark"),
                     checked = accountListDisplay.showRemark,
@@ -904,6 +942,11 @@ private fun groupNameForType(type: Int): String = when (type) {
     7 -> tr("accounts.group.borrow")
     else -> tr("accounts.group.custom")
 }
+
+private const val HIDDEN_GROUP_KEY = -999L
+
+private fun accountGroupOrderId(group: AccountDisplayGroup): Long =
+    group.persistedGroupId ?: accountGroupKeyForType(group.key.toInt())
 
 private fun buildAccountGroups(
     accounts: List<AccountEntity>,

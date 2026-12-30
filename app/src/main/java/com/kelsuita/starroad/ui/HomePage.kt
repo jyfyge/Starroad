@@ -315,7 +315,7 @@ internal fun HomePage(
         budgets.filter { it.item.showHome != 0 }.take(2)
     }
     val orderedHomeModules = remember(homeConfig.moduleOrder) {
-        (homeConfig.moduleOrder.filter { it in HomeModuleIds.activeModules } + HomeModuleIds.activeModules).distinct()
+        HomeModuleIds.normalizeOrder(homeConfig.moduleOrder)
     }
 
     val m1 = remember(homeConfig.metric1Id) { HomeMetric.fromId(homeConfig.metric1Id) }
@@ -580,24 +580,25 @@ internal fun HomePage(
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                        item(key = "home_cover") {
-                            HomeCoverCard(
-                                primaryLabel = tr(m1.labelKey),
-                                primaryAmount = Money.format(metric1, currencyCode = baseCurrencyCode, hidden = amountsHidden),
-                                secondLabel = tr(m2.labelKey),
-                                secondAmount = Money.format(metric2, currencyCode = baseCurrencyCode, hidden = amountsHidden),
-                                thirdLabel = tr(m3.labelKey),
-                                thirdAmount = Money.format(metric3, currencyCode = baseCurrencyCode, hidden = amountsHidden),
-                                amountsHidden = amountsHidden,
-                                coverRelPath = coverRelPath,
-                                coverTextDark = homeConfig.coverTextDark,
-                                onCoverClick = onCoverClick,
-                                onToggleHidden = onToggleAmountsHidden,
-                            )
-                        }
-
                         orderedHomeModules.forEach { moduleId ->
                             when (moduleId) {
+                                HomeModuleIds.COVER -> if (homeConfig.showCover) {
+                                    item(key = "home_cover") {
+                                        HomeCoverCard(
+                                            primaryLabel = tr(m1.labelKey),
+                                            primaryAmount = Money.format(metric1, currencyCode = baseCurrencyCode, hidden = amountsHidden),
+                                            secondLabel = tr(m2.labelKey),
+                                            secondAmount = Money.format(metric2, currencyCode = baseCurrencyCode, hidden = amountsHidden),
+                                            thirdLabel = tr(m3.labelKey),
+                                            thirdAmount = Money.format(metric3, currencyCode = baseCurrencyCode, hidden = amountsHidden),
+                                            amountsHidden = amountsHidden,
+                                            coverRelPath = coverRelPath,
+                                            coverTextDark = homeConfig.coverTextDark,
+                                            onCoverClick = onCoverClick,
+                                            onToggleHidden = onToggleAmountsHidden,
+                                        )
+                                    }
+                                }
                                 HomeModuleIds.TODAY_CALENDAR -> item(key = "home_today_calendar") {
                                     val (hasTodayRecords, todayIncome, todayExpense) = todaySummary
                                     Card(

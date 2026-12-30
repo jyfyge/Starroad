@@ -186,7 +186,7 @@ data class ImportedLchSettings(
             hideBudgetMore = hideBudgetMore ?: current.home.hideBudgetMore,
             coverClickToBook = coverClickToBook ?: current.home.coverClickToBook,
             showQuickEntry = showQuickEntry ?: current.home.showQuickEntry,
-            moduleOrder = homeModuleOrder ?: current.home.moduleOrder,
+            moduleOrder = homeModuleOrder?.let(HomeModuleIds::normalizeOrder) ?: current.home.moduleOrder,
             quickEntries = homeQuickEntries ?: current.home.quickEntries,
         )
         val nextStyle: DetailListStyleConfig = current.dataDisplay.detailStyle.copy(
@@ -1501,7 +1501,7 @@ object LchMapper {
             .map { it.second }
             .filter { it in HomeModuleIds.activeModules }
             .distinct()
-        if (mapped.isEmpty()) null else (mapped + HomeModuleIds.defaultOrder).distinct()
+        if (mapped.isEmpty()) null else HomeModuleIds.normalizeOrder(mapped)
     }.getOrNull()
 
     private fun parseChartCardOrder(raw: String): List<String>? = runCatching {

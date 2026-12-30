@@ -951,6 +951,7 @@ internal fun CustomHomeSettingsPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     val home = displaySettings.home
+    var showClearCoverConfirm by remember { mutableStateOf(false) }
 
     val coverPicker = rememberCoverCropPicker { uri ->
         val book = currentBook
@@ -1017,6 +1018,11 @@ internal fun CustomHomeSettingsPage(
                 ) {
                     CardSection(tr("custom_home.section_cover")) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            SwitchPreference(
+                                title = tr("custom_home.show_cover"),
+                                checked = home.showCover,
+                                onCheckedChange = { updateHome { copy(showCover = it) } },
+                            )
                             ArrowPreference(
                                 title = tr("book.manage.cover_pick"),
                                 modifier = Modifier.preferenceFlashTarget("custom_home.cover"),
@@ -1029,13 +1035,7 @@ internal fun CustomHomeSettingsPage(
                             ) {
                                 ArrowPreference(
                                     title = tr("book.manage.cover_clear"),
-                                    onClick = {
-                                        scope.launch {
-                                            val book = currentBook ?: return@launch
-                                            masterRepo.setBookCoverPath(book.id, null)
-                                            onShowNotice(tr("common.saved"))
-                                        }
-                                    },
+                                    onClick = { showClearCoverConfirm = true },
                                 )
                             }
                             AppDropdownPreference(
@@ -1195,7 +1195,7 @@ internal fun CustomHomeSettingsPage(
                     }
 
                     val order = remember(home.moduleOrder) {
-                        (home.moduleOrder.filter { it in HomeModuleIds.activeModules } + HomeModuleIds.activeModules).distinct()
+                        HomeModuleIds.normalizeOrder(home.moduleOrder)
                     }
                     CardSection(tr("custom_home.section_module_order")) {
                         DragReorderCard(
@@ -1204,6 +1204,7 @@ internal fun CustomHomeSettingsPage(
                             onReorder = { next -> updateHome { copy(moduleOrder = next) } },
                         ) { id, _ ->
                             val moduleEnabled = when (id) {
+                                HomeModuleIds.COVER -> home.showCover
                                 HomeModuleIds.QUICK_ENTRY -> home.showQuickEntry
                                 HomeModuleIds.BUDGET -> home.showBudgetCard
                                 HomeModuleIds.EXPENSE_CHART -> home.showExpenseChart
@@ -1238,9 +1239,27 @@ internal fun CustomHomeSettingsPage(
             }
         }
     }
+
+    AppConfirmDialog(
+        show = showClearCoverConfirm,
+        title = tr("book.manage.cover_clear"),
+        summary = tr("book.manage.cover_clear_confirm"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showClearCoverConfirm = false
+            scope.launch {
+                val book = currentBook ?: return@launch
+                masterRepo.setBookCoverPath(book.id, null)
+                onShowNotice(tr("common.saved"))
+            }
+        },
+        onDismissRequest = { showClearCoverConfirm = false },
+    )
 }
 
 private fun homeModuleLabel(id: String): String = when (id) {
+    HomeModuleIds.COVER -> tr("custom_home.mod_cover")
     HomeModuleIds.DETAIL_LIST -> tr("custom_home.mod_detail_list")
     HomeModuleIds.BUDGET -> tr("custom_home.mod_budget")
     HomeModuleIds.QUICK_ENTRY -> tr("custom_home.mod_quick_entry")

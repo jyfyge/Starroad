@@ -138,7 +138,8 @@ class LchImporterGoldenTest {
         assertEquals(4, mergedDisplay.home.metric2Id) // h2 = 4
         assertEquals(3, mergedDisplay.home.metric3Id) // h3 = 3
         assertEquals(2, mergedDisplay.home.pullRefreshAction)
-        assertEquals(HomeModuleIds.BUDGET, mergedDisplay.home.moduleOrder.first())
+        assertEquals(HomeModuleIds.COVER, mergedDisplay.home.moduleOrder.first())
+        assertEquals(HomeModuleIds.BUDGET, mergedDisplay.home.moduleOrder[1])
         assertTrue(mergedDisplay.home.moduleOrder.all { it in HomeModuleIds.activeModules })
         assertEquals(HomeModuleIds.activeModules.size, mergedDisplay.home.moduleOrder.size)
         assertEquals(listOf(ChartCardIds.EXPENSE, ChartCardIds.INCOME, ChartCardIds.COMPARE, ChartCardIds.SUMMARY), mergedDisplay.chart.cardOrder)
