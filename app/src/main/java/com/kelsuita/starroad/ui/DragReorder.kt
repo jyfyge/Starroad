@@ -68,6 +68,7 @@ internal fun <T : Any> DragReorderCard(
     modifier: Modifier = Modifier,
     wrapInCard: Boolean = true,
     showDividers: Boolean? = null,
+    onDraggingChange: (Boolean) -> Unit = {},
     rowContent: @Composable (item: T, isDragging: Boolean) -> Unit,
 ) {
     val activeDividers = showDividers ?: LocalOptionCardDividers.current
@@ -80,6 +81,7 @@ internal fun <T : Any> DragReorderCard(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val latestOnReorder by rememberUpdatedState(onReorder)
+    val latestOnDraggingChange by rememberUpdatedState(onDraggingChange)
 
     val itemMap = remember(items) { items.associateBy(itemKey) }
     val incomingKeys = remember(items) { items.map(itemKey) }
@@ -93,6 +95,13 @@ internal fun <T : Any> DragReorderCard(
     var dragDeltaY by remember { mutableFloatStateOf(0f) }
     val settlingY = remember { Animatable(0f) }
     val rowHeights = remember { mutableStateMapOf<Any, Int>() }
+
+    LaunchedEffect(draggingKey != null) {
+        latestOnDraggingChange(draggingKey != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnDraggingChange(false) }
+    }
 
     // Sync workingKeys with incoming props without clobbering active drag/settle or async Room writes.
     LaunchedEffect(incomingKeys, draggingKey, settlingKey) {
@@ -215,6 +224,8 @@ internal fun <T : Any> DragReorderCard(
                         if (pickedKey == null) return@awaitEachGesture
 
                         longPress.consume()
+                        settleJob?.cancel()
+                        settleJob = null
                         settlingKey = null
                         draggingKey = pickedKey
                         dragStartTopY = pickedTop
@@ -386,6 +397,7 @@ internal fun <T : Any> DragReorderCard(
                                         order.removeAt(from)
                                         order.add(from - 1, k)
                                         workingKeys = order
+                                        pendingCommitKeys = order
                                         val map = latestItemMap
                                         val reordered = order.mapNotNull { map[it] }
                                         if (reordered.size == order.size) latestOnReorder(reordered)
@@ -401,6 +413,7 @@ internal fun <T : Any> DragReorderCard(
                                         order.removeAt(from)
                                         order.add(from + 1, k)
                                         workingKeys = order
+                                        pendingCommitKeys = order
                                         val map = latestItemMap
                                         val reordered = order.mapNotNull { map[it] }
                                         if (reordered.size == order.size) latestOnReorder(reordered)
@@ -467,7 +480,9 @@ internal fun <T : Any> DragReorderCard(
             } else {
                 FloatArray(0)
             }
-            layout(constraints.maxWidth, totalH) {
+            val layoutWidth = constraints.maxWidth.coerceAtLeast(constraints.minWidth)
+            val layoutHeight = totalH.coerceIn(constraints.minHeight, constraints.maxHeight)
+            layout(layoutWidth, layoutHeight) {
                 activeKeys.forEachIndexed { idx, k ->
                     val p = placeables[idx]
                     val y = when {
