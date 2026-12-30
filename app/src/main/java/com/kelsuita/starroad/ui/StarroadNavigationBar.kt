@@ -27,6 +27,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import ui.feice.mochi.effect.glass.MochiBackdrop
 
 @Composable
 internal fun StarroadNavigationBar(
@@ -37,7 +38,8 @@ internal fun StarroadNavigationBar(
     selectedColor: Color,
     backdrop: LayerBackdrop?,
     liquidBackdrop: LiquidBackdrop? = null,
-    blurActive: Boolean = backdrop != null || liquidBackdrop != null,
+    mochiBackdrop: MochiBackdrop? = null,
+    blurActive: Boolean = backdrop != null || liquidBackdrop != null || mochiBackdrop != null,
     mochiIconOnly: Boolean = true,
     mochiSelectedLabelOnly: Boolean = true,
     isDark: Boolean,
@@ -60,8 +62,7 @@ internal fun StarroadNavigationBar(
             selectedColor = selectedColor,
             isDark = isDark,
             blurActive = blurActive,
-            liquidBackdrop = liquidBackdrop,
-            blurRadiusPx = liquidBarBlurRadiusPx,
+            mochiBackdrop = mochiBackdrop,
             iconOnly = mochiIconOnly,
             selectedLabelOnly = mochiSelectedLabelOnly,
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,

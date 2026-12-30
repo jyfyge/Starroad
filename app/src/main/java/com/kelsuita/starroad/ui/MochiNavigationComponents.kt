@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,23 +31,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.kelsuita.starroad.data.LIQUID_BAR_BLUR_DEFAULT_PX
-import com.kyant.backdrop.Backdrop as LiquidBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.capsule.ContinuousRoundedRectangle
-import com.kyant.shapes.Capsule
-import kotlin.math.roundToInt
 import kotlinx.collections.immutable.toImmutableList
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -61,14 +46,13 @@ import ui.feice.mochi.basic.MochiTabBar
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.MochiBackdrop
 import ui.feice.mochi.navigation.MochiNavigationRail
 import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import ui.feice.mochi.navigation.MochiNavigationRailIndicator
 import ui.feice.mochi.navigation.MochiNavigationRailPreset
 import ui.feice.mochi.navigation.MochiNavigationRailStyle
 import ui.feice.mochi.theme.MochiColorScheme
-import ui.feice.mochi.theme.MochiGlass
-import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiHostTheme
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiShadows
@@ -287,23 +271,6 @@ private fun Modifier.lockMochiCapsuleGestures(
     }
 }
 
-/** Matches MochiNavigationRail's concentric outer corner formula for floating rail pills. */
-private fun mochiConcentricOuterCornerPx(
-    innerCornerRadiusPx: Float,
-    containerWidthPx: Float,
-    indicatorWidthPx: Float,
-    topPadPx: Float,
-    indicatorTopOffsetPx: Float,
-): Float {
-    val sidePad = ((containerWidthPx - indicatorWidthPx) * 0.5f).coerceAtLeast(0f)
-    val topPad = (topPadPx + indicatorTopOffsetPx).coerceAtLeast(0f)
-    val halfWidth = (containerWidthPx * 0.5f).coerceAtLeast(0f)
-    return (innerCornerRadiusPx + minOf(sidePad, topPad)).coerceAtMost(halfWidth)
-}
-
-/** Halved surface overlay alpha for Mochi Backdrop 2.0.0 glass (Liquid Glass bar keeps 0.4f). */
-private const val MOCHI_GLASS_SURFACE_ALPHA = 0.2f
-
 @Composable
 internal fun MochiBottomNavigationBar(
     items: List<Pair<String, ImageVector>>,
@@ -312,15 +279,14 @@ internal fun MochiBottomNavigationBar(
     selectedColor: Color,
     isDark: Boolean,
     blurActive: Boolean,
-    liquidBackdrop: LiquidBackdrop?,
-    blurRadiusPx: Float = LIQUID_BAR_BLUR_DEFAULT_PX.toFloat(),
+    mochiBackdrop: MochiBackdrop?,
     iconOnly: Boolean = true,
     selectedLabelOnly: Boolean = true,
     defaultWindowInsetsPadding: Boolean = true,
     onInteractingChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val useGlass = blurActive && liquidBackdrop != null
+    val useGlass = blurActive && mochiBackdrop != null
     val tabItems = remember(items) { items.toMochiTabItems() }
     val behavior = remember(iconOnly, selectedLabelOnly) {
         if (iconOnly) {
@@ -329,16 +295,8 @@ internal fun MochiBottomNavigationBar(
             MochiTabBarDefaults.behavior(selectedLabelOnly = selectedLabelOnly)
         }
     }
-    // Use MochiGlassTabBar with transparent fallback and null MochiBackdrop so Mochi skips its
-    // hardcoded milky GlassBody while keeping its authentic glass capsule + refractive tabLens
-    // indicator cleanly layered over our Backdrop 2.0.0 capsule.
-    val glassMaterial = remember {
-        MochiGlass(style = MochiGlassStyle.Regular, adaptive = false, fallback = Color.Transparent)
-    }
     var capsuleRect by remember { mutableStateOf(Rect.Zero) }
-    var hasCapsuleRect by remember { mutableStateOf(false) }
     val miuix = MiuixTheme.colorScheme
-    val glassSurfaceColor = miuix.surfaceContainer.copy(alpha = MOCHI_GLASS_SURFACE_ALPHA)
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
@@ -346,16 +304,10 @@ internal fun MochiBottomNavigationBar(
         MochiNavThemeBridge(
             selectedColor = selectedColor,
             isDark = isDark,
-            glassEnabled = false,
+            glassEnabled = useGlass,
         ) {
             val colors = if (useGlass) {
-                MochiTabBarDefaults.colors(
-                    container = Color.Transparent,
-                    indicator = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.09f),
-                    selectedContent = selectedColor,
-                    content = miuix.onSurface,
-                    shadow = Color.Transparent,
-                )
+                MochiTabBarDefaults.colors(selectedContent = selectedColor)
             } else {
                 MochiTabBarDefaults.colors(
                     container = if (isDark) miuix.surfaceContainerHigh else miuix.surfaceContainer,
@@ -364,7 +316,11 @@ internal fun MochiBottomNavigationBar(
                     content = miuix.onSurfaceVariantSummary,
                 )
             }
-            Box(
+            MochiTabBar(
+                selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
+                onSelect = onSelect,
+                items = tabItems,
+                textOnly = false,
                 modifier = Modifier
                     .padding(
                         start = 16.dp,
@@ -375,55 +331,13 @@ internal fun MochiBottomNavigationBar(
                         capsuleRect = { capsuleRect },
                         onInteractingChange = onInteractingChange,
                     ),
-            ) {
-                if (useGlass && hasCapsuleRect) {
-                    Box(
-                        modifier = Modifier
-                            .layout { measurable, constraints ->
-                                val rect = capsuleRect
-                                val w = rect.width.roundToInt().coerceAtLeast(0)
-                                val h = rect.height.roundToInt().coerceAtLeast(0)
-                                val placeable = measurable.measure(Constraints.fixed(w, h))
-                                val layoutW = if (constraints.hasBoundedWidth) constraints.maxWidth else w
-                                layout(layoutW, h) {
-                                    if (w > 0 && h > 0) {
-                                        val x = if (layoutDirection == LayoutDirection.Rtl && constraints.hasBoundedWidth) {
-                                            (constraints.maxWidth - rect.right).roundToInt()
-                                        } else {
-                                            rect.left.roundToInt()
-                                        }
-                                        placeable.place(x, rect.top.roundToInt())
-                                    }
-                                }
-                            }
-                            .drawBackdrop(
-                                backdrop = liquidBackdrop,
-                                shape = { Capsule() },
-                                effects = {
-                                    vibrancy()
-                                    if (blurRadiusPx > 0f) blur(blurRadiusPx)
-                                    lens(24f.dp.toPx(), 24f.dp.toPx())
-                                },
-                                onDrawSurface = { drawRect(glassSurfaceColor) },
-                            ),
-                    )
-                }
-                MochiTabBar(
-                    selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),
-                    onSelect = onSelect,
-                    items = tabItems,
-                    textOnly = false,
-                    colors = colors,
-                    behavior = behavior,
-                    windowInsets = if (defaultWindowInsetsPadding) MochiTabBarDefaults.windowInsets else WindowInsets(0),
-                    material = if (useGlass) glassMaterial else null,
-                    backdrop = null,
-                    onCapsuleRectChange = { rect ->
-                        capsuleRect = rect
-                        if (!hasCapsuleRect && !rect.isEmpty) hasCapsuleRect = true
-                    },
-                )
-            }
+                colors = colors,
+                behavior = behavior,
+                windowInsets = if (defaultWindowInsetsPadding) MochiTabBarDefaults.windowInsets else WindowInsets(0),
+                material = if (useGlass) MochiTheme.materials.bar else null,
+                backdrop = if (useGlass) mochiBackdrop else null,
+                onCapsuleRectChange = { capsuleRect = it },
+            )
         }
     }
 }
@@ -442,22 +356,20 @@ internal fun MochiSideNavigationRail(
     solidSelected: Boolean,
     showDividers: Boolean,
     containerColor: Color,
-    liquidBackdrop: LiquidBackdrop? = null,
-    blurRadiusPx: Float = LIQUID_BAR_BLUR_DEFAULT_PX.toFloat(),
+    mochiBackdrop: MochiBackdrop? = null,
     applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val tabItems = remember(items) { items.toMochiTabItems() }
     val style = if (railStyle == 1) MochiNavigationRailStyle.Floating else MochiNavigationRailStyle.Docked
     val indicator = if (railIndicator == 1) MochiNavigationRailIndicator.Tile else MochiNavigationRailIndicator.Pill
-    val useFloatingGlass = blurActive && style == MochiNavigationRailStyle.Floating && liquidBackdrop != null
-    val behavior = remember(railLabelMode, useFloatingGlass) {
-        val base = when (railLabelMode) {
+    val useFloatingGlass = blurActive && style == MochiNavigationRailStyle.Floating && mochiBackdrop != null
+    val behavior = remember(railLabelMode) {
+        when (railLabelMode) {
             0 -> MochiNavigationRailDefaults.behavior(showLabels = true, selectedLabelOnly = false)
             2 -> MochiTabBarDefaults.iconOnlyBehavior()
             else -> MochiNavigationRailDefaults.behavior(showLabels = true, selectedLabelOnly = true)
         }
-        if (useFloatingGlass) base.copy(fuseRadius = 0.dp) else base
     }
     val dividersAfter = remember(showDividers, items.size) {
         if (showDividers && items.size >= 3) setOf(items.lastIndex - 1) else emptySet()
@@ -471,36 +383,29 @@ internal fun MochiSideNavigationRail(
     } else {
         Modifier
     }
-    val glassSurfaceColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = MOCHI_GLASS_SURFACE_ALPHA)
-    val density = LocalDensity.current
     MochiNavThemeBridge(
         selectedColor = selectedColor,
         isDark = isDark,
-        glassEnabled = false,
+        glassEnabled = useFloatingGlass,
     ) {
         CompositionLocalProvider(
-            LocalMochiBackdrop provides null,
+            LocalMochiBackdrop provides (if (useFloatingGlass) mochiBackdrop else null),
         ) {
             val railColors = MochiNavigationRailDefaults.colors(
                 solidSelected = solidSelected,
                 style = style,
-                container = if (useFloatingGlass) Color.Transparent else containerColor,
+                container = containerColor,
                 selectedContent = if (solidSelected && !useFloatingGlass) {
                     MiuixTheme.colorScheme.onTertiaryContainer
                 } else {
                     selectedColor
                 },
-                content = if (useFloatingGlass) {
-                    MiuixTheme.colorScheme.onSurface
+                content = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                indicator = if (solidSelected) {
+                    MiuixTheme.colorScheme.tertiaryContainer
                 } else {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    Color.Transparent
                 },
-                indicator = when {
-                    !solidSelected -> Color.Transparent
-                    useFloatingGlass -> if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.09f)
-                    else -> MiuixTheme.colorScheme.tertiaryContainer
-                },
-                shadow = if (useFloatingGlass) Color.Transparent else MochiTheme.colorScheme.shadow,
             )
             val railContainerModifier = if (style == MochiNavigationRailStyle.Docked) {
                 modifier
@@ -509,67 +414,7 @@ internal fun MochiSideNavigationRail(
             } else {
                 modifier.then(insetsModifier)
             }
-            BoxWithConstraints(modifier = railContainerModifier) {
-                if (useFloatingGlass && tabItems.isNotEmpty()) {
-                    val isTile = indicator == MochiNavigationRailIndicator.Tile
-                    val hasAnyLabel = behavior.showLabels || behavior.selectedLabelOnly
-                    val labelLineHeightDp = with(density) {
-                        val lh = MochiTheme.textStyles.labelMedium.lineHeight
-                        (if (lh.isSp) lh else 16.sp).toDp()
-                    }
-                    val rowHeightDp = when {
-                        isTile && hasAnyLabel -> maxOf(64.dp, 48.dp + labelLineHeightDp)
-                        isTile -> 60.dp
-                        hasAnyLabel -> maxOf(60.dp, 42.dp + labelLineHeightDp)
-                        else -> MochiNavigationRailDefaults.MinItemHeight
-                    }
-                    val outerPad = MochiNavigationRailDefaults.Padding
-                    val pillWidth = (MochiNavigationRailDefaults.Width - outerPad * 2).coerceAtLeast(0.dp)
-                    val indWidth = if (isTile) MochiNavigationRailDefaults.TileWidth else MochiNavigationRailDefaults.IndicatorWidth
-                    val indHeight = when {
-                        isTile -> (rowHeightDp - 4.dp).coerceAtLeast(MochiNavigationRailDefaults.TileIconOnlyHeight)
-                        hasAnyLabel -> MochiNavigationRailDefaults.IndicatorHeight
-                        else -> 36.dp
-                    }
-                    val indTopOffset = when {
-                        isTile -> ((rowHeightDp - indHeight) / 2f).coerceAtLeast(0.dp)
-                        hasAnyLabel -> 4.dp
-                        else -> ((rowHeightDp - indHeight) / 2f).coerceAtLeast(0.dp)
-                    }
-                    val indCorner = if (isTile) MochiNavigationRailDefaults.TileCornerRadius else indHeight / 2f
-                    val horizGap = ((pillWidth - indWidth) / 2f).coerceAtLeast(0.dp)
-                    val floatingPad = (horizGap - indTopOffset).coerceAtLeast(0.dp)
-                    val labelTighten = if (hasAnyLabel && behavior.selectedLabelOnly) 8.dp else 0.dp
-                    val totalHeightDp = floatingPad * 2 +
-                        rowHeightDp * tabItems.size -
-                        labelTighten * (tabItems.size - 1).coerceAtLeast(0) +
-                        17.dp * dividersAfter.size
-                    val pillHeightDp = minOf(maxHeight, totalHeightDp).coerceAtLeast(0.dp)
-                    val cornerRadiusDp = with(density) {
-                        mochiConcentricOuterCornerPx(
-                            indCorner.toPx(),
-                            pillWidth.toPx(),
-                            indWidth.toPx(),
-                            floatingPad.toPx(),
-                            indTopOffset.toPx(),
-                        ).toDp()
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(pillWidth, pillHeightDp)
-                            .drawBackdrop(
-                                backdrop = liquidBackdrop,
-                                shape = { ContinuousRoundedRectangle(cornerRadiusDp) },
-                                effects = {
-                                    vibrancy()
-                                    if (blurRadiusPx > 0f) blur(blurRadiusPx)
-                                    lens(24f.dp.toPx(), 24f.dp.toPx())
-                                },
-                                onDrawSurface = { drawRect(glassSurfaceColor) },
-                            ),
-                    )
-                }
+            Box(modifier = railContainerModifier) {
                 MochiNavigationRail(
                     items = tabItems,
                     selectedIndex = selectedIndex.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0)),

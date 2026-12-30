@@ -74,6 +74,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -477,11 +479,14 @@ internal fun NavigationBarSettingsPage(
     val previewBackdrop = if (blurActive && !useLiquidPreview && !useMochiPreview) {
         rememberLayerBackdrop(backgroundColor = previewSurface)
     } else null
-    val previewLiquidBackdrop = if (useLiquidPreview || useMochiPreview) {
+    val previewLiquidBackdrop = if (useLiquidPreview) {
         rememberLiquidLayerBackdrop {
             drawRect(previewSurface)
             drawContent()
         }
+    } else null
+    val previewMochiBackdrop = if (useMochiPreview) {
+        rememberMochiBackdrop(background = previewSurface)
     } else null
 
     Scaffold(
@@ -536,6 +541,7 @@ internal fun NavigationBarSettingsPage(
                                         when {
                                             previewBackdrop != null -> Modifier.layerBackdrop(previewBackdrop)
                                             previewLiquidBackdrop != null -> Modifier.liquidLayerBackdrop(previewLiquidBackdrop)
+                                            previewMochiBackdrop != null -> Modifier.mochiBackdropSource(previewMochiBackdrop)
                                             else -> Modifier
                                         },
                                     )
@@ -556,6 +562,7 @@ internal fun NavigationBarSettingsPage(
                                     selectedColor = MiuixTheme.colorScheme.primary,
                                     backdrop = previewBackdrop,
                                     liquidBackdrop = previewLiquidBackdrop,
+                                    mochiBackdrop = previewMochiBackdrop,
                                     blurActive = blurActive,
                                     mochiIconOnly = appearance.mochiTabBarIconOnly,
                                     mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
@@ -647,10 +654,7 @@ internal fun MochiNavigationRailSettingsPage(
     val previewStageBg = if (dark) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.surfaceContainerHigh
     val isFloatingRail = appearance.mochiRailStyle == 1
     val previewRailBackdrop = if (blurActive && isFloatingRail) {
-        rememberLiquidLayerBackdrop {
-            drawRect(previewStageBg)
-            drawContent()
-        }
+        rememberMochiBackdrop(background = previewStageBg)
     } else {
         null
     }
@@ -694,7 +698,7 @@ internal fun MochiNavigationRailSettingsPage(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .liquidLayerBackdrop(previewRailBackdrop)
+                            .mochiBackdropSource(previewRailBackdrop)
                             .background(previewStageBg),
                     ) {
                         Column(
@@ -749,8 +753,7 @@ internal fun MochiNavigationRailSettingsPage(
                         } else {
                             MiuixTheme.colorScheme.surfaceContainer
                         },
-                        liquidBackdrop = previewRailBackdrop,
-                        blurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
+                        mochiBackdrop = previewRailBackdrop,
                         applyWindowInsets = false,
                         modifier = Modifier
                             .fillMaxHeight()
@@ -1790,7 +1793,7 @@ internal fun DeveloperOptionsPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
-    val liquidEnabled = blurActive && appearance.floatingNavBarStyle in 2..3
+    val liquidEnabled = blurActive && appearance.floatingNavBarStyle == 2
     var blurRadiusDraft by remember(appearance.liquidBarBlurRadius) { mutableIntStateOf(appearance.liquidBarBlurRadius) }
 
     Scaffold(
