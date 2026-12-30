@@ -32,9 +32,10 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
+import top.yukonga.miuix.kmp.icon.symbol.BankCardFill
 import top.yukonga.miuix.kmp.icon.symbol.Battery
 import top.yukonga.miuix.kmp.icon.symbol.Car
-import top.yukonga.miuix.kmp.icon.symbol.CheckCircleFill
+import top.yukonga.miuix.kmp.icon.symbol.Cloud
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.ECard
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -43,7 +44,6 @@ import top.yukonga.miuix.kmp.icon.symbol.MedicalIdCard
 import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.RealEstateAgency
 import top.yukonga.miuix.kmp.icon.symbol.Scan
-import top.yukonga.miuix.kmp.icon.symbol.SimCard1
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -680,9 +680,9 @@ internal fun AccountIconSpecBadge(
 private fun accountTypeSymbol(resName: String): ImageVector? = when (resName) {
     "ic_acc_cash" -> symbolCache.getOrPut("wallet") { MiuixIcons.Symbol.Wallet.toImageVector() }
     "ic_acc_debit_card" -> symbolCache.getOrPut("bank_card") { MiuixIcons.Symbol.BankCard.toImageVector() }
-    "ic_acc_credit_card" -> symbolCache.getOrPut("credit") { MiuixIcons.Symbol.CheckCircleFill.toImageVector() }
+    "ic_acc_credit_card" -> symbolCache.getOrPut("bank_card_fill") { MiuixIcons.Symbol.BankCardFill.toImageVector() }
     "ic_acc_prepaid_card" -> symbolCache.getOrPut("ecard") { MiuixIcons.Symbol.ECard.toImageVector() }
-    "ic_acc_network" -> symbolCache.getOrPut("card12") { MiuixIcons.Symbol.SimCard1.toImageVector() }
+    "ic_acc_network" -> symbolCache.getOrPut("cloud") { MiuixIcons.Symbol.Cloud.toImageVector() }
     "ic_acc_investment" -> symbolCache.getOrPut("stats") { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }
     "ic_acc_virtual" -> symbolCache.getOrPut("idcard") { MiuixIcons.Symbol.IdCard.toImageVector() }
     "ic_acc_borrow" -> symbolCache.getOrPut("notes") { MiuixIcons.Symbol.Notes.toImageVector() }

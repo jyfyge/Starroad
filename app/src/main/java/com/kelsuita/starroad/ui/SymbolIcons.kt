@@ -11,7 +11,6 @@ import top.yukonga.miuix.kmp.icon.symbol.BankCard
 import top.yukonga.miuix.kmp.icon.symbol.BankCardFill
 import top.yukonga.miuix.kmp.icon.symbol.BillBankStatement
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.CheckCircleFill
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Close
@@ -24,6 +23,7 @@ import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.DrawerListHandle
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Financial
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.HomeFill
@@ -84,7 +84,7 @@ internal val iconCloud: ImageVector by lazy { MiuixIcons.Symbol.CloudFill.toImag
 internal val iconDelete: ImageVector by lazy { MiuixIcons.Symbol.Delete.toImageVector() }
 internal val iconBook: ImageVector by lazy { MiuixIcons.Symbol.Book.toImageVector() }
 internal val iconTheme: ImageVector by lazy { MiuixIcons.Symbol.SystemPersonalization.toImageVector() }
-internal val iconAccounting: ImageVector by lazy { MiuixIcons.Symbol.CheckCircleFill.toImageVector() }
+internal val iconAccounting: ImageVector by lazy { MiuixIcons.Symbol.Financial.toImageVector() }
 internal val iconNotifications: ImageVector by lazy { MiuixIcons.Symbol.Notifications.toImageVector() }
 internal val iconSecurity: ImageVector by lazy { MiuixIcons.Symbol.PrivacySecurity.toImageVector() }
 internal val iconExtension: ImageVector by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
