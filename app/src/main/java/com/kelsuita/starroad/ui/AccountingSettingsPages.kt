@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.kelsuita.starroad.data.Languages
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -106,7 +109,7 @@ internal fun AccountingSettingsPage(
     val catCountLabels = catCountOptions.map { it.toString() }
     val qualityLabels = listOf(tr("acct_pref.image_quality_std"), tr("acct_pref.image_quality_hd"))
     val keySizeLabels = listOf(tr("acct_pref.keypad_size_default"), tr("acct_pref.keypad_size_large"))
-    val resetSummary = remember(settings.restartResetItems) {
+    val resetSummary = remember(settings.restartResetItems, Languages.current) {
         RestartResetKeys.all.filter { it in settings.restartResetItems }.joinToString("、") { resetItemLabel(it) }
     }
 
@@ -301,23 +304,17 @@ internal fun AccountingSettingsPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
+                .sheetMaxHeight(0.68f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp)
+                .padding(horizontal = 16.dp),
         ) {
-            RestartResetKeys.all.forEachIndexed { _, key ->
-                val checked = key in settings.restartResetItems
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            val next = if (checked) settings.restartResetItems - key else settings.restartResetItems + key
-                            onUpdate(settings.copy(restartResetItems = next))
-                        }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(resetItemLabel(key), style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
-                    Checkbox(
+            SheetCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                RestartResetKeys.all.forEach { key ->
+                    val checked = key in settings.restartResetItems
+                    top.yukonga.miuix.kmp.preference.CheckboxPreference(
+                        title = resetItemLabel(key),
                         checked = checked,
                         onCheckedChange = {
                             val next = if (checked) settings.restartResetItems - key else settings.restartResetItems + key
