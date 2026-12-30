@@ -153,8 +153,9 @@ class CategoryDecisionTest {
         assertNotNull(ambiguous)
         assertEquals("", ambiguous!!.subCategory)
 
-        // Same sub sampled 4 times: score damped by 1/sqrt(4), so weaker than single-sample sub.
-        val damped = CategoryDecision.decide(
+        // More matching samples should increase confidence monotonically: 4 samples of 午餐
+        // at 0.80 must beat a single sample of 晚餐 at 0.75.
+        val monotonic = CategoryDecision.decide(
             samples = listOf(
                 sample(id = 1, sub = "午餐", sim = 0.80f),
                 sample(id = 2, sub = "午餐", sim = 0.80f),
@@ -166,8 +167,8 @@ class CategoryDecisionTest {
             validSubsByCat = mapOf("餐饮" to listOf("午餐", "晚餐")),
             predictSub = true,
         )
-        assertNotNull(damped)
-        assertEquals("晚餐", damped!!.subCategory)
+        assertNotNull(monotonic)
+        assertEquals("午餐", monotonic!!.subCategory)
     }
 
     @Test

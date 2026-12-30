@@ -29,7 +29,7 @@ internal data class CategoryDecisionResult(
  * - category score = max pair score under that category (no anchors in Starroad)
  * - raw cosine similarity gate: >= 0.65
  * - high threshold 0.50, or low threshold 0.38 with >= 0.05 margin over second category
- * - sub-category high 0.50, or low 0.42 with >= 0.06 margin; sample count < 5 damped by 1/sqrt(cnt)
+ * - sub-category high 0.50, or low 0.42 with >= 0.06 margin; sample count < 5 gently damped by (0.80 + 0.04 * cnt)
  */
 internal object CategoryDecision {
     private const val PLACEHOLDER = "自定义"
@@ -130,7 +130,7 @@ internal object CategoryDecision {
                 val cnt = pairCount[key] ?: 0
                 var score = pairScore[key] ?: 0f
                 if (cnt in 1 until 5) {
-                    score *= (1.0 / sqrt(cnt.toDouble())).toFloat()
+                    score *= (0.80 + 0.04 * cnt).toFloat()
                 }
                 if (score > best) {
                     second = best
