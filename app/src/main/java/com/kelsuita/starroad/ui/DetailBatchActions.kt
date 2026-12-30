@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -455,7 +456,6 @@ internal fun DetailBatchActionBar(
                 val shape = GlassNavigationBarDefaults.shape()
                 val material = GlassNavigationBarDefaults.material()
                 val stroke = GlassNavigationBarDefaults.stroke()
-                val fallback = Modifier.squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 27.dp)
                 Box(
                     modifier = Modifier
                         .width(desiredWidth)
@@ -464,20 +464,14 @@ internal fun DetailBatchActionBar(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .then(
-                                if (backdrop != null) {
-                                    Modifier.glassPanel(
-                                        backdrop = backdrop,
-                                        shape = shape,
-                                        material = material,
-                                        stroke = stroke,
-                                        shadow = GlassShadows.Float,
-                                        shading = true,
-                                        fallback = fallback,
-                                    )
-                                } else {
-                                    fallback
-                                },
+                            .glassPanel(
+                                backdrop = backdrop,
+                                shape = shape,
+                                material = material,
+                                stroke = stroke,
+                                shadow = GlassShadows.Float,
+                                shading = false,
+                                fallback = Modifier.background(MiuixTheme.colorScheme.surfaceContainer),
                             ),
                     )
                     Row(
