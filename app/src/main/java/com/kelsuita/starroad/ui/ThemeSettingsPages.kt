@@ -1633,6 +1633,7 @@ internal fun DeveloperOptionsPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     val liquidEnabled = blurActive && appearance.floatingNavBarStyle in 2..3
+    var blurRadiusDraft by remember(appearance.liquidBarBlurRadius) { mutableIntStateOf(appearance.liquidBarBlurRadius) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -1686,9 +1687,13 @@ internal fun DeveloperOptionsPage(
                             CardSection(tr("settings.developer_interface")) {
                                 LiquidBarBlurPreference(
                                     enabled = liquidEnabled,
-                                    radius = appearance.liquidBarBlurRadius,
-                                    onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
-                                    onRadiusChangeFinished = { },
+                                    radius = blurRadiusDraft,
+                                    onRadiusChange = { r -> blurRadiusDraft = r },
+                                    onRadiusChangeFinished = {
+                                        if (blurRadiusDraft != appearance.liquidBarBlurRadius) {
+                                            onUpdateAppearance(appearance.copy(liquidBarBlurRadius = blurRadiusDraft))
+                                        }
+                                    },
                                 )
                             }
                             CardSection(tr("settings.developer_more_info")) {
