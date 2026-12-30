@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -179,6 +181,7 @@ internal fun ReceivablePayablePage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalCutoutPadding()
+                            .railStartPadding()
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -455,6 +458,7 @@ private fun PreConfirmSheet(
     }
 
     val parsedActual = Money.yuanStringToCents(amountInput.text.toString())
+    val singleAmountValid = selected.size != 1 || (parsedActual != null && parsedActual > 0L)
     val showSplitHint = selected.size == 1 && parsedActual != null && parsedActual in 1 until totalCents
     val targetAcc = accounts.firstOrNull { it.id == targetAccountId }
 
@@ -466,6 +470,9 @@ private fun PreConfirmSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(horizontal = 16.dp)
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -476,6 +483,9 @@ private fun PreConfirmSheet(
                     label = tr("pre.actual_amount"),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -521,8 +531,9 @@ private fun PreConfirmSheet(
             }
 
             Button(
+                enabled = targetAccountId > 0L && singleAmountValid,
                 onClick = {
-                    if (targetAccountId > 0L) {
+                    if (targetAccountId > 0L && singleAmountValid) {
                         onConfirm(
                             targetAccountId,
                             confirmTimeMs,

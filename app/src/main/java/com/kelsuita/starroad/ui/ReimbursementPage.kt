@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -224,7 +226,6 @@ internal fun ReimbursementPage(
                             contentDescription = tr("reimburse.select_all"),
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
                     TopBarIconButton(onClick = onOpenSettings, icon = iconSettings, contentDescription = tr("settings.reimburse"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
@@ -246,6 +247,7 @@ internal fun ReimbursementPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalCutoutPadding()
+                            .railStartPadding()
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -656,7 +658,9 @@ private fun ReimbursementConfirmSheet(
         }
     }
 
-    val parsedActual = Money.yuanStringToCents(amountInput.text.toString()) ?: 0L
+    val parsedActualNullable = Money.yuanStringToCents(amountInput.text.toString())
+    val parsedActual = parsedActualNullable ?: 0L
+    val amountValid = parsedActualNullable != null && parsedActualNullable > 0L
     val canPartial = selected.size == 1 && parsedActual in 1 until totalRemainingCents
     val targetAcc = accounts.firstOrNull { it.id == targetAccountId }
 
@@ -668,6 +672,9 @@ private fun ReimbursementConfirmSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(horizontal = 16.dp)
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -677,6 +684,9 @@ private fun ReimbursementConfirmSheet(
                 label = tr("reimburse.actual_amount"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -732,12 +742,13 @@ private fun ReimbursementConfirmSheet(
             }
 
             Button(
+                enabled = targetAccountId > 0L && amountValid,
                 onClick = {
-                    if (targetAccountId > 0L) {
+                    if (targetAccountId > 0L && amountValid) {
                         onConfirm(
                             targetAccountId,
                             confirmTimeMs,
-                            parsedActual.coerceAtLeast(0L),
+                            parsedActual,
                             !(canPartial && partialMode),
                             remarkInput.text.toString().trim().ifEmpty { null },
                         )
