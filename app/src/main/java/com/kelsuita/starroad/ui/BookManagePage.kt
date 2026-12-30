@@ -286,6 +286,9 @@ internal fun BookManagePage(
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.76f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -311,18 +314,19 @@ internal fun BookManagePage(
                     )
                 }
                 if (editingBook == null) {
+                    val templateLabels = MasterDataRules.bookTemplateLabels
                     AppDropdownPreference(
-                        title = "账本模板",
-                        items = MasterDataRules.bookTemplateLabels,
-                        selectedIndex = templateIndex.coerceIn(0, MasterDataRules.bookTemplateLabels.lastIndex),
+                        title = tr("book.manage.template"),
+                        items = templateLabels,
+                        selectedIndex = templateIndex.coerceIn(0, templateLabels.lastIndex),
                         onSelectedIndexChange = { templateIndex = it },
                     )
                 }
-                val themeLabels = remember {
-                    listOf("跟随全局主题") + KEY_COLOR_LABELS.map { tr(it) }
+                val themeLabels = remember(com.kelsuita.starroad.data.Languages.current) {
+                    listOf(tr("settings.follow_system")) + KEY_COLOR_LABELS.map { tr(it) }
                 }
                 AppDropdownPreference(
-                    title = "账本独立主题色",
+                    title = tr("book.manage.theme_color"),
                     items = themeLabels,
                     selectedIndex = bookTheme.coerceIn(0, themeLabels.lastIndex),
                     onSelectedIndexChange = { bookTheme = it },

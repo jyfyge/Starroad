@@ -82,14 +82,15 @@ object MasterDataRules {
 
     fun bookCoverConfigKey(bookId: Long): String = "book_cover_$bookId"
 
-    val bookTemplateLabels: List<String> = listOf(
-        "日常账本（默认分类）",
-        "旅行出游",
-        "房屋装修",
-        "宝宝成长",
-        "个人理财",
-        "人情往来",
-    )
+    val bookTemplateLabels: List<String>
+        get() = listOf(
+            com.kelsuita.starroad.data.tr("book.template.default"),
+            com.kelsuita.starroad.data.tr("book.template.travel"),
+            com.kelsuita.starroad.data.tr("book.template.renovation"),
+            com.kelsuita.starroad.data.tr("book.template.baby"),
+            com.kelsuita.starroad.data.tr("book.template.finance"),
+            com.kelsuita.starroad.data.tr("book.template.social"),
+        )
 
     fun templateCategories(templateId: Int): Pair<List<Pair<String, List<String>>>, List<Pair<String, List<String>>>>? =
         when (templateId) {

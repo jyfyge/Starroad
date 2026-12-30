@@ -2264,6 +2264,8 @@
   "account.detail.shift_year_minus": "-1年",
   "account.detail.shift_year_plus": "+1年",
   "backup.backup_failed": "备份失败：%1$s",
+  "book.manage.template": "账本模板",
+  "book.manage.theme_color": "账本独立主题色",
   "book.template.default": "日常账本（默认分类）",
   "book.template.travel": "旅行出游",
   "book.template.renovation": "房屋装修",
