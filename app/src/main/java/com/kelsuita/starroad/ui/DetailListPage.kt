@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -644,7 +645,6 @@ internal fun DetailListPage(
 
     DetailBatchOverlays(
         state = batchState,
-        actionSet = batchActions,
         detailRepository = detailRepository,
         books = books,
         accounts = accounts,
@@ -984,7 +984,9 @@ internal fun DetailListRow(
     val showCycleIcon = detail.source == 3
     val showImageMaskIcon = imagePaths.isNotEmpty() && !style.showImage
     val hasBorrowDue = detail.detailType == 3 && detail.borrowDateMs > 0L
-    val hasMetaLabels = (!style.tagBesideCategory && tagList.isNotEmpty()) ||
+    val inlineTags = if (style.tagBesideCategory) tagList.take(2) else emptyList()
+    val overflowTags = if (style.tagBesideCategory) tagList.drop(2) else tagList
+    val hasMetaLabels = overflowTags.isNotEmpty() ||
         hasBorrowDue ||
         detail.bx == 1 ||
         detail.bx == 2 ||
@@ -1055,11 +1057,12 @@ internal fun DetailListRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (style.tagBesideCategory) {
-                        tagList.forEach { tag ->
+                    if (inlineTags.isNotEmpty()) {
+                        inlineTags.forEach { tag ->
                             DetailMetaPill(
                                 text = "#$tag",
                                 color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.widthIn(max = 88.dp),
                             )
                         }
                     }
@@ -1156,13 +1159,11 @@ internal fun DetailListRow(
                             color = SettingsAccents.Orange,
                         )
                     }
-                    if (!style.tagBesideCategory) {
-                        tagList.forEach { tag ->
-                            DetailMetaPill(
-                                text = "#$tag",
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                        }
+                    overflowTags.forEach { tag ->
+                        DetailMetaPill(
+                            text = "#$tag",
+                            color = MiuixTheme.colorScheme.primary,
+                        )
                     }
                     if (detail.bx == 1 || detail.bx == 2) {
                         ReimbursementStatusBadge(bx = detail.bx)
@@ -1338,9 +1339,10 @@ private fun DetailMetaAccountRow(
 private fun DetailMetaPill(
     text: String,
     color: Color,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .squircleClip(5.dp)
             .background(color.copy(alpha = 0.13f))
             .padding(horizontal = 5.dp, vertical = 1.dp),
