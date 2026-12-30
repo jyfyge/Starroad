@@ -38,6 +38,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -69,6 +70,7 @@ internal fun StarroadTopAppBar(
     centerObstructionStart: Dp = Dp.Unspecified,
     titleAlpha: () -> Float = { 1f },
     fadeTitleWithGlassRail: Boolean = false,
+    searchExpanded: Boolean? = null,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     showAlternateButtons: Boolean? = null,
@@ -106,11 +108,16 @@ internal fun StarroadTopAppBar(
     }
     val baseContentModifier = Modifier
         .horizontalSafeAndRailPadding(clearCollapsedCapsule = !fadeTitleWithGlassRail)
+    val searchTransitionModifier = if (searchExpanded != null) {
+        Modifier.glassSearchBarTransition(searchExpanded, glass) { 1f }
+    } else {
+        Modifier
+    }
     if (glass && backdrop != null) {
         val bandBrush = remember(pageBackground) {
             GlassTopAppBarDefaults.bandBrush(pageBackground)
         }
-        val alignedTopModifier = if (glassRail != null) {
+        val alignedTopModifier = (if (glassRail != null) {
             val safe = WindowInsets.systemBars
                 .union(WindowInsets.captionBar)
                 .union(WindowInsets.displayCutout)
@@ -122,7 +129,7 @@ internal fun StarroadTopAppBar(
                 .consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Top))
         } else {
             baseContentModifier
-        }
+        }).then(searchTransitionModifier)
         val glassActions: @Composable RowScope.() -> Unit = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -169,7 +176,8 @@ internal fun StarroadTopAppBar(
                 subtitle = subtitle,
                 modifier = Modifier
                     .background(pageBackground)
-                    .then(baseContentModifier),
+                    .then(baseContentModifier)
+                    .then(searchTransitionModifier),
                 color = Color.Transparent,
                 titleColor = resolvedTitleColor,
                 scrollBehavior = scrollBehavior,
@@ -186,7 +194,8 @@ internal fun StarroadTopAppBar(
                 subtitle = subtitle,
                 modifier = Modifier
                     .background(pageBackground)
-                    .then(baseContentModifier),
+                    .then(baseContentModifier)
+                    .then(searchTransitionModifier),
                 expandable = true,
                 color = Color.Transparent,
                 titleColor = resolvedTitleColor,

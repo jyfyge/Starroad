@@ -3,6 +3,7 @@ package com.kelsuita.starroad.ui
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,17 +44,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -77,6 +83,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -169,6 +176,19 @@ private const val MAX_RECENT_SEARCHES = 5
 private const val RECENT_SEARCH_SEPARATOR = "\u001F"
 
 /**
+ * Focus and semantics isolation matching Miuix 0.9.5-rc08 official `GlassSearch`:
+ * only the active layer (browsing page or search overlay) receives focus and semantics.
+ */
+internal fun Modifier.searchLayer(active: Boolean): Modifier = this
+    .focusProperties {
+        onEnter = {
+            if (!active) cancelFocusChange()
+        }
+    }
+    .focusGroup()
+    .then(if (active) Modifier else Modifier.clearAndSetSemantics { })
+
+/**
  * Full-screen Miuix 0.9.5-rc08 [GlassSearchOverlay] with hoisted [TextFieldState],
  * persistent recent search chips, and exit-query snapshot to prevent list flash while closing.
  */
@@ -243,10 +263,6 @@ internal fun SettingsSearchOverlay(
         onSelect(entry)
     }
 
-    AppBackHandler(enabled = expanded) {
-        dismissOverlay()
-    }
-
     LaunchedEffect(expanded) {
         if (expanded) {
             exitQuery = null
@@ -278,7 +294,8 @@ internal fun SettingsSearchOverlay(
     GlassSearchOverlay(
         expanded = expanded,
         onDismissRequest = ::dismissOverlay,
-        modifier = modifier.fillMaxSize(),
+        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding,
+        modifier = modifier.fillMaxSize().searchLayer(active = expanded),
         horizontalInsetsModifier = Modifier.horizontalSafeAndRailPadding(),
         label = tr("settings.search_hint"),
         queryState = queryState,
@@ -602,11 +619,23 @@ internal fun SettingsHomeScreen(
         buildSettingsSearchIndex(developerMode, features)
     }
     val autoAccountingStatus = rememberAutoAccountingStatusText()
+    val pageAlpha = rememberGlassSearchBarAlpha(searchExpanded)
+    var pendingSearchEntry by remember { mutableStateOf<SettingsSearchEntry<StarroadRoute>?>(null) }
+    val latestOnSelectSearchEntry by rememberUpdatedState(onSelectSearchEntry)
+    LaunchedEffect(pendingSearchEntry) {
+        val target = pendingSearchEntry ?: return@LaunchedEffect
+        withFrameNanos { }
+        pendingSearchEntry = null
+        latestOnSelectSearchEntry(target)
+    }
 
     CompositionLocalProvider(LocalOptionCardDividers provides LocalDividerConfig.current.showOtherOption) {
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = pageAlpha.value }
+                .searchLayer(active = !searchExpanded),
             containerColor = pageBackground,
             topBar = {
                 StarroadTopAppBar(
@@ -618,6 +647,7 @@ internal fun SettingsHomeScreen(
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
                     fadeTitleWithGlassRail = !showBackButton,
+                    searchExpanded = searchExpanded,
                     navigationIcon = {
                         if (showBackButton) {
                             TopBarIconButton(
@@ -646,6 +676,7 @@ internal fun SettingsHomeScreen(
                     LazyColumn(
                         state = listState,
                         overscrollEffect = null,
+                        userScrollEnabled = !searchExpanded,
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -689,8 +720,8 @@ internal fun SettingsHomeScreen(
             wideLayout = wideLayout,
             showIcons = showIcons,
             onSelect = { entry ->
+                pendingSearchEntry = entry
                 onSearchExpandedChange(false)
-                onSelectSearchEntry(entry)
             },
         )
     }

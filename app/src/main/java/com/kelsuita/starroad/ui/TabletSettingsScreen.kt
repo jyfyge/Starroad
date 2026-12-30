@@ -23,10 +23,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +44,7 @@ import com.kelsuita.starroad.StarroadRoute
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.SettingsSearchEntry
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.VerticalDivider
@@ -46,6 +52,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -153,12 +160,32 @@ internal fun TabletSettingsScreen(
         Modifier.width(staticRailInset + cutoutStart + leftPaneWidth)
     }
 
+    val pageAlpha = rememberGlassSearchBarAlpha(searchExpanded)
+    var pendingSearchEntry by remember { mutableStateOf<SettingsSearchEntry<StarroadRoute>?>(null) }
+    val latestOnOpenExternal by rememberUpdatedState(onOpenExternalRoute)
+    LaunchedEffect(pendingSearchEntry) {
+        val entry = pendingSearchEntry ?: return@LaunchedEffect
+        withFrameNanos { }
+        pendingSearchEntry = null
+        if (!isSettingsDetailRoute(entry.route)) {
+            latestOnOpenExternal(entry.route)
+        } else {
+            replacePaneStack(listOf(entry.route))
+            entry.flashKey?.let(PreferenceFlash::trigger)
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(pageBackground),
     ) {
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = pageAlpha.value }
+                .searchLayer(active = !searchExpanded),
+        ) {
             // Left pane: animated rail inset + cutout + fixed directory column
             Box(
                 modifier = leftPaneWidthModifier
@@ -182,6 +209,7 @@ internal fun TabletSettingsScreen(
                                 backdrop = leftBackdrop,
                                 isContentScrolled = leftUnderTopBar,
                                 scrollBehavior = leftScrollBehavior,
+                                searchExpanded = searchExpanded,
                                 navigationIcon = {
                                     TopBarIconButton(
                                         onClick = onExitSettings,
@@ -208,6 +236,7 @@ internal fun TabletSettingsScreen(
                             LazyColumn(
                                 state = leftListState,
                                 overscrollEffect = null,
+                                userScrollEnabled = !searchExpanded,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .railStartPadding()
@@ -302,15 +331,8 @@ internal fun TabletSettingsScreen(
             wideLayout = true,
             showIcons = showIcons,
             onSelect = { entry ->
-                if (!isSettingsDetailRoute(entry.route)) {
-                    onSearchExpandedChange(false)
-                    onOpenExternalRoute(entry.route)
-                } else {
-                    val chain = settingsRouteChain(entry.route)
-                    replacePaneStack(chain)
-                    onSearchExpandedChange(false)
-                    entry.flashKey?.let(PreferenceFlash::trigger)
-                }
+                pendingSearchEntry = entry
+                onSearchExpandedChange(false)
             },
         )
     }

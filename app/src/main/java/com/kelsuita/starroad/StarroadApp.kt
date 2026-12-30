@@ -444,17 +444,14 @@ internal fun StarroadApp(
 
     val wideLayout = isMiuixWideWindow()
     fun pushSettingsTarget(route: StarroadRoute) {
-        if (isSettingsDetailRoute(route)) {
-            settingsRouteChain(route).forEach(::pushRoute)
-        } else {
-            pushRoute(route)
-        }
+        // Jump directly to the target settings page instead of pushing intermediate ancestor pages.
+        pushRoute(route)
     }
     fun openSettingsEntry(route: StarroadRoute) {
         if (wideLayout && isSettingsDetailRoute(route)) {
             Snapshot.withMutableSnapshot {
                 settingsPaneStack.clear()
-                settingsPaneStack.addAll(settingsRouteChain(route))
+                settingsPaneStack.add(route)
             }
             settingsRootFromFlattenedTab = true
             pushRoute(StarroadRoute.SettingsRoot)
@@ -1973,7 +1970,7 @@ internal fun StarroadApp(
                     }
 
                     entry<StarroadRoute.SettingsRoot>(
-                        swipeDismiss = if (wideLayout) NavSwipeDirection.None else swipeDismissDir,
+                        swipeDismiss = if (wideLayout || settingsSearchExpanded) NavSwipeDirection.None else swipeDismissDir,
                     ) {
                         if (wideLayout) {
                             TabletSettingsScreen(
