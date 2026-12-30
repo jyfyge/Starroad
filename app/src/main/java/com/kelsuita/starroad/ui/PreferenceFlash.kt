@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -86,9 +87,23 @@ internal class LazyScrollController(
 }
 
 @Composable
-internal fun rememberLazyScrollController(): LazyScrollController {
+internal fun PreferenceFlashAutoClear() {
+    val activeKey = PreferenceFlash.targetKey
+    val activeNonce = PreferenceFlash.nonce
+    LaunchedEffect(activeKey, activeNonce) {
+        if (activeKey != null) {
+            delay(1500L)
+            PreferenceFlash.clearIfNonce(activeNonce)
+        }
+    }
+}
+
+@Composable
+internal fun rememberLazyScrollController(
+    canScroll: () -> Boolean = { true },
+): LazyScrollController {
     val listState = rememberLazyListState()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = MiuixScrollBehavior(canScroll = canScroll)
     return remember(listState, scrollBehavior) { LazyScrollController(listState, scrollBehavior) }
 }
 
@@ -104,9 +119,11 @@ internal class SettingsScrollController(
 }
 
 @Composable
-internal fun rememberSettingsScrollController(): SettingsScrollController {
+internal fun rememberSettingsScrollController(
+    canScroll: () -> Boolean = { true },
+): SettingsScrollController {
     val scrollState = rememberScrollState()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = MiuixScrollBehavior(canScroll = canScroll)
     return remember(scrollState, scrollBehavior) { SettingsScrollController(scrollState, scrollBehavior) }
 }
 
@@ -150,6 +167,7 @@ internal fun SettingsScrollColumn(
                     },
                 )
                 .verticalScroll(resolvedScrollState, overscrollEffect = null)
+                .consumeWindowInsets(contentPadding)
                 .padding(contentPadding),
             verticalArrangement = verticalArrangement,
             content = content,

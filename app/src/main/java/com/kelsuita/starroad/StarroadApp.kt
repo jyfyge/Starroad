@@ -882,6 +882,7 @@ internal fun StarroadApp(
     ) {
         // Compose RootBackCoordinator before Scaffold/NavDisplay so page-local overlays/sheets and
         // NavDisplay's own back handler register later (higher LIFO priority) and keep ownership.
+        com.kelsuita.starroad.ui.PreferenceFlashAutoClear()
         RootBackCoordinator(
             activity = activity,
             appearance = appearance,
