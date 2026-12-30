@@ -36,7 +36,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
 /** Shared state and callbacks consumed by [SettingsDetailContent] in both single- and dual-pane modes. */
 @androidx.compose.runtime.Stable
-internal class SettingsDetailDependencies(
+internal data class SettingsDetailDependencies(
     val database: StarroadDatabase,
     val prefs: PreferencesStore,
     val importRepository: LchImportRepository,
