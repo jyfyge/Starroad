@@ -109,10 +109,16 @@ internal fun CycleListPage(
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) } // 0 all, 1 periodic, 2 installment
     var showCreateSheet by remember { mutableStateOf(false) }
     var actionTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
-    var scheduleTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    var scheduleTargetId by remember { mutableStateOf<Long?>(null) }
+    val scheduleTarget = remember(scheduleTargetId, plans) {
+        scheduleTargetId?.let { id -> plans.firstOrNull { it.id == id } }
+    }
     var deleteTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var repayTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
-    var editPeriodPlan by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    var editPeriodPlanId by remember { mutableStateOf<Long?>(null) }
+    val editPeriodPlan = remember(editPeriodPlanId, plans) {
+        editPeriodPlanId?.let { id -> plans.firstOrNull { it.id == id } }
+    }
     var editPeriodIndex by remember { mutableIntStateOf(-1) }
     val editPeriodPrincipalState = rememberTextFieldState()
     val editPeriodFeeState = rememberTextFieldState()
@@ -391,7 +397,7 @@ internal fun CycleListPage(
                             summary = tr("cycle.schedule.summary"),
                             onClick = {
                                 actionTarget = null
-                                scheduleTarget = currentAction
+                                scheduleTargetId = currentAction.id
                             },
                         )
                         BasicComponent(
@@ -429,7 +435,7 @@ internal fun CycleListPage(
     AppBottomSheet(
         show = scheduleTarget != null,
         title = tr("cycle.schedule.sheet_title", currentSchedule?.name.orEmpty()),
-        onDismissRequest = { scheduleTarget = null },
+        onDismissRequest = { scheduleTargetId = null },
     ) { sheetPadding ->
         if (currentSchedule != null) {
             val periods = remember(currentSchedule) { CycleEngine.installmentSchedule(currentSchedule) }
@@ -475,7 +481,7 @@ internal fun CycleListPage(
                             },
                             onClick = {
                                 if (!executed) {
-                                    editPeriodPlan = currentSchedule
+                                    editPeriodPlanId = currentSchedule.id
                                     editPeriodIndex = p.index
                                     editPeriodPrincipalState.setTextAndPlaceCursorAtEnd(
                                         Money.format(p.principalCents, showSymbol = false, grouping = false),
@@ -499,7 +505,7 @@ internal fun CycleListPage(
     AppBottomSheet(
         show = editPeriodPlan != null,
         title = tr("cycle.period_edit_title", editPeriodIndex + 1),
-        onDismissRequest = { editPeriodPlan = null },
+        onDismissRequest = { editPeriodPlanId = null },
     ) { sheetPadding ->
         val plan = editPeriodPlan ?: lastEditPeriodPlan
         if (plan != null) {
@@ -507,7 +513,8 @@ internal fun CycleListPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .sheetMaxHeight(0.75f)
-                    .verticalScroll(rememberScrollState())
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
@@ -521,6 +528,9 @@ internal fun CycleListPage(
                     label = tr("cycle.field.principal"),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SheetTextField(
@@ -528,6 +538,9 @@ internal fun CycleListPage(
                     label = tr("cycle.field.fee"),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
@@ -550,7 +563,7 @@ internal fun CycleListPage(
                                 append("}")
                             }
                         }
-                        editPeriodPlan = null
+                        editPeriodPlanId = null
                         scope.launch {
                             runCatching {
                                 cycleRepository.savePlan(
@@ -810,8 +823,8 @@ internal fun CycleEditPage(
     val typedSmalls = remember(smallCategories, detailType) {
         smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
     }
-    LaunchedEffect(typedSmalls, detailType, existing) {
-        if (existing == null && !isFamily && detailType in 0..1 && typedSmalls.none { it.id == selectedSmallId }) {
+    LaunchedEffect(typedSmalls, detailType, cycleType) {
+        if (!isFamily && cycleType != CycleEngine.CYCLE_BILL_INSTALLMENT && detailType in 0..1 && typedSmalls.none { it.id == selectedSmallId }) {
             val first = typedSmalls.firstOrNull()
             selectedSmallId = first?.id ?: 0L
             selectedBigId = first?.bigTypeId ?: 0L
@@ -851,7 +864,8 @@ internal fun CycleEditPage(
     )
     var initialFormSnapshot by remember(planId) { mutableStateOf<CycleEditFormSnapshot?>(null) }
     val cycleBaselineReady = planId != null ||
-        ((selectedSmallId != 0L || smallCategories.isEmpty()) && (selectedAccountId != 0L || accounts.isEmpty()))
+        ((isFamily || cycleType == CycleEngine.CYCLE_BILL_INSTALLMENT || selectedSmallId != 0L || smallCategories.isEmpty()) &&
+            (selectedAccountId != 0L || accounts.isEmpty()))
     LaunchedEffect(planId, cycleBaselineReady) {
         if (cycleBaselineReady && initialFormSnapshot == null) {
             withFrameNanos { }
@@ -961,7 +975,7 @@ internal fun CycleEditPage(
             endTimeMs = if (!isInst && endMode == CycleEngine.END_BY_DATE) endTimeMs else 0L,
             totalCount = if (isInst || endMode == CycleEngine.END_BY_COUNT) parsedCount else 0,
             executedCount = existing?.executedCount ?: 0,
-            handlingFeeCents = if (isInst) parsedFee.coerceAtLeast(0L) else 0L,
+            handlingFeeCents = if (isInst || (cycleType == CycleEngine.CYCLE_NORMAL && detailType == 2)) parsedFee.coerceAtLeast(0L) else 0L,
             handlingFeeMode = handlingFeeMode,
             feeInCreditLimit = if (feeInCreditLimit) 1 else 0,
             includeRemainingInAccount = if (includeRemainingInAccount) 1 else 0,
