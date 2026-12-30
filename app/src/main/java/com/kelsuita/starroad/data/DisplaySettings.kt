@@ -88,6 +88,8 @@ data class DetailListStyleConfig(
     val showShop: Boolean = true,
     val showImage: Boolean = true,
     val iconCenterVertical: Boolean = false,
+    /** Render #tags inline right after the category title on line 1 instead of on the meta pill row. */
+    val tagBesideCategory: Boolean = false,
 )
 
 @Serializable

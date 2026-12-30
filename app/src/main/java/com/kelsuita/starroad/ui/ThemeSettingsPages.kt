@@ -1412,6 +1412,14 @@ internal fun DetailListStylePage(
                                 checked = style.iconCenterVertical,
                                 onCheckedChange = { updateStyle { copy(iconCenterVertical = it) } },
                             )
+                            if (features.tag) {
+                                SwitchPreference(
+                                    title = tr("detail_style.tag_beside_category"),
+                                    modifier = Modifier.preferenceFlashTarget("detail_style.tag_beside_category"),
+                                    checked = style.tagBesideCategory,
+                                    onCheckedChange = { updateStyle { copy(tagBesideCategory = it) } },
+                                )
+                            }
                             SwitchPreference(
                                 title = tr("detail_style.remark_single_line"),
                                 checked = style.remarkSingleLine,
