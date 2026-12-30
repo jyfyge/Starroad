@@ -12,16 +12,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -249,11 +254,11 @@ internal fun SettingsSearchOverlay(
         }
     }
 
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val safeInsets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
+    val safeTop = safeInsets.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val cutout = WindowInsets.displayCutout.asPaddingValues()
     val glassRail = LocalGlassRailState.current
-    val searchExtraTop = (GlassNavigationRailDefaults.MinTopInset - statusTop).coerceAtLeast(0.dp)
+    val searchExtraTop = (GlassNavigationRailDefaults.MinTopInset - safeTop).coerceAtLeast(0.dp)
     val railSearchClearance = if (glassRail != null) {
         (searchExtraTop +
             GlassNavigationRailDefaults.CollapsedTop +
@@ -263,24 +268,25 @@ internal fun SettingsSearchOverlay(
         0.dp
     }
     val baseSide = if (wideLayout) 32.dp else 12.dp
-    val sideStart = maxOf(baseSide, cutout.calculateStartPadding(layoutDirection))
-    val sideEnd = maxOf(baseSide, cutout.calculateEndPadding(layoutDirection))
-    val headerReserve = statusTop +
+    val headerReserve = safeTop +
         railSearchClearance +
         GlassSearchOverlayDefaults.BarHeight +
         GlassSearchOverlayDefaults.VerticalPadding * 2 +
         8.dp
+    var isPlaceholderState by remember { mutableStateOf(false) }
 
     GlassSearchOverlay(
         expanded = expanded,
         onDismissRequest = ::dismissOverlay,
         modifier = modifier.fillMaxSize(),
+        horizontalInsetsModifier = Modifier.horizontalSafeAndRailPadding(),
         label = tr("settings.search_hint"),
         queryState = queryState,
+        topInsets = safeInsets.only(WindowInsetsSides.Top),
         searchTopPadding = { railSearchClearance },
         scrollOffset = {
             when {
-                listState.layoutInfo.totalItemsCount == 0 -> 0f
+                isPlaceholderState || listState.layoutInfo.totalItemsCount == 0 -> 0f
                 listState.firstVisibleItemIndex == 0 -> listState.firstVisibleItemScrollOffset - bouncePx
                 else -> Float.MAX_VALUE
             }
@@ -302,17 +308,23 @@ internal fun SettingsSearchOverlay(
             }
             byGroup.entries.map { it.key to it.value.toList() }
         }
+        val placeholderNow = (trimmed.isNotEmpty() && grouped.isEmpty()) ||
+            (trimmed.isEmpty() && recentQueries.isEmpty() && quickJumpEntries.isEmpty())
+        LaunchedEffect(placeholderNow) {
+            isPlaceholderState = placeholderNow
+        }
         LazyColumn(
             state = listState,
             overscrollEffect = null,
             modifier = Modifier
                 .fillMaxSize()
+                .horizontalSafeAndRailPadding()
                 .imePadding()
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { bouncePx = it }),
             contentPadding = PaddingValues(
-                start = sideStart,
-                end = sideEnd,
+                start = baseSide,
+                end = baseSide,
                 top = headerReserve,
                 bottom = navBottom + 16.dp,
             ),
