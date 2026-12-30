@@ -1137,6 +1137,7 @@ internal fun StarroadApp(
                                         onUpdateAccountListDisplay = { next ->
                                             onUpdateAccountingSettings(accountingSettings.copy(accountListDisplay = next))
                                         },
+                                        accountModuleOrder = accountingSettings.accountModuleOrder,
                                         pendingReimburseCents = pendingReimburseTotal,
                                         pendingReimburseCount = pendingReimburseItems.size,
                                         showReimburseEntry = accountingSettings.reimburseShowOnAccount,

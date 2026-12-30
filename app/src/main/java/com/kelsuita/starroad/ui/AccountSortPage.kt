@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.AccountPageModuleIds
 import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
@@ -31,6 +32,13 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private data class AccountSortModule(
+    val id: String,
+    val title: String,
+    val summary: String? = null,
+    val group: AccountGroupEntity? = null,
+)
 
 @Composable
 internal fun AccountSortPage(
@@ -76,6 +84,34 @@ internal fun AccountSortPage(
         }.sortedWith(compareBy<Pair<AccountGroupEntity, List<AccountEntity>>> { it.first.sortOrder }.thenBy { it.first.id })
     }
     val effectiveGroups = remember(groupedVisible) { groupedVisible.map { it.first } }
+    val orderedGroupModules = remember(effectiveGroups, groupedVisible, settings.accountModuleOrder, com.kelsuita.starroad.data.Languages.current) {
+        AccountPageModuleIds.normalize(settings.accountModuleOrder, effectiveGroups.map { it.id })
+            .mapNotNull { id ->
+            when (id) {
+                AccountPageModuleIds.COVER -> AccountSortModule(
+                    id = id,
+                    title = tr("account.sort.module_cover"),
+                    summary = tr("account.sort.module_cover_summary"),
+                )
+                AccountPageModuleIds.REIMBURSE -> AccountSortModule(
+                    id = id,
+                    title = tr("account.sort.module_reimburse"),
+                    summary = tr("account.sort.module_reimburse_summary"),
+                )
+                else -> AccountPageModuleIds.groupId(id)?.let { gid ->
+                    effectiveGroups.firstOrNull { it.id == gid }?.let { g ->
+                        val count = groupedVisible.firstOrNull { it.first.id == g.id }?.second?.size ?: 0
+                        AccountSortModule(
+                            id = id,
+                            title = g.name,
+                            summary = tr("account.sort.group_count", count),
+                            group = g,
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -136,22 +172,25 @@ internal fun AccountSortPage(
                         }
                     }
 
-                    if (effectiveGroups.isNotEmpty()) {
+                    if (orderedGroupModules.isNotEmpty()) {
                         item(key = "sort_groups") {
                             CardSection(tr("account.sort.groups_section")) {
                                 DragReorderCard(
-                                    items = effectiveGroups,
+                                    items = orderedGroupModules,
                                     itemKey = { it.id },
                                     showDividers = LocalDividerConfig.current.showAccount,
                                     onDraggingChange = { isDragging = it },
                                     onReorder = { ordered ->
-                                        scope.launch { masterRepo.reorderAccountGroups(ordered) }
+                                        onUpdateSettings(settings.copy(accountModuleOrder = ordered.map { it.id }))
+                                        val orderedGroups = ordered.mapNotNull { it.group }
+                                        if (orderedGroups.isNotEmpty()) {
+                                            scope.launch { masterRepo.reorderAccountGroups(orderedGroups) }
+                                        }
                                     },
-                                ) { g, _ ->
-                                    val count = groupedVisible.firstOrNull { it.first.id == g.id }?.second?.size ?: 0
+                                ) { module, _ ->
                                     BasicComponent(
-                                        title = g.name,
-                                        summary = tr("account.sort.group_count", count),
+                                        title = module.title,
+                                        summary = module.summary,
                                         endActions = {
                                             Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
                                         },
