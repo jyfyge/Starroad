@@ -71,13 +71,10 @@ object CreditRecommendationEngine {
             val offsetDays = account.repayDate
             if (offsetDays !in 1..120) return null
             val todayMonth = YearMonth.from(today)
-            val billingThisMonth = dateInMonth(todayMonth, billingDay)
-            val billingDate = if (today.isAfter(billingThisMonth)) {
-                dateInMonth(todayMonth.plusMonths(1), billingDay)
-            } else {
-                billingThisMonth
-            }
-            return billingDate.plusDays(offsetDays.toLong())
+            return (-4L..1L)
+                .map { m -> dateInMonth(todayMonth.plusMonths(m), billingDay).plusDays(offsetDays.toLong()) }
+                .filter { !it.isBefore(today) }
+                .minOrNull()
         }
         val repayDay = account.repayDate
         if (repayDay !in 1..31) return null

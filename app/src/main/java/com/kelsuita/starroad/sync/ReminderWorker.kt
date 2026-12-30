@@ -29,6 +29,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Pure reminder eligibility logic (reused by unit tests). */
 object ReminderPlanner {
@@ -116,17 +119,35 @@ object ReminderNotifications {
 object ReminderScheduler {
     private const val WORK_NAME = "starroad_hourly_reminders"
 
-    fun sync(context: Context, settings: ReminderSettings) {
-        ReminderNotifications.ensureChannels(context)
-        val anyEnabled = settings.dailyEnabled || settings.creditRepayEnabled || settings.borrowDueEnabled ||
-            AccountExtrasStore.hasAnyEnabledBalanceAlert(context)
-        val wm = WorkManager.getInstance(context)
-        if (!anyEnabled) {
-            wm.cancelUniqueWork(WORK_NAME)
+    fun sync(context: Context, settings: ReminderSettings, hasAccountExpiryAlert: Boolean? = null) {
+        val appCtx = context.applicationContext
+        ReminderNotifications.ensureChannels(appCtx)
+        val enabledBySettings = settings.dailyEnabled || settings.creditRepayEnabled || settings.borrowDueEnabled ||
+            AccountExtrasStore.hasAnyEnabledBalanceAlert(appCtx)
+        if (enabledBySettings || hasAccountExpiryAlert == true) {
+            enqueue(appCtx)
             return
         }
+        if (hasAccountExpiryAlert == false) {
+            WorkManager.getInstance(appCtx).cancelUniqueWork(WORK_NAME)
+            return
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            val hasExpiry = runCatching {
+                StarroadDatabase.getInstance(appCtx).accountDao().getActiveAccounts()
+                    .any { it.expireDateMs > 0L && it.notifyType > 0 }
+            }.getOrDefault(false)
+            if (hasExpiry) {
+                enqueue(appCtx)
+            } else {
+                WorkManager.getInstance(appCtx).cancelUniqueWork(WORK_NAME)
+            }
+        }
+    }
+
+    private fun enqueue(context: Context) {
         val request = PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.HOURS).build()
-        wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 }
 
@@ -177,7 +198,7 @@ class ReminderWorker(
 
         if (settings.creditRepayEnabled && nowHour >= settings.creditRepayHour) {
             for (acc in accounts) {
-                if (acc.type != 2 || acc.isDeleted != 0 || acc.repayDate !in 1..31) continue
+                if (acc.type != 2 || acc.isDeleted != 0) continue
                 val daysLeft = ReminderPlanner.creditDaysUntilRepay(acc, today) ?: continue
                 val dedupeKey = "last_notified_day_credit_${acc.id}"
                 if (sp.getString(dedupeKey, null) == todayKey) continue
@@ -305,7 +326,24 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_TIME_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED
         ) {
-            ReminderScheduler.sync(context, PreferencesStore(context).reminderSettings())
+            val appCtx = context.applicationContext
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    Languages.attach(appCtx)
+                    val prefs = PreferencesStore(appCtx)
+                    Languages.set(prefs.language())
+                    val settings = prefs.reminderSettings()
+                    val db = StarroadDatabase.getInstance(appCtx)
+                    val hasExpiry = runCatching {
+                        db.accountDao().getActiveAccounts().any { it.expireDateMs > 0L && it.notifyType > 0 }
+                    }.getOrDefault(false)
+                    ReminderScheduler.sync(appCtx, settings, hasAccountExpiryAlert = hasExpiry)
+                    runCatching { QuickRecordNotification.sync(appCtx, db, settings) }
+                } finally {
+                    pending.finish()
+                }
+            }
         }
     }
 }
