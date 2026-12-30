@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowInsetsControllerCompat
@@ -53,6 +54,7 @@ import com.kelsuita.starroad.ui.AppLockGate
 import com.kelsuita.starroad.ui.StarroadThemeHost
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : ComponentActivity() {
     private var resumeTick by mutableIntStateOf(0)
@@ -147,6 +149,19 @@ class MainActivity : ComponentActivity() {
                     WindowInsetsControllerCompat(window, window.decorView).apply {
                         isAppearanceLightStatusBars = !dark
                         isAppearanceLightNavigationBars = !dark
+                    }
+                }
+                val surfaceArgb = MiuixTheme.colorScheme.surface.toArgb()
+                LaunchedEffect(surfaceArgb) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        setTaskDescription(
+                            ActivityManager.TaskDescription.Builder()
+                                .setPrimaryColor(surfaceArgb)
+                                .setBackgroundColor(surfaceArgb)
+                                .setStatusBarColor(surfaceArgb)
+                                .setNavigationBarColor(surfaceArgb)
+                                .build(),
+                        )
                     }
                 }
                 Box(Modifier.fillMaxSize()) {
