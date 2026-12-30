@@ -147,8 +147,9 @@ internal fun ThemeSettingsPage(
                     ),
                 ) {
                     ThemeModePicker(
+                        appearance = appearance,
                         dark = dark,
-                        followSystem = appearance.themeMode == 0,
+                        monetAvailable = monetAvailable,
                         wide = wideLayout,
                         onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
                     )
