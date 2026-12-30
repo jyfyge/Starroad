@@ -145,9 +145,17 @@ internal fun rememberImageCropPicker(
 
 private fun createCropFiles(context: Context, source: Uri, outExt: String): Pair<File, File>? = runCatching {
     val dir = File(context.cacheDir, "cover_crop").apply { mkdirs() }
-    dir.listFiles()?.forEach { it.delete() }
+    val cutoffMs = System.currentTimeMillis() - 10L * 60L * 1000L
+    dir.listFiles()?.forEach { file ->
+        if (file.lastModified() < cutoffMs) file.delete()
+    }
     val stamp = System.currentTimeMillis()
-    val staged = File(dir, "src_$stamp.jpg")
+    val srcExt = when (context.contentResolver.getType(source)?.lowercase()) {
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        else -> "jpg"
+    }
+    val staged = File(dir, "src_$stamp.$srcExt")
     context.contentResolver.openInputStream(source)?.use { input ->
         staged.outputStream().use { out -> input.copyTo(out) }
     } ?: return null

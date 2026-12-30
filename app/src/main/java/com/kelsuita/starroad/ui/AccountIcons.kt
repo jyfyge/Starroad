@@ -504,6 +504,8 @@ internal fun AccountIconBadge(
     )
 }
 
+private val accountIconLru = android.util.LruCache<String, ImageBitmap>(48)
+
 @Composable
 internal fun AccountIconBadge(
     iconName: String?,
@@ -514,8 +516,14 @@ internal fun AccountIconBadge(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val customBitmap by produceState<ImageBitmap?>(initialValue = null, iconName) {
-        value = if (AccountIconRegistry.isCustomImagePath(iconName)) {
+    val cacheKey = if (AccountIconRegistry.isCustomImagePath(iconName)) iconName?.trim() else null
+    val cached = remember(cacheKey) { cacheKey?.let { accountIconLru.get(it) } }
+    val customBitmap by produceState<ImageBitmap?>(initialValue = cached, iconName) {
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        val decoded = if (cacheKey != null) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val file = AccountIconRegistry.resolveCustomIconFile(context, iconName)
@@ -534,6 +542,10 @@ internal fun AccountIconBadge(
         } else {
             null
         }
+        if (decoded != null && cacheKey != null) {
+            accountIconLru.put(cacheKey, decoded)
+        }
+        value = decoded
     }
 
     val bmp = customBitmap
@@ -608,7 +620,7 @@ internal fun AccountIconSpecBadge(
             // Standard brand emblem inside a soft brand-tinted light tile, or a uniform calm dark
             // tile in dark mode.
             val tileBg = if (isDarkSurface) {
-                Color(0xFF2B2D33)
+                MiuixTheme.colorScheme.surfaceContainerHigh
             } else {
                 spec.color.copy(alpha = 0.085f)
             }

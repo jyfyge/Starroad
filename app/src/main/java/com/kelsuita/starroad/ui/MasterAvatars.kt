@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -124,8 +125,8 @@ internal suspend fun saveCustomSquareImage(
         val yOff = (raw.height - minEdge) / 2
         val square = Bitmap.createBitmap(raw, xOff, yOff, minEdge, minEdge)
         val scaled = Bitmap.createScaledBitmap(square, outputSizePx, outputSizePx, true)
-        if (square !== raw) square.recycle()
-        raw.recycle()
+        if (square !== raw && square !== scaled) square.recycle()
+        if (raw !== scaled) raw.recycle()
         val dir = File(context.filesDir, dirName).apply { mkdirs() }
         val fileName = "${prefix}_${System.currentTimeMillis()}.png"
         val out = File(dir, fileName)
@@ -159,6 +160,8 @@ internal fun resolvePrivateImageFile(context: Context, dirName: String, raw: Str
     return null
 }
 
+private val privateImageLru = LruCache<String, ImageBitmap>(64)
+
 @Composable
 internal fun rememberPrivateImageBitmap(
     dirName: String,
@@ -166,8 +169,14 @@ internal fun rememberPrivateImageBitmap(
     maxDimPx: Int = 220,
 ): ImageBitmap? {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, dirName, raw) {
-        value = withContext(Dispatchers.IO) {
+    val cacheKey = if (!raw.isNullOrBlank()) "$dirName|$raw|$maxDimPx" else null
+    val cached = remember(cacheKey) { cacheKey?.let { privateImageLru.get(it) } }
+    val bitmap by produceState<ImageBitmap?>(initialValue = cached, dirName, raw, maxDimPx) {
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        val decoded = withContext(Dispatchers.IO) {
             runCatching {
                 val file = resolvePrivateImageFile(context, dirName, raw) ?: return@runCatching null
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -181,6 +190,10 @@ internal fun rememberPrivateImageBitmap(
                 )?.asImageBitmap()
             }.getOrNull()
         }
+        if (decoded != null && cacheKey != null) {
+            privateImageLru.put(cacheKey, decoded)
+        }
+        value = decoded
     }
     return bitmap
 }
@@ -330,7 +343,7 @@ internal fun ShopAvatarBadge(
         )
         return
     }
-    val ch = name.trim().firstOrNull()?.uppercase() ?: "无"
+    val ch = name.trim().firstOrNull()?.uppercase() ?: com.kelsuita.starroad.data.tr("common.none")
     val color = shopAvatarColors[(name.hashCode() and 0x7FFFFFFF) % shopAvatarColors.size]
     Box(
         modifier = modifier
