@@ -1,15 +1,9 @@
 package com.kelsuita.starroad
 
-import android.os.Build
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -55,22 +49,6 @@ internal fun RootBackCoordinator(
     } else {
         BackHandler(enabled = interceptActive || rootBackEnabled) {
             if (interceptor?.intercept() != true) handleRootBack()
-        }
-    }
-
-    if (!systemPredictiveBack && !appearance.predictiveBackEnabled && !backDialogsOpen && activity != null &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    ) {
-        val onBack by rememberUpdatedState<() -> Unit> {
-            if (backStackSize > 1) onPopRoute() else handleRootBack()
-        }
-        DisposableEffect(activity, backStackSize, pagerState.settledPage) {
-            val dispatcher = activity.onBackInvokedDispatcher
-            val callback = OnBackInvokedCallback {
-                if (interceptor?.intercept() != true) onBack()
-            }
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-            onDispose { dispatcher.unregisterOnBackInvokedCallback(callback) }
         }
     }
 }

@@ -65,6 +65,7 @@ internal fun StarroadBackPreview(activity: ComponentActivity, enabled: Boolean =
 
             override fun onBackInvoked() {
                 animation?.cancel()
+                if (!active) return
                 active = false
                 input.backCompleted()
             }
