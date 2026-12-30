@@ -159,8 +159,9 @@ internal fun DetailSearchPage(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
@@ -207,14 +208,7 @@ internal fun DetailSearchPage(
                 },
             )
         },
-        bottomBar = {
-            DetailBatchActionBar(
-                items = batchActions.barItems,
-                moreItems = batchActions.moreItems,
-                backdrop = if (blurActive) pageBackdrop else null,
-                visible = batchState.selectionMode,
-            )
-        },
+        bottomBar = {},
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -408,6 +402,14 @@ internal fun DetailSearchPage(
                 }
             }
         }
+        }
+        DetailBatchActionBar(
+            items = batchActions.barItems,
+            moreItems = batchActions.moreItems,
+            backdrop = if (blurActive) pageBackdrop else null,
+            visible = batchState.selectionMode,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 
     AppDialog(
@@ -461,7 +463,6 @@ internal fun DetailSearchPage(
 
     DetailBatchOverlays(
         state = batchState,
-        actionSet = batchActions,
         detailRepository = detailRepository,
         books = books,
         accounts = accounts,

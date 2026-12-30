@@ -421,8 +421,9 @@ internal fun CalendarPage(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
@@ -463,7 +464,7 @@ internal fun CalendarPage(
             )
         },
         floatingActionButton = {
-            if (!batchState.selectionMode) {
+            DetailBatchFabReveal(visible = !batchState.selectionMode) {
                 FloatingActionButton(
                     onClick = {
                         onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
@@ -474,14 +475,7 @@ internal fun CalendarPage(
                 }
             }
         },
-        bottomBar = {
-            DetailBatchActionBar(
-                items = batchActions.barItems,
-                moreItems = batchActions.moreItems,
-                backdrop = if (blurActive) pageBackdrop else null,
-                visible = batchState.selectionMode,
-            )
-        },
+        bottomBar = {},
     ) { innerPadding ->
         val navBottom = navBarBottomPadding()
         val topPad = innerPadding.calculateTopPadding()
@@ -535,6 +529,14 @@ internal fun CalendarPage(
                 }
             }
         }
+        }
+        DetailBatchActionBar(
+            items = batchActions.barItems,
+            moreItems = batchActions.moreItems,
+            backdrop = if (blurActive) pageBackdrop else null,
+            visible = batchState.selectionMode,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 
     AppDialog(
@@ -592,7 +594,6 @@ internal fun CalendarPage(
 
     DetailBatchOverlays(
         state = batchState,
-        actionSet = batchActions,
         detailRepository = detailRepository,
         books = books,
         accounts = accounts,
