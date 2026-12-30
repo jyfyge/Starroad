@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +36,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
@@ -247,7 +250,10 @@ internal fun CategoryPickerSheet(
         null
     } else {
         {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (LocalSheetGlass.current) 8.dp else 0.dp),
+            ) {
                 SheetIconAction(
                     icon = if (showSearch) iconClose else iconSearch,
                     contentDescription = tr("picker.category.search"),
@@ -643,12 +649,13 @@ internal fun AccountPickerSheet(
     val scope = rememberCoroutineScope()
     val searchState = rememberTextFieldState()
     val newAccNameState = rememberTextFieldState()
-    var newAccType by remember { mutableIntStateOf(0) }
-    var newAccCurrencyId by remember { mutableIntStateOf(defaultCurrencyId) }
-    var showAddAccount by remember { mutableStateOf(false) }
-    var layoutStyle by remember { mutableIntStateOf(0) } // 0 = STYLE_SINGLE, 1 = STYLE_GROUP
-    var multiModeIndex by remember { mutableIntStateOf(0) } // 0 = Single, 1 = Multi
-    var activeGroupKey by remember { mutableStateOf(0L) }
+    var newAccType by rememberSaveable { mutableIntStateOf(0) }
+    var newAccCurrencyId by rememberSaveable { mutableIntStateOf(defaultCurrencyId) }
+    var showAddAccount by rememberSaveable { mutableStateOf(false) }
+    var creatingAccount by remember { mutableStateOf(false) }
+    var layoutStyle by rememberSaveable { mutableIntStateOf(0) } // 0 = STYLE_SINGLE, 1 = STYLE_GROUP
+    var multiModeIndex by rememberSaveable { mutableIntStateOf(0) } // 0 = Single, 1 = Multi
+    var activeGroupKey by rememberSaveable { mutableLongStateOf(0L) }
     val expandedMap = remember { mutableStateMapOf<Long, Boolean>() }
     var multiSelected by remember { mutableStateOf(initialMulti) }
     var multiError by remember { mutableStateOf("") }
@@ -657,11 +664,11 @@ internal fun AccountPickerSheet(
     var allocError by remember { mutableStateOf("") }
     LaunchedEffect(allocationTarget) { allocError = "" }
 
-    val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
+    val multiCurrencyCode = currencies[defaultCurrencyId]?.code ?: "CNY"
+    var wasShown by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(show) {
-        if (show) {
+        if (show && !wasShown) {
             searchState.setTextAndPlaceCursorAtEnd("")
             multiModeIndex = if (canMulti && initialMulti.size >= 2) 1 else 0
             multiSelected = initialMulti
@@ -669,6 +676,7 @@ internal fun AccountPickerSheet(
             showAddAccount = false
             newAccCurrencyId = defaultCurrencyId
         }
+        wasShown = show
     }
 
     val query = searchState.text.toString().trim().lowercase()
@@ -733,13 +741,15 @@ internal fun AccountPickerSheet(
         title = tr("picker.account.title"),
         onDismissRequest = onDismiss,
         endAction = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (LocalSheetGlass.current) 8.dp else 0.dp),
+            ) {
                 SheetIconAction(
                     icon = if (layoutStyle == 0) iconGridView else iconListView,
                     contentDescription = tr(if (layoutStyle == 0) "picker.account.layout_split" else "picker.account.layout_single"),
                     onClick = { layoutStyle = if (layoutStyle == 0) 1 else 0 },
                 )
-                Spacer(Modifier.width(4.dp))
                 SheetIconAction(
                     icon = if (amountsHidden) iconHide else iconShow,
                     contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
@@ -785,7 +795,8 @@ internal fun AccountPickerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .overScrollHorizontal()
+                        .horizontalScroll(rememberScrollState(), overscrollEffect = null),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -799,7 +810,7 @@ internal fun AccountPickerSheet(
                         multiSelected.forEach { alloc ->
                             val acc = accounts.firstOrNull { it.id == alloc.accountId } ?: return@forEach
                             ActionCapsule(
-                                label = "${acc.name} ${Money.format(alloc.amountCents)}",
+                                label = "${acc.name} ${Money.format(alloc.amountCents, multiCurrencyCode)}",
                                 selected = true,
                                 trailingIcon = iconClose,
                                 onClick = {
@@ -1002,7 +1013,7 @@ internal fun AccountPickerSheet(
         summary = if (displayTargetAcc != null) {
             val remaining = (totalAmountCents - multiSelected.filter { it.accountId != displayTargetAcc.id }.sumOf { it.amountCents })
                 .coerceAtLeast(0L)
-            tr("picker.account.multi_amount_hint", displayTargetAcc.name, Money.format(remaining))
+            tr("picker.account.multi_amount_hint", displayTargetAcc.name, Money.format(remaining, multiCurrencyCode))
         } else {
             null
         },
@@ -1059,52 +1070,61 @@ internal fun AccountPickerSheet(
         )
         Spacer(Modifier.height(10.dp))
         SheetCard(insideMargin = PaddingValues(0.dp)) {
-            AppDropdownPreference(
-                title = tr("picker.account.add_type"),
-                items = addTypeOptions.map { it.second },
-                selectedIndex = addTypeOptions.indexOfFirst { it.first == newAccType }.coerceAtLeast(0),
-                onSelectedIndexChange = { idx ->
-                    addTypeOptions.getOrNull(idx)?.let { newAccType = it.first }
-                },
-            )
-            if (addCurrencyOptions.isNotEmpty()) {
+            CompositionLocalProvider(LocalModalBackdrop provides null) {
                 AppDropdownPreference(
-                    title = tr("picker.account.add_currency"),
-                    items = addCurrencyOptions.map { "${it.name} (${it.code})" },
-                    selectedIndex = addCurrencyOptions.indexOfFirst { it.id.toInt() == newAccCurrencyId }.coerceAtLeast(0),
+                    title = tr("picker.account.add_type"),
+                    items = addTypeOptions.map { it.second },
+                    selectedIndex = addTypeOptions.indexOfFirst { it.first == newAccType }.coerceAtLeast(0),
                     onSelectedIndexChange = { idx ->
-                        addCurrencyOptions.getOrNull(idx)?.let { newAccCurrencyId = it.id.toInt() }
+                        addTypeOptions.getOrNull(idx)?.let { newAccType = it.first }
                     },
                 )
+                if (addCurrencyOptions.isNotEmpty()) {
+                    AppDropdownPreference(
+                        title = tr("picker.account.add_currency"),
+                        items = addCurrencyOptions.map { "${it.name} (${it.code})" },
+                        selectedIndex = addCurrencyOptions.indexOfFirst { it.id.toInt() == newAccCurrencyId }.coerceAtLeast(0),
+                        onSelectedIndexChange = { idx ->
+                            addCurrencyOptions.getOrNull(idx)?.let { newAccCurrencyId = it.id.toInt() }
+                        },
+                    )
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
             onDismiss = { showAddAccount = false },
+            confirmEnabled = !creatingAccount,
             onConfirm = {
+                if (creatingAccount) return@DialogActionRow
                 val name = newAccNameState.text.toString().trim()
                 val repo = masterRepo ?: return@DialogActionRow
                 if (name.isEmpty()) {
                     onShowNotice(tr("account.edit.name_required"))
                     return@DialogActionRow
                 }
+                creatingAccount = true
                 scope.launch {
-                    val base = AccountEntity(
-                        name = name,
-                        type = newAccType,
-                        currencyId = newAccCurrencyId,
-                    )
-                    val id = repo.saveAccount(base, 0L, bookId)
-                    if (id > 0L) {
-                        val saved = base.copy(id = id)
-                        showAddAccount = false
-                        onShowNotice(tr("common.saved"))
-                        if (onAccountCreated != null) {
-                            onAccountCreated(saved)
-                            onDismiss()
-                        } else {
-                            handleAccountClick(saved)
+                    try {
+                        val base = AccountEntity(
+                            name = name,
+                            type = newAccType,
+                            currencyId = newAccCurrencyId,
+                        )
+                        val id = repo.saveAccount(base, 0L, bookId)
+                        if (id > 0L) {
+                            val saved = base.copy(id = id)
+                            showAddAccount = false
+                            onShowNotice(tr("common.saved"))
+                            if (onAccountCreated != null) {
+                                onAccountCreated(saved)
+                                onDismiss()
+                            } else {
+                                handleAccountClick(saved)
+                            }
                         }
+                    } finally {
+                        creatingAccount = false
                     }
                 }
             },
