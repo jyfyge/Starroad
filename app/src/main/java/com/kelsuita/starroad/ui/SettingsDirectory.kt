@@ -432,6 +432,13 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                         flashKey = "detail_style.icon_center_vertical",
                     ),
                     SettingsItemSpec(
+                        key = "detail_style.tag_beside_category",
+                        titleKey = "detail_style.tag_beside_category",
+                        keywordsKey = "settings.search.detail_style.tag_beside_category",
+                        flashKey = "detail_style.tag_beside_category",
+                        visibleWhen = { _, f -> f.tag },
+                    ),
+                    SettingsItemSpec(
                         key = "theme.short_date",
                         titleKey = "theme.short_date",
                         keywordsKey = "settings.search.theme.short_date",

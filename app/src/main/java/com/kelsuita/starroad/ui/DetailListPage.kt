@@ -1317,7 +1317,7 @@ internal fun DetailListRow(
     val showCycleIcon = detail.source == 3
     val showImageMaskIcon = imagePaths.isNotEmpty() && !style.showImage
     val hasBorrowDue = detail.detailType == 3 && detail.borrowDateMs > 0L
-    val hasMetaLabels = tagList.isNotEmpty() ||
+    val hasMetaLabels = (!style.tagBesideCategory && tagList.isNotEmpty()) ||
         hasBorrowDue ||
         detail.bx == 1 ||
         detail.bx == 2 ||
@@ -1388,6 +1388,14 @@ internal fun DetailListRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (style.tagBesideCategory) {
+                        tagList.forEach { tag ->
+                            DetailMetaPill(
+                                text = "#$tag",
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     if (hasPreferential) {
                         DetailMetaPill(
                             text = tr(
@@ -1481,11 +1489,13 @@ internal fun DetailListRow(
                             color = SettingsAccents.Orange,
                         )
                     }
-                    tagList.forEach { tag ->
-                        DetailMetaPill(
-                            text = "#$tag",
-                            color = MiuixTheme.colorScheme.primary,
-                        )
+                    if (!style.tagBesideCategory) {
+                        tagList.forEach { tag ->
+                            DetailMetaPill(
+                                text = "#$tag",
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
                     }
                     if (detail.bx == 1 || detail.bx == 2) {
                         ReimbursementStatusBadge(bx = detail.bx)
@@ -1676,6 +1686,7 @@ private fun DetailMetaPill(
             ),
             color = color,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
