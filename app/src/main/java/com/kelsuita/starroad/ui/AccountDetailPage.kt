@@ -256,7 +256,14 @@ internal fun AccountDetailPage(
         var inflow = 0L
         var outflow = 0L
         for (d in relatedDetails) {
-            if (d.isPre != 0 || d.detailType == 4) continue
+            if (d.isPre != 0) continue
+            if (d.detailType == 4) {
+                if (d.source == 5 && d.accountId == account.id) {
+                    if (d.accountAmountCents >= 0L) inflow += d.accountAmountCents
+                    else outflow += -d.accountAmountCents
+                }
+                continue
+            }
             if (d.accountId == account.id) {
                 when (d.detailType) {
                     1 -> inflow += d.accountAmountCents
@@ -285,20 +292,38 @@ internal fun AccountDetailPage(
     val creditShare = remember(account, allAccounts, balances) {
         AccountLinkRules.computeCreditShare(account, allAccounts, balances)
     }
-    val monthRange = remember(monthStart) { DatePeriods.monthRange(System.currentTimeMillis(), monthStart) }
-    val monthSummary = remember(relatedDetails, monthRange) {
-        DetailFilterEngine.summarize(relatedDetails.filter { monthRange.contains(it.timeMs) })
-    }
-    val yearMonthGroups = remember(relatedDetails) { DetailFilterEngine.groupByMonth(relatedDetails) }
-    val selectedSummary = remember(relatedDetails, selectedIds) {
-        if (selectedIds.isEmpty()) 0L
-        else relatedDetails.filter { it.id in selectedIds }.sumOf { d ->
-            when (d.detailType) {
-                0 -> -kotlin.math.abs(d.amountCents)
-                1 -> kotlin.math.abs(d.amountCents)
-                else -> d.amountCents
+    fun accountDeltaCents(d: DetailEntity): Long {
+        var delta = 0L
+        if (d.accountId == account.id) {
+            delta += when (d.detailType) {
+                1, 4 -> d.accountAmountCents
+                0, 2, 3 -> -d.accountAmountCents
+                else -> 0L
             }
         }
+        if (d.detailType in 2..3 && d.account2Id == account.id) {
+            delta += d.accountAmount2Cents
+        }
+        return delta
+    }
+    val monthRange = remember(monthStart) { DatePeriods.monthRange(System.currentTimeMillis(), monthStart) }
+    val (monthIncomeAccCents, monthExpenseAccCents) = remember(relatedDetails, monthRange, account.id) {
+        var inc = 0L
+        var exp = 0L
+        for (d in relatedDetails) {
+            if (!monthRange.contains(d.timeMs) || d.isPre != 0 || d.isNotInclude != 0) continue
+            if (d.detailType == 4 && d.source != 5) continue
+            val delta = accountDeltaCents(d)
+            if (delta > 0L) inc += delta else if (delta < 0L) exp += -delta
+        }
+        inc to exp
+    }
+    val yearMonthGroups = remember(relatedDetails) { DetailFilterEngine.groupByMonth(relatedDetails) }
+    val memberNames = remember(members) { members.associate { it.id to it.name } }
+    val accountNames = rememberAccountNames(allAccounts)
+    val selectedSummary = remember(relatedDetails, selectedIds, account.id) {
+        if (selectedIds.isEmpty()) 0L
+        else relatedDetails.filter { it.id in selectedIds }.sumOf { d -> accountDeltaCents(d) }
     }
     val batchBarItems = remember(Languages.current) {
         listOf(
@@ -1176,12 +1201,12 @@ internal fun AccountDetailPage(
                                 Text(tr("account.detail.month_summary"), style = MiuixTheme.textStyles.body2)
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = "+${Money.format(monthSummary.incomeCents, accCode, showSymbol = false, hidden = amountsHidden)}",
+                                        text = "+${Money.format(monthIncomeAccCents, accCode, showSymbol = false, hidden = amountsHidden)}",
                                         color = incomeColor(),
                                         style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                                     )
                                     Text(
-                                        text = "-${Money.format(monthSummary.expenseCents, accCode, showSymbol = false, hidden = amountsHidden)}",
+                                        text = "-${Money.format(monthExpenseAccCents, accCode, showSymbol = false, hidden = amountsHidden)}",
                                         color = expenseColor(),
                                         style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                                     )
@@ -1212,6 +1237,17 @@ internal fun AccountDetailPage(
                                 insideMargin = PaddingValues(0.dp),
                                 showDividers = showDetailDividers,
                             ) {
+                                val (groupAccInc, groupAccExp) = remember(group.items, account.id) {
+                                    var inc = 0L
+                                    var exp = 0L
+                                    for (d in group.items) {
+                                        if (d.isPre != 0 || d.isNotInclude != 0) continue
+                                        if (d.detailType == 4 && d.source != 5) continue
+                                        val delta = accountDeltaCents(d)
+                                        if (delta > 0L) inc += delta else if (delta < 0L) exp += -delta
+                                    }
+                                    inc to exp
+                                }
                                 BasicComponent(
                                     modifier = Modifier.semantics {
                                         if (expanded) collapse { expandedGroups[group.key] = false; true }
@@ -1220,8 +1256,8 @@ internal fun AccountDetailPage(
                                     title = tr("detail.list.group_month_label", group.year, group.month ?: 1),
                                     summary = tr(
                                         "detail.list.day_summary",
-                                        Money.format(group.incomeCents, accCode, showSymbol = false, hidden = amountsHidden),
-                                        Money.format(group.expenseCents, accCode, showSymbol = false, hidden = amountsHidden),
+                                        Money.format(groupAccInc, accCode, showSymbol = false, hidden = amountsHidden),
+                                        Money.format(groupAccExp, accCode, showSymbol = false, hidden = amountsHidden),
                                     ),
                                     onClick = { expandedGroups[group.key] = !expanded },
                                     endActions = {
@@ -1232,8 +1268,6 @@ internal fun AccountDetailPage(
                                     },
                                 )
                                 MiuixExpandableContent(expanded = expanded, showDividers = showDetailDividers) {
-                                    val memberNames = remember(members) { members.associate { it.id to it.name } }
-                                    val accountNames = rememberAccountNames(allAccounts)
                                     group.items.forEachIndexed { _, d ->
                                         val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                         DetailListRow(
@@ -1585,15 +1619,19 @@ internal fun AccountDetailPage(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(text = "-1月", onClick = { shiftExpire(Calendar.MONTH, -1) }, modifier = Modifier.weight(1f))
-                TextButton(text = "+1月", onClick = { shiftExpire(Calendar.MONTH, 1) }, modifier = Modifier.weight(1f))
-                TextButton(text = "-1年", onClick = { shiftExpire(Calendar.YEAR, -1) }, modifier = Modifier.weight(1f))
-                TextButton(text = "+1年", onClick = { shiftExpire(Calendar.YEAR, 1) }, modifier = Modifier.weight(1f))
+                TextButton(text = tr("account.detail.shift_month_minus"), onClick = { shiftExpire(Calendar.MONTH, -1) }, modifier = Modifier.weight(1f))
+                TextButton(text = tr("account.detail.shift_month_plus"), onClick = { shiftExpire(Calendar.MONTH, 1) }, modifier = Modifier.weight(1f))
+                TextButton(text = tr("account.detail.shift_year_minus"), onClick = { shiftExpire(Calendar.YEAR, -1) }, modifier = Modifier.weight(1f))
+                TextButton(text = tr("account.detail.shift_year_plus"), onClick = { shiftExpire(Calendar.YEAR, 1) }, modifier = Modifier.weight(1f))
             }
             Button(
                 onClick = {
                     scope.launch {
                         masterRepo.updateAccountExpire(account.id, expireDateDraftMs, expireShowOnlyDraft)
+                        com.kelsuita.starroad.sync.ReminderScheduler.sync(
+                            context,
+                            com.kelsuita.starroad.data.PreferencesStore(context).reminderSettings(),
+                        )
                         showExpireSheet = false
                         onShowNotice(tr("common.saved"))
                     }
@@ -1627,7 +1665,7 @@ internal fun AccountDetailPage(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (hasRepayMark) {
-                TextButton(
+                DialogTextButton(
                     text = tr("account.detail.repay_mark_clear"),
                     onClick = {
                         AccountExtrasStore.saveRepayMarkMs(context, account.id, 0L)
