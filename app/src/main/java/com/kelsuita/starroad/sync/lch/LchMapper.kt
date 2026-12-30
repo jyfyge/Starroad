@@ -1041,6 +1041,7 @@ object LchMapper {
         val configMap = DatabaseSeeder.defaultConfigEntries()
             .associate { it.key to it.value }
             .toMutableMap()
+        configMap[DatabaseSeeder.KEY_DEFAULT_BOOK_SEEDED] = "1"
 
         var validBookId = activeBookIds.minOrNull() ?: 1L
         if (configRow != null) {

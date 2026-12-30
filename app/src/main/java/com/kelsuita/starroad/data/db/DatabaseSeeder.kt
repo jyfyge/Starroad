@@ -57,9 +57,11 @@ object DatabaseSeeder {
             db.currencyDao().deleteMisplacedCnyRows()
             db.currencyDao().insertIgnoreAllPreservingIds(builtInCurrencies())
 
-            val existingBook = db.bookDao().getById(1L)
+            val existingBooks = db.bookDao().getAll()
+            val existingBookOne = existingBooks.firstOrNull { it.id == 1L }
             val defaultBookSeeded = db.appConfigDao().get(KEY_DEFAULT_BOOK_SEEDED) == "1"
-            if (existingBook == null && !defaultBookSeeded) {
+            val seededBookOneNow = existingBooks.isEmpty() && !defaultBookSeeded
+            if (seededBookOneNow) {
                 db.bookDao().insertIgnore(
                     BookEntity(
                         id = 1L,
@@ -74,11 +76,12 @@ object DatabaseSeeder {
                 db.appConfigDao().put(AppConfigEntity(KEY_DEFAULT_BOOK_SEEDED, "1"))
             }
 
-            val bookOneExists = existingBook != null || !defaultBookSeeded
+            val bookOneExists = existingBookOne != null || seededBookOneNow
             if (bookOneExists && db.memberDao().countForBook(1L) == 0) {
+                val nextMemberId = if (existingBooks.isEmpty()) 1L else (db.memberDao().getAll().maxOfOrNull { it.id } ?: 0L) + 1L
                 db.memberDao().insertIgnore(
                     MemberEntity(
-                        id = 1L,
+                        id = nextMemberId,
                         bookId = 1L,
                         name = tr("common.default_member"),
                         isDefault = 1,
@@ -95,7 +98,13 @@ object DatabaseSeeder {
                         db.categoryDao().deleteSmallByBook(1L)
                         db.categoryDao().deleteBigByBook(1L)
                     }
-                    val (bigList, smallList) = defaultCategoriesForBook(bookId = 1L)
+                    val startBigId = (db.categoryDao().getAllBig().maxOfOrNull { it.id } ?: 0L) + 1L
+                    val startSmallId = (db.categoryDao().getAllSmall().maxOfOrNull { it.id } ?: 0L) + 1L
+                    val (bigList, smallList) = defaultCategoriesForBook(
+                        bookId = 1L,
+                        startBigId = startBigId,
+                        startSmallId = startSmallId,
+                    )
                     db.categoryDao().insertBigAll(bigList)
                     db.categoryDao().insertSmallAll(smallList)
                 }
