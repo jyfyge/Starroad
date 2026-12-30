@@ -390,19 +390,7 @@ private fun AboutSurfaceCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shaderBg = remember { isRuntimeShaderSupported() }
     val scheme = MiuixTheme.colorScheme
-    val isDark = scheme.surface.luminance() < 0.5f
-    val translucentColors = if (shaderBg) {
-        val fill = if (isDark) {
-            scheme.onSurfaceContainer.copy(alpha = 0.08f)
-        } else {
-            scheme.surfaceContainer.copy(alpha = 0.42f)
-        }
-        CardDefaults.defaultColors(color = fill)
-    } else {
-        CardDefaults.defaultColors()
-    }
     if (blurActive) {
         if (onClick != null) {
             GlassCard(
@@ -427,7 +415,7 @@ private fun AboutSurfaceCard(
                 modifier = modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),
-                colors = translucentColors,
+                colors = CardDefaults.defaultColors(),
                 pressFeedbackType = PressFeedbackType.Sink,
                 showIndication = true,
                 onClick = onClick,
@@ -438,7 +426,7 @@ private fun AboutSurfaceCard(
                 modifier = modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),
-                colors = translucentColors,
+                colors = CardDefaults.defaultColors(),
                 content = content,
             )
         }

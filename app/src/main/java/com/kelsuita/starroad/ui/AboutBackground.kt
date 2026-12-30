@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -278,9 +280,13 @@ internal fun AboutBackground(
     val painter = remember { AboutBgPainter() }
     val preset = remember(deviceType, isDarkTheme) { AboutBgConfigs.get(deviceType, isDarkTheme) }
     val colorStage = remember { Animatable(0f) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    val playing = dynamicBackground && resumed
 
-    LaunchedEffect(dynamicBackground, preset) {
-        if (!dynamicBackground) return@LaunchedEffect
+    LaunchedEffect(playing, preset) {
+        if (!playing) return@LaunchedEffect
         val animatesColors = preset.colors1 !== preset.colors2 || preset.colors2 !== preset.colors3
         if (!animatesColors) return@LaunchedEffect
 
@@ -302,7 +308,7 @@ internal fun AboutBackground(
             deviceType = deviceType,
             isDarkTheme = isDarkTheme,
             surface = surface,
-            playing = dynamicBackground,
+            playing = playing,
             colorStage = { colorStage.value },
             alpha = alpha,
         ),
