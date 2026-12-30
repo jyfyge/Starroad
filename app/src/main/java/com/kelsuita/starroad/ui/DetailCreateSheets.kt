@@ -1,7 +1,6 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +71,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -752,9 +752,9 @@ internal fun DetailTagPickerSheet(
         onDismissRequest = onDismiss,
         startAction = if (onOpenTagManage != null) {
             {
-                SheetTextAction(
-                    text = tr("picker.tag.manage"),
+                SheetIconAction(
                     icon = iconSettings,
+                    contentDescription = tr("picker.tag.manage"),
                     onClick = {
                         onDismiss()
                         onOpenTagManage()
@@ -764,18 +764,24 @@ internal fun DetailTagPickerSheet(
         } else {
             null
         },
-        endAction = if (multiSelect && draftIds.isNotEmpty()) {
+        endAction = if (masterRepo != null) {
             {
-                SheetTextAction(
-                    text = tr("detail.tag.clear"),
-                    icon = iconClose,
-                    onClick = { draftIds = emptyList() },
+                SheetIconAction(
+                    icon = iconAdd,
+                    contentDescription = tr("detail.picker.add_tag"),
+                    onClick = {
+                        newNameState.setTextAndPlaceCursorAtEnd(query)
+                        newTagColor = 1
+                        newTagGroupId = defaultGroupId
+                        showAddDialog = true
+                    },
                 )
             }
         } else {
             null
         },
     ) { p ->
+        val chipUnselectedBg = MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -783,10 +789,10 @@ internal fun DetailTagPickerSheet(
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
-                    top = p.calculateTopPadding() + 8.dp,
+                    top = p.calculateTopPadding() + 6.dp,
                     bottom = p.calculateBottomPadding() + 16.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (tags.isNotEmpty()) {
                 SheetTextField(
@@ -794,14 +800,6 @@ internal fun DetailTagPickerSheet(
                     label = tr("picker.tag.search_hint"),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = iconSearch,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    },
                     trailingIcon = if (query.isNotEmpty()) {
                         {
                             IconButton(
@@ -822,124 +820,17 @@ internal fun DetailTagPickerSheet(
                 )
             }
 
-            // Quick utility pills: No tag + Add new tag + multi-select count badge
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val noneSelected = activeSelected.isEmpty()
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (noneSelected) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (noneSelected) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            shape = CircleShape,
-                        )
-                        .clickable {
-                            if (multiSelect) {
-                                draftIds = emptyList()
-                            } else {
-                                onConfirm(emptyList())
-                                onDismiss()
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    if (noneSelected) {
-                        Icon(
-                            imageVector = iconOk,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MiuixTheme.colorScheme.onPrimary,
-                        )
-                    }
-                    Text(
-                        text = tr("detail.tag.none"),
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = if (noneSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (noneSelected) MiuixTheme.colorScheme.onPrimary
-                        else MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (masterRepo != null) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.10f))
-                            .border(
-                                width = 1.dp,
-                                color = MiuixTheme.colorScheme.primary.copy(alpha = 0.32f),
-                                shape = CircleShape,
-                            )
-                            .clickable {
-                                newNameState.setTextAndPlaceCursorAtEnd(query)
-                                newTagColor = 1
-                                newTagGroupId = defaultGroupId
-                                showAddDialog = true
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = iconAdd,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = tr("detail.picker.add_tag"),
-                            style = MiuixTheme.textStyles.footnote1,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                if (multiSelect && draftIds.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = tr("picker.tag.selected_count", draftIds.size),
-                            style = MiuixTheme.textStyles.footnote1,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onPrimaryContainer,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            // Grouped pill-chip sections (Xiaoxing-aligned)
+            // Grouped pill-chip sections (Xiaoxing-aligned, Miuix squircle style)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .overScrollVertical()
                     .verticalScroll(rememberScrollState(), overscrollEffect = null),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (groupedSections.isEmpty()) {
-                    SheetCard(insideMargin = PaddingValues(vertical = 24.dp, horizontal = 16.dp)) {
+                    SheetCard(insideMargin = PaddingValues(vertical = 28.dp, horizontal = 16.dp)) {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center,
@@ -957,32 +848,20 @@ internal fun DetailTagPickerSheet(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = group.name,
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = groupTags.size.toString(),
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
-                                )
-                            }
-                            SheetCard(insideMargin = PaddingValues(12.dp)) {
+                            Text(
+                                text = group.name,
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = FontWeight.Medium,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                            SheetCard(insideMargin = PaddingValues(14.dp)) {
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     groupTags.forEach { tag ->
                                         val checked = tag.id in activeSelected
@@ -990,17 +869,8 @@ internal fun DetailTagPickerSheet(
                                         val onTagColor = TagColorPalette.onColor(tag.color)
                                         Row(
                                             modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (checked) tagColor
-                                                    else tagColor.copy(alpha = 0.11f),
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (checked) tagColor
-                                                    else tagColor.copy(alpha = 0.28f),
-                                                    shape = CircleShape,
-                                                )
+                                                .squircleClip(12.dp)
+                                                .background(if (checked) tagColor else chipUnselectedBg)
                                                 .clickable {
                                                     if (multiSelect) {
                                                         draftIds = if (tag.id in draftIds) draftIds - tag.id else draftIds + tag.id
@@ -1009,7 +879,7 @@ internal fun DetailTagPickerSheet(
                                                         onDismiss()
                                                     }
                                                 }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
@@ -1023,14 +893,14 @@ internal fun DetailTagPickerSheet(
                                             } else {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(8.dp)
+                                                        .size(7.dp)
                                                         .clip(CircleShape)
                                                         .background(tagColor),
                                                 )
                                             }
                                             Text(
                                                 text = tag.name,
-                                                style = MiuixTheme.textStyles.footnote1,
+                                                style = MiuixTheme.textStyles.body2,
                                                 fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
                                                 color = if (checked) onTagColor else MiuixTheme.colorScheme.onSurface,
                                                 maxLines = 1,
@@ -1046,23 +916,43 @@ internal fun DetailTagPickerSheet(
             }
 
             if (multiSelect) {
-                Button(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TextButton(
+                        text = tr("detail.tag.clear"),
+                        enabled = draftIds.isNotEmpty(),
+                        onClick = { draftIds = emptyList() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = {
+                            onConfirm(draftIds)
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = if (draftIds.isNotEmpty()) {
+                                tr("picker.tag.confirm_count", draftIds.size)
+                            } else {
+                                tr("common.confirm")
+                            },
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+            } else if (activeSelected.isNotEmpty()) {
+                TextButton(
+                    text = tr("detail.tag.none"),
                     onClick = {
-                        onConfirm(draftIds)
+                        onConfirm(emptyList())
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = if (draftIds.isNotEmpty()) {
-                            tr("picker.tag.confirm_count", draftIds.size)
-                        } else {
-                            tr("common.confirm")
-                        },
-                        color = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
+                )
             }
         }
     }
@@ -1102,18 +992,18 @@ internal fun DetailTagPickerSheet(
                         val selected = group.id == newTagGroupId
                         Row(
                             modifier = Modifier
-                                .clip(CircleShape)
+                                .squircleClip(12.dp)
                                 .background(
                                     if (selected) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.75f),
+                                    else MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
                                 )
                                 .clickable { newTagGroupId = group.id }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = group.name,
-                                style = MiuixTheme.textStyles.footnote1,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                                 color = if (selected) MiuixTheme.colorScheme.onPrimary
                                 else MiuixTheme.colorScheme.onSurface,
