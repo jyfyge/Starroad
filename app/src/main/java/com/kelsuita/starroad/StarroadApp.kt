@@ -398,7 +398,6 @@ internal fun StarroadApp(
     var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var moreSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var homeBatchSelection by remember { mutableStateOf(false) }
-    var rootNavBarHeight by remember { mutableStateOf(0.dp) }
     var settingsRootFromFlattenedTab by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(
@@ -997,7 +996,7 @@ internal fun StarroadApp(
                                 state = pagerState,
                                 beyondViewportPageCount = 0,
                                 overscrollEffect = null,
-                                userScrollEnabled = !navBarInteracting && !moreSearchExpanded &&
+                                userScrollEnabled = !navBarInteracting && !moreSearchExpanded && !homeBatchSelection &&
                                     pagerMode == PagerInterceptionMode.Native,
                                 flingBehavior = pagerFlingBehavior,
                                 pageNestedScrollConnection = if (pagerMode == PagerInterceptionMode.CrossAxis) {
@@ -1011,7 +1010,7 @@ internal fun StarroadApp(
                                         pagerState = pagerState,
                                         flingBehavior = pagerFlingBehavior,
                                         mode = pagerMode,
-                                        enabled = !navBarInteracting && !moreSearchExpanded,
+                                        enabled = !navBarInteracting && !moreSearchExpanded && !homeBatchSelection,
                                     )
                                     .then(
                                         if (blurActive && !wideLayout) {
@@ -1246,11 +1245,21 @@ internal fun StarroadApp(
                         if (wideLayout) {
                             pagerContent(PaddingValues(0.dp))
                         } else {
+                            val navBarHidden = moreSearchExpanded || homeBatchSelection
                             val navBarAlpha by androidx.compose.animation.core.animateFloatAsState(
-                                targetValue = if (moreSearchExpanded) 0f else 1f,
-                                label = "navBarSearchFade",
+                                targetValue = if (navBarHidden) 0f else 1f,
+                                animationSpec = androidx.compose.animation.core.tween(
+                                    durationMillis = com.kelsuita.starroad.ui.DETAIL_BATCH_BAR_ANIM_MS,
+                                ),
+                                label = "navBarHideFade",
                             )
-                            val density = LocalDensity.current
+                            val navBarSlideFraction by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (homeBatchSelection) 0.5f else 0f,
+                                animationSpec = androidx.compose.animation.core.tween(
+                                    durationMillis = com.kelsuita.starroad.ui.DETAIL_BATCH_BAR_ANIM_MS,
+                                ),
+                                label = "navBarBatchSlide",
+                            )
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = pageBackground,
@@ -1258,54 +1267,40 @@ internal fun StarroadApp(
                                 popupHost = {},
                                 bottomBar = {
                                     Box(
-                                        modifier = if (rootNavBarHeight > 0.dp) {
-                                            Modifier.height(rootNavBarHeight)
-                                        } else {
-                                            Modifier
-                                        },
-                                    ) {
-                                        AnimatedBottomBarHost(visible = !homeBatchSelection) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .onSizeChanged { size ->
-                                                        rootNavBarHeight = with(density) {
-                                                            size.height.toDp()
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                alpha = navBarAlpha
+                                                translationY = size.height * navBarSlideFraction
+                                            }
+                                            .then(
+                                                if (navBarHidden) {
+                                                    Modifier.pointerInput(Unit) {
+                                                        awaitPointerEventScope {
+                                                            while (true) {
+                                                                awaitPointerEvent()
+                                                            }
                                                         }
                                                     }
-                                                    .graphicsLayer {
-                                                        alpha = navBarAlpha
-                                                    }
-                                                    .then(
-                                                        if (moreSearchExpanded) {
-                                                            Modifier.pointerInput(Unit) {
-                                                                awaitPointerEventScope {
-                                                                    while (true) {
-                                                                        awaitPointerEvent()
-                                                                    }
-                                                                }
-                                                            }
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    ),
-                                            ) {
-                                                StarroadNavigationBar(
-                                                    items = navItems,
-                                                    selectedIndex = selectedTab,
-                                                    onSelect = ::selectTab,
-                                                    style = appearance.floatingNavBarStyle,
-                                                    selectedColor = MiuixTheme.colorScheme.primary,
-                                                    backdrop = navBackdrop,
-                                                    liquidBackdrop = liquidNavBackdrop,
-                                                    blurActive = blurActive,
-                                                    mochiIconOnly = appearance.mochiTabBarIconOnly,
-                                                    mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
-                                                    isDark = dark,
-                                                    liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
-                                                    onInteractingChange = { navBarInteracting = it },
-                                                )
-                                            }
-                                        }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                    ) {
+                                        StarroadNavigationBar(
+                                            items = navItems,
+                                            selectedIndex = selectedTab,
+                                            onSelect = ::selectTab,
+                                            style = appearance.floatingNavBarStyle,
+                                            selectedColor = MiuixTheme.colorScheme.primary,
+                                            backdrop = navBackdrop,
+                                            liquidBackdrop = liquidNavBackdrop,
+                                            blurActive = blurActive,
+                                            mochiIconOnly = appearance.mochiTabBarIconOnly,
+                                            mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
+                                            isDark = dark,
+                                            liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
+                                            onInteractingChange = { navBarInteracting = it },
+                                        )
                                     }
                                 },
                             ) { shellPadding ->
@@ -2136,19 +2131,5 @@ internal fun StarroadApp(
                     ),
             )
         }
-    }
-}
-
-@Composable
-private fun AnimatedBottomBarHost(
-    visible: Boolean,
-    content: @Composable () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
-    ) {
-        content()
     }
 }
