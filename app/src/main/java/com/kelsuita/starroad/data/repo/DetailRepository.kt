@@ -14,6 +14,7 @@ import com.kelsuita.starroad.data.db.ShopGroupEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
+import com.kelsuita.starroad.domain.AccountCurrencyRules
 import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DetailForm
 import com.kelsuita.starroad.domain.DetailValidationError
@@ -1184,7 +1185,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     memberIdMap[entry.memberId] = targetMember.id
                 }
                 val mappedMemberAmount = MemberSplitCodec.remap(row.memberAmount, memberIdMap) { cents ->
-                    conv(cents)
+                    cents
                 }
 
                 return row.copy(
@@ -1340,12 +1341,35 @@ class DetailRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             val rows = database.detailDao().getByIds(ids.toList()).filter { it.isDeleted == 0 }
             if (rows.isEmpty()) return@withTransaction 0
+            val targetAccount = accountId?.takeIf { it > 0L }?.let { id ->
+                database.accountDao().getById(id)?.takeIf { it.isDeleted == 0 }
+            }
+            if (accountId != null && accountId > 0L && targetAccount == null) {
+                return@withTransaction 0
+            }
+            val currencyRates = if (targetAccount != null) {
+                database.currencyDao().getAll().associate { it.id.toInt() to it.rate }
+            } else {
+                emptyMap()
+            }
             val resolvedTagName = tagId?.takeIf { it > 0L }?.let { database.tagDao().getById(it)?.name }
             val resolvedShopName = shopId?.takeIf { it > 0L }?.let { database.shopDao().getById(it)?.name }
+            var updatedCount = 0
             rows.forEach { row ->
                 var next = row.copy(lastUpdateTimeMs = nowMs)
-                if (accountId != null && accountId > 0L) {
-                    next = next.copy(accountId = accountId)
+                if (targetAccount != null) {
+                    if (!AccountLinkRules.isApplicableToBook(targetAccount, row.bookId)) return@forEach
+                    if (row.detailType in 2..3 && row.account2Id == targetAccount.id) return@forEach
+                    val newAccAmt = AccountCurrencyRules.convertAccountAmountToCurrency(
+                        detail = row,
+                        newCurrencyId = targetAccount.currencyId,
+                        currencyRates = currencyRates,
+                    )
+                    next = next.copy(
+                        accountId = targetAccount.id,
+                        accountAmountCents = newAccAmt,
+                        accountAmount2Cents = if (row.detailType !in 2..3) newAccAmt else row.accountAmount2Cents,
+                    )
                 }
                 if (clearTag) {
                     next = next.copy(tagId = 0L, tagName = null, tagIds = null)
@@ -1364,8 +1388,9 @@ class DetailRepository(private val database: StarroadDatabase) {
                     next = next.copy(isNotInclude = isNotInclude)
                 }
                 database.detailDao().updateDetail(next)
+                updatedCount++
             }
-            rows.size
+            updatedCount
         }
     }
 
@@ -1756,13 +1781,14 @@ class DetailRepository(private val database: StarroadDatabase) {
             val memberEntries = MemberSplitCodec.parseEntries(orig.memberAmount)
 
             database.categoryVectorDao().deleteByDetailId(orig.id)
-            database.detailDao().deleteActiveRefundChildren(orig.id)
-            database.detailDao().deleteRefundDiffChildren(orig.id)
             if (orig.isPre != 0) {
+                database.detailDao().deleteActiveRefundChildren(orig.id)
+                database.detailDao().deleteRefundDiffChildren(orig.id)
                 database.detailDao().hardDeleteById(orig.id)
             } else {
                 database.detailDao().softDeleteByIds(listOf(orig.id), nowMs)
                 database.detailDao().softDeleteRefundChildrenForParents(listOf(orig.id), nowMs)
+                database.detailDao().softDeleteRefundDiffChildrenForParents(listOf(orig.id), nowMs)
             }
             if (orig.linkId > 0L && orig.linkId != linkId) {
                 database.detailDao().deleteLinkIfUnused(orig.linkId)
