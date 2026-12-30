@@ -353,6 +353,7 @@ private fun FontPreferenceContent(
                 if (CustomFontManager.serifDownloaded(context) || downloading) {
                     expanded = false
                     onUpdateAppearance(appearance.copy(fontMode = CustomFontManager.DOWNLOADED_SERIF))
+                    if (downloading) FontDownloads.showDialog()
                 } else {
                     expanded = false
                     serifDownloadMb = CustomFontManager.serifDownloadMb(context)
@@ -422,11 +423,7 @@ private fun FontPreferenceContent(
         value = weightDraft.coerceIn(sliderRange.first.toFloat(), sliderRange.last.toFloat()),
         onValueChange = { value ->
             weightDragging = true
-            val weight = value.roundToInt().coerceIn(sliderRange)
-            weightDraft = weight.toFloat()
-            if (weight != appearance.fontWeight) {
-                onUpdateAppearance(appearance.copy(fontWeight = weight))
-            }
+            weightDraft = value.roundToInt().coerceIn(sliderRange).toFloat()
         },
         title = tr("theme.font_weight"),
         summary = when {
@@ -451,7 +448,13 @@ private fun FontPreferenceContent(
         holdDownState = weightHoldDown,
         enabled = weightEnabled,
         valueRange = sliderRange.first.toFloat()..sliderRange.last.toFloat(),
-        onValueChangeFinished = { weightDragging = false },
+        onValueChangeFinished = {
+            weightDragging = false
+            val weight = weightDraft.roundToInt().coerceIn(sliderRange)
+            if (weight != appearance.fontWeight) {
+                onUpdateAppearance(appearance.copy(fontWeight = weight))
+            }
+        },
         steps = 0,
         showKeyPoints = weightEnabled,
         keyPoints = weightKeyPoints,
@@ -485,11 +488,13 @@ private fun FontPreferenceContent(
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
+        val parsedWeight = weightInput.text.toString().toIntOrNull()
         DialogActionRow(
             onDismiss = { weightDialog = false },
+            confirmEnabled = parsedWeight != null && parsedWeight in sliderRange,
             onConfirm = {
                 val weight = CustomFontManager.normalizeWeight(
-                    weightInput.text.toString().toIntOrNull() ?: CustomFontManager.DEFAULT_WEIGHT,
+                    parsedWeight ?: CustomFontManager.DEFAULT_WEIGHT,
                 ).coerceIn(sliderRange)
                 weightDraft = weight.toFloat()
                 if (weight != appearance.fontWeight) {

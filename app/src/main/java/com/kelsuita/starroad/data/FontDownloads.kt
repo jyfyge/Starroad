@@ -82,6 +82,7 @@ object FontDownloads {
     }
 
     internal fun finish(success: Boolean) {
+        if (!success) _dialogHidden.value = false
         _state.value = if (success) State.Done else State.Failed
     }
 }
