@@ -224,6 +224,7 @@ internal fun CategoryManagePage(
             return
         }
         if (batchMode) {
+            if (isSmallLocked(sm)) return
             selectedSmallIds = if (sm.id in selectedSmallIds) selectedSmallIds - sm.id else selectedSmallIds + sm.id
             return
         }
@@ -265,7 +266,8 @@ internal fun CategoryManagePage(
                 },
                 actions = {
                     if (batchMode) {
-                        val scopeList = if (searchQuery.isNotBlank()) searchSmalls else activeSmalls
+                        val scopeList = (if (searchQuery.isNotBlank()) searchSmalls else activeSmalls)
+                            .filterNot { isSmallLocked(it) }
                         val allSel = scopeList.isNotEmpty() && scopeList.all { it.id in selectedSmallIds }
                         TopBarIconButton(
                             onClick = {
@@ -283,13 +285,11 @@ internal fun CategoryManagePage(
                                 icon = iconSort,
                                 contentDescription = tr("category.manage.common_sort_title"),
                             )
-                            Spacer(Modifier.width(8.dp))
                             TopBarIconButton(
                                 onClick = { showResetConfirm = true },
                                 icon = iconRefresh,
                                 contentDescription = tr("category.manage.reset_default"),
                             )
-                            Spacer(Modifier.width(8.dp))
                         }
                         TopBarIconButton(
                             onClick = {
@@ -325,11 +325,14 @@ internal fun CategoryManagePage(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding())
                 .imePadding(),
         ) {
             CenteredContentBox {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = innerPadding.calculateTopPadding()),
+                ) {
                     if (showSearch) {
                         SearchBar(
                             inputField = {

@@ -260,11 +260,14 @@ internal fun TagManagePage(
             Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding())
                 .imePadding(),
         ) {
             CenteredContentBox {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = innerPadding.calculateTopPadding()),
+                ) {
                     if (showSearch) {
                         SearchBar(
                             inputField = {
@@ -1129,11 +1132,14 @@ internal fun ShopManagePage(
             Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding())
                 .imePadding(),
         ) {
             CenteredContentBox {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = innerPadding.calculateTopPadding()),
+                ) {
                     if (showSearch) {
                         SearchBar(
                             inputField = {

@@ -92,6 +92,7 @@ internal fun MasterBatchActionBar(
         modifier = modifier
             .fillMaxWidth()
             .horizontalCutoutPadding()
+            .railStartPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
