@@ -951,6 +951,7 @@ internal fun CustomHomeSettingsPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     val home = displaySettings.home
+    var showClearCoverConfirm by remember { mutableStateOf(false) }
 
     val coverPicker = rememberCoverCropPicker { uri ->
         val book = currentBook
@@ -1034,13 +1035,7 @@ internal fun CustomHomeSettingsPage(
                             ) {
                                 ArrowPreference(
                                     title = tr("book.manage.cover_clear"),
-                                    onClick = {
-                                        scope.launch {
-                                            val book = currentBook ?: return@launch
-                                            masterRepo.setBookCoverPath(book.id, null)
-                                            onShowNotice(tr("common.saved"))
-                                        }
-                                    },
+                                    onClick = { showClearCoverConfirm = true },
                                 )
                             }
                             AppDropdownPreference(
@@ -1244,6 +1239,23 @@ internal fun CustomHomeSettingsPage(
             }
         }
     }
+
+    AppConfirmDialog(
+        show = showClearCoverConfirm,
+        title = tr("book.manage.cover_clear"),
+        summary = tr("book.manage.cover_clear_confirm"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showClearCoverConfirm = false
+            scope.launch {
+                val book = currentBook ?: return@launch
+                masterRepo.setBookCoverPath(book.id, null)
+                onShowNotice(tr("common.saved"))
+            }
+        },
+        onDismissRequest = { showClearCoverConfirm = false },
+    )
 }
 
 private fun homeModuleLabel(id: String): String = when (id) {

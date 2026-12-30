@@ -531,6 +531,7 @@
   "book.manage.currency": "本位币",
   "book.manage.cover_pick": "选择自定义封面图",
   "book.manage.cover_clear": "清除封面图",
+  "book.manage.cover_clear_confirm": "确定清除当前账本的自定义封面图吗？",
   "book.manage.hidden": "隐藏账本",
   "book.manage.delete": "删除账本",
   "book.manage.delete_confirm": "账本内明细将被保留但不可见，可在回收站恢复。确定删除吗？",
