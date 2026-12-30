@@ -35,7 +35,9 @@ import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterEngine
@@ -65,6 +67,8 @@ internal fun DetailLinkPage(
     books: List<BookEntity>,
     accounts: List<AccountEntity>,
     members: List<MemberEntity>,
+    tags: List<TagEntity> = emptyList(),
+    shops: List<ShopEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
     reconciledIds: Set<Long>,
     amountsHidden: Boolean,
@@ -95,24 +99,16 @@ internal fun DetailLinkPage(
     val bookNames = remember(books) { books.associate { it.id to it.name } }
     val multiBook = remember(linkedDetails) { linkedDetails.map { it.bookId }.distinct().size > 1 }
 
-    var selectionMode by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val batchState = rememberDetailBatchSelectionState()
+    val selectionMode = batchState.selectionMode
+    val selectedIds = batchState.selectedIds
     var showRenameDialog by remember { mutableStateOf(false) }
     var showUnlinkAllConfirm by remember { mutableStateOf(false) }
     var showUnlinkSelectedConfirm by remember { mutableStateOf(false) }
     var showCopyConfirm by remember { mutableStateOf(false) }
-    var showMoveBookSheet by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     val renameState = rememberTextFieldState()
 
-    com.kelsuita.starroad.InterceptBack(enabled = selectionMode) {
-        selectionMode = false
-        selectedIds = emptySet()
-    }
-    AppBackHandler(enabled = selectionMode) {
-        selectionMode = false
-        selectedIds = emptySet()
-    }
+    DetailBatchBackHandler(batchState)
 
     val linkName = linkEntity?.name?.takeIf { it.isNotBlank() } ?: tr("detail.link.title")
     val isRefundLink = linkName == "退款关联"
@@ -148,17 +144,31 @@ internal fun DetailLinkPage(
         }
     }
 
-    val canSingleEdit = selectedIds.size == 1
-    val selectionBarItems = remember(canSingleEdit, com.kelsuita.starroad.data.Languages.current) {
-        buildList {
-            if (canSingleEdit) {
-                add(GlassNavigationItem(icon = iconEdit, label = tr("detail.batch.short_edit")))
-            }
-            add(GlassNavigationItem(icon = iconLink, label = tr("detail.link.action_remove_selected")))
-            add(GlassNavigationItem(icon = iconBook, label = tr("detail.batch.short_migrate")))
-            add(GlassNavigationItem(icon = iconDelete, label = tr("detail.batch.short_delete")))
-        }
+    val selectedDetails = remember(linkedDetails, selectedIds) {
+        linkedDetails.filter { it.id in selectedIds }
     }
+    val removeSelectedAction = DetailBatchActionItem(
+        id = "remove_link",
+        title = tr("detail.link.action_remove_selected"),
+        icon = iconLink,
+        enabled = selectedIds.isNotEmpty(),
+        badgeColor = SettingsAccents.Purple,
+        onClick = { showUnlinkSelectedConfirm = true },
+    )
+    val batchActions = rememberDetailBatchActionSet(
+        state = batchState,
+        detailRepository = detailRepository,
+        selectedDetails = selectedDetails,
+        validLinkIds = linkedDetails.map { it.linkId }.toSet(),
+        pinnedActions = dataDisplay.detailStyle.batchBarPinned,
+        onEditSingle = onEditDetail,
+        onShowNotice = onShowNotice,
+        extraMoreActions = listOf(removeSelectedAction),
+        includeMerge = false,
+        includeLink = false,
+        includeReconcile = false,
+        includeUnlink = false,
+    )
     val browseBarItems = remember(isRefundLink, com.kelsuita.starroad.data.Languages.current) {
         buildList {
             if (!isRefundLink) {
@@ -200,17 +210,14 @@ internal fun DetailLinkPage(
                 showAlternateButtons = selectionMode,
                 alternateNavigationIcon = {
                     TopBarIconButton(
-                        onClick = { selectionMode = false; selectedIds = emptySet() },
+                        onClick = { batchState.exit() },
                         icon = iconClose,
                         contentDescription = tr("common.cancel"),
                     )
                 },
                 alternateActions = {
                     TopBarIconButton(
-                        onClick = {
-                            val all = linkedDetails.map { it.id }.toSet()
-                            selectedIds = if (selectedIds.size == all.size) emptySet() else all
-                        },
+                        onClick = { batchState.selectAll(linkedDetails.map { it.id }) },
                         icon = iconSelectAll,
                         contentDescription = tr("common.select_all"),
                     )
@@ -242,35 +249,18 @@ internal fun DetailLinkPage(
                             }
                             idx == offset -> showUnlinkAllConfirm = true
                             idx == offset + 1 -> showCopyConfirm = true
-                            idx == offset + 2 -> {
-                                selectionMode = true
-                                selectedIds = emptySet()
-                            }
+                            idx == offset + 2 -> batchState.selectionMode = true
                         }
                     },
                     backdrop = if (blurActive) pageBackdrop else null,
                     visible = !selectionMode && linkedDetails.isNotEmpty(),
                     enterDelayMillis = 80L,
                 )
-                GlassActionBar(
-                    items = selectionBarItems,
-                    onAction = { idx ->
-                        val offset = if (canSingleEdit) 1 else 0
-                        when {
-                            canSingleEdit && idx == 0 -> {
-                                val id = selectedIds.firstOrNull() ?: return@GlassActionBar
-                                selectionMode = false
-                                selectedIds = emptySet()
-                                onEditDetail(id)
-                            }
-                            idx == offset -> showUnlinkSelectedConfirm = true
-                            idx == offset + 1 -> showMoveBookSheet = true
-                            idx == offset + 2 -> showDeleteConfirm = true
-                        }
-                    },
+                DetailBatchActionBar(
+                    items = batchActions.barItems,
+                    moreItems = batchActions.moreItems,
                     backdrop = if (blurActive) pageBackdrop else null,
-                    visible = selectionMode && selectedIds.isNotEmpty(),
-                    enterDelayMillis = 80L,
+                    visible = selectionMode,
                 )
             }
         },
@@ -380,14 +370,13 @@ internal fun DetailLinkPage(
                                         selected = d.id in selectedIds,
                                         onClick = {
                                             if (selectionMode) {
-                                                selectedIds = if (d.id in selectedIds) selectedIds - d.id else selectedIds + d.id
+                                                batchState.toggle(d.id)
                                             } else {
                                                 onEditDetail(d.id)
                                             }
                                         },
                                         onLongClick = {
-                                            selectionMode = true
-                                            selectedIds = selectedIds + d.id
+                                            if (selectionMode) batchState.toggle(d.id) else batchState.enter(d.id)
                                         },
                                     )
                                 }
@@ -471,8 +460,7 @@ internal fun DetailLinkPage(
             val ids = selectedIds
             scope.launch {
                 detailRepository.unlinkDetails(ids)
-                selectionMode = false
-                selectedIds = emptySet()
+                batchState.exit()
                 onShowNotice(tr("detail.link.unlink_done"))
             }
         },
@@ -494,40 +482,17 @@ internal fun DetailLinkPage(
         onDismissRequest = { showCopyConfirm = false },
     )
 
-    BookPickerSheet(
-        show = showMoveBookSheet,
+    DetailBatchOverlays(
+        state = batchState,
+        actionSet = batchActions,
+        detailRepository = detailRepository,
         books = books,
+        accounts = accounts,
+        tags = tags,
+        shops = shops,
         currentBookId = currentBook?.id ?: 1L,
-        title = tr("detail.list.move_book_title"),
-        onSelect = { target ->
-            val ids = selectedIds
-            scope.launch {
-                detailRepository.moveDetailsToBook(ids, target.id)
-                selectionMode = false
-                selectedIds = emptySet()
-                onShowNotice(tr("common.moved"))
-            }
-        },
-        onDismiss = { showMoveBookSheet = false },
-    )
-
-    AppConfirmDialog(
-        show = showDeleteConfirm,
-        title = tr("detail.list.delete_confirm_title"),
-        summary = tr("detail.list.delete_confirm_message", selectedIds.size),
-        confirmText = tr("common.delete"),
-        destructive = true,
-        onConfirm = {
-            showDeleteConfirm = false
-            val ids = selectedIds
-            scope.launch {
-                detailRepository.softDeleteDetails(ids)
-                selectionMode = false
-                selectedIds = emptySet()
-                onShowNotice(tr("common.deleted_count", ids.size))
-            }
-        },
-        onDismissRequest = { showDeleteConfirm = false },
+        onShowNotice = onShowNotice,
+        onOpenLink = { _, _ -> },
     )
 }
 

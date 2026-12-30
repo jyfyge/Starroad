@@ -2,6 +2,7 @@ package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,6 +46,7 @@ import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
@@ -70,12 +72,14 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 internal fun DetailSearchPage(
     currentBook: BookEntity?,
+    books: List<BookEntity> = emptyList(),
     details: List<DetailEntity>,
     accounts: List<AccountEntity>,
     smallCategories: List<CategorySmallEntity>,
     tags: List<TagEntity>,
     shops: List<ShopEntity>,
     members: List<MemberEntity> = emptyList(),
+    detailRepository: DetailRepository? = null,
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
     reconciledIds: Set<Long> = emptySet(),
@@ -88,6 +92,7 @@ internal fun DetailSearchPage(
     onBack: () -> Unit,
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
+    onShowNotice: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -120,6 +125,23 @@ internal fun DetailSearchPage(
             if (onlyRefunds) base.filter { it.refundAmountCents != 0L || (it.detailType == 4 && it.source == 5) } else base
         }
     }
+    val batchState = rememberDetailBatchSelectionState()
+    val selectedDetails = remember(results, batchState.selectedIds) {
+        results.filter { it.id in batchState.selectedIds }
+    }
+    val batchActions = rememberDetailBatchActionSet(
+        state = batchState,
+        detailRepository = detailRepository,
+        selectedDetails = selectedDetails,
+        validLinkIds = validLinkIds,
+        pinnedActions = dataDisplay.detailStyle.batchBarPinned,
+        onEditSingle = onEditDetail,
+        onShowNotice = onShowNotice,
+    )
+    DetailBatchBackHandler(batchState)
+    LaunchedEffect(query, criteria, onlyRefunds) {
+        if (batchState.selectionMode) batchState.exit()
+    }
     val dayGroups = remember(results) {
         if (results.isEmpty()) emptyList() else DetailFilterEngine.groupByDay(results)
     }
@@ -142,7 +164,7 @@ internal fun DetailSearchPage(
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
-                title = tr("detail.search.title"),
+                title = if (batchState.selectionMode) tr("detail.list.selected_count", batchState.selectedIds.size) else tr("detail.search.title"),
                 expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
@@ -168,6 +190,29 @@ internal fun DetailSearchPage(
                         tint = if (criteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     )
                 },
+                showAlternateButtons = batchState.selectionMode,
+                alternateNavigationIcon = {
+                    TopBarIconButton(
+                        onClick = { batchState.exit() },
+                        icon = iconClose,
+                        contentDescription = tr("common.cancel"),
+                    )
+                },
+                alternateActions = {
+                    TopBarIconButton(
+                        onClick = { batchState.selectAll(results.map { it.id }) },
+                        icon = iconSelectAll,
+                        contentDescription = tr("common.select_all"),
+                    )
+                },
+            )
+        },
+        bottomBar = {
+            DetailBatchActionBar(
+                items = batchActions.barItems,
+                moreItems = batchActions.moreItems,
+                backdrop = if (blurActive) pageBackdrop else null,
+                visible = batchState.selectionMode,
             )
         },
     ) { innerPadding ->
@@ -332,12 +377,25 @@ internal fun DetailSearchPage(
                                                 amountsHidden = amountsHidden,
                                                 dataDisplay = dataDisplay,
                                                 isLinked = isLinked,
+                                                selectionMode = batchState.selectionMode,
+                                                selected = d.id in batchState.selectedIds,
                                                 showUnreconciledDot = dataDisplay.detailStyle.showCheckState && d.id !in reconciledIds,
                                                 onClick = {
-                                                    if (linkPriorityView && isLinked) {
+                                                    if (batchState.selectionMode) {
+                                                        batchState.toggle(d.id)
+                                                    } else if (linkPriorityView && isLinked) {
                                                         onOpenLink(d.linkId, d.id)
                                                     } else {
                                                         onEditDetail(d.id)
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    if (batchState.selectionMode) {
+                                                        batchState.toggle(d.id)
+                                                    } else {
+                                                        focusManager.clearFocus()
+                                                        keyboard?.hide()
+                                                        batchState.enter(d.id)
                                                     }
                                                 },
                                             )
@@ -399,5 +457,18 @@ internal fun DetailSearchPage(
         shops = shops,
         onApply = { criteria = it },
         onDismiss = { showFilterSheet = false },
+    )
+
+    DetailBatchOverlays(
+        state = batchState,
+        actionSet = batchActions,
+        detailRepository = detailRepository,
+        books = books,
+        accounts = accounts,
+        tags = tags,
+        shops = shops,
+        currentBookId = currentBook?.id ?: 1L,
+        onShowNotice = onShowNotice,
+        onOpenLink = onOpenLink,
     )
 }

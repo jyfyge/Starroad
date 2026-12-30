@@ -34,6 +34,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.Location
 import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
 import top.yukonga.miuix.kmp.icon.symbol.MoreSettings
 import top.yukonga.miuix.kmp.icon.symbol.MoveFile
 import top.yukonga.miuix.kmp.icon.symbol.Notes
@@ -68,6 +69,7 @@ internal val iconBankCard: ImageVector by lazy { MiuixIcons.Symbol.BankCard.toIm
 internal val iconWallet: ImageVector by lazy { MiuixIcons.Symbol.Wallet.toImageVector() }
 internal val iconChart: ImageVector by lazy { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }
 internal val iconMore: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVector() }
+internal val iconMoreCircle: ImageVector by lazy { MiuixIcons.Symbol.MoreCircle.toImageVector() }
 internal val iconMoreSettings: ImageVector by lazy { MiuixIcons.Symbol.MoreSettings.toImageVector() }
 internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
 internal val iconAppSettings: ImageVector by lazy { MiuixIcons.Symbol.AppSettings.toImageVector() }

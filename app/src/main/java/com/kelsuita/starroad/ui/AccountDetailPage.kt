@@ -194,34 +194,12 @@ internal fun AccountDetailPage(
     var creditTipDismissed by remember { mutableStateOf(AccountExtrasStore.isCreditTipDismissed(context)) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
-    // Long-press action sheet & batch multi-select state (aligned with DetailListPage / Xiaoxing)
-    var selectionMode by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var longPressedDetail by remember { mutableStateOf<DetailEntity?>(null) }
-    var lastLongPressedDetail by remember { mutableStateOf<DetailEntity?>(null) }
-    LaunchedEffect(longPressedDetail) {
-        if (longPressedDetail != null) lastLongPressedDetail = longPressedDetail
-    }
-    var pendingSingleDelete by remember { mutableStateOf<DetailEntity?>(null) }
-    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
-    var showMoveBookSheet by remember { mutableStateOf(false) }
-    var showBatchEditSheet by remember { mutableStateOf(false) }
-    var showMoreBatchSheet by remember { mutableStateOf(false) }
-    var showMergeConfirm by remember { mutableStateOf(false) }
-    var showLinkDialog by remember { mutableStateOf(false) }
-    val linkNameState = rememberTextFieldState()
+    // Batch multi-select state: long press enters selection directly.
+    val batchState = rememberDetailBatchSelectionState()
+    val selectionMode = batchState.selectionMode
+    val selectedIds = batchState.selectedIds
 
-    InterceptBack(enabled = selectionMode) {
-        selectionMode = false
-        selectedIds = emptySet()
-    }
-    AppBackHandler(enabled = selectionMode) {
-        selectionMode = false
-        selectedIds = emptySet()
-    }
-    LaunchedEffect(selectionMode) {
-        if (!selectionMode) showMoreBatchSheet = false
-    }
+    DetailBatchBackHandler(batchState)
 
     if (account == null) {
         Scaffold(
@@ -325,14 +303,18 @@ internal fun AccountDetailPage(
         if (selectedIds.isEmpty()) 0L
         else relatedDetails.filter { it.id in selectedIds }.sumOf { d -> accountDeltaCents(d) }
     }
-    val batchBarItems = remember(Languages.current) {
-        listOf(
-            GlassNavigationItem(icon = iconEdit, label = tr("detail.batch.short_edit")),
-            GlassNavigationItem(icon = iconBook, label = tr("detail.batch.short_migrate")),
-            GlassNavigationItem(icon = iconDelete, label = tr("detail.batch.short_delete")),
-            GlassNavigationItem(icon = iconMore, label = tr("common.more")),
-        )
+    val selectedDetails = remember(relatedDetails, selectedIds) {
+        relatedDetails.filter { it.id in selectedIds }
     }
+    val batchActions = rememberDetailBatchActionSet(
+        state = batchState,
+        detailRepository = detailRepository,
+        selectedDetails = selectedDetails,
+        validLinkIds = validLinkIds,
+        pinnedActions = dataDisplay.detailStyle.batchBarPinned,
+        onEditSingle = onEditDetail,
+        onShowNotice = onShowNotice,
+    )
     val unreconciledCount = remember(relatedDetails, reconciledIds) { relatedDetails.count { it.id !in reconciledIds } }
     val trendPoints = remember(showTrendSheet, account.id, balanceCents, allDetails, currencies, cyclePlans) {
         if (showTrendSheet) {
@@ -605,17 +587,14 @@ internal fun AccountDetailPage(
                     showAlternateButtons = selectionMode,
                     alternateNavigationIcon = {
                         TopBarIconButton(
-                            onClick = { selectionMode = false; selectedIds = emptySet() },
+                            onClick = { batchState.exit() },
                             icon = iconClose,
                             contentDescription = tr("common.cancel"),
                         )
                     },
                     alternateActions = {
                         TopBarIconButton(
-                            onClick = {
-                                val all = relatedDetails.map { it.id }.toSet()
-                                selectedIds = if (selectedIds.size == all.size) emptySet() else all
-                            },
+                            onClick = { batchState.selectAll(relatedDetails.map { it.id }) },
                             icon = iconSelectAll,
                             contentDescription = tr("common.select_all"),
                         )
@@ -623,7 +602,7 @@ internal fun AccountDetailPage(
                 )
             },
             floatingActionButton = {
-                if (!selectionMode) {
+                DetailBatchFabReveal(visible = !selectionMode) {
                     FloatingActionButton(
                         onClick = { onAddRecord(account.id) },
                         modifier = Modifier.fabSafePadding(),
@@ -632,31 +611,7 @@ internal fun AccountDetailPage(
                     }
                 }
             },
-            bottomBar = {
-                GlassActionBar(
-                    items = batchBarItems,
-                    onAction = { idx ->
-                        if (selectedIds.isEmpty()) return@GlassActionBar
-                        when (idx) {
-                            0 -> {
-                                if (selectedIds.size == 1) {
-                                    val id = selectedIds.first()
-                                    selectionMode = false
-                                    selectedIds = emptySet()
-                                    onEditDetail(id)
-                                } else {
-                                    showBatchEditSheet = true
-                                }
-                            }
-                            1 -> showMoveBookSheet = true
-                            2 -> showBatchDeleteConfirm = true
-                            3 -> showMoreBatchSheet = true
-                        }
-                    },
-                    backdrop = if (blurActive) contentBackdrop else null,
-                    visible = selectionMode && selectedIds.isNotEmpty(),
-                )
-            },
+            bottomBar = {},
         ) { innerPadding ->
             Box(
                 modifier = Modifier
@@ -677,7 +632,7 @@ internal fun AccountDetailPage(
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = maxOf(innerPadding.calculateBottomPadding(), navBarBottomPadding()) +
-                            if (selectionMode) 28.dp else 96.dp,
+                            if (selectionMode) 92.dp else 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -1294,7 +1249,7 @@ internal fun AccountDetailPage(
                                             showDateInRow = true,
                                             onClick = {
                                                 if (selectionMode) {
-                                                    selectedIds = if (d.id in selectedIds) selectedIds - d.id else selectedIds + d.id
+                                                    batchState.toggle(d.id)
                                                 } else if (reconcileMode) {
                                                     scope.launch { masterRepo.toggleDetailReconciled(d.id) }
                                                 } else if (linkPriorityView && isLinked) {
@@ -1305,9 +1260,10 @@ internal fun AccountDetailPage(
                                             },
                                             onLongClick = {
                                                 if (selectionMode) {
-                                                    selectedIds = if (d.id in selectedIds) selectedIds - d.id else selectedIds + d.id
-                                                } else if (detailRepository != null) {
-                                                    longPressedDetail = d
+                                                    batchState.toggle(d.id)
+                                                } else {
+                                                    if (reconcileMode) reconcileMode = false
+                                                    batchState.enter(d.id)
                                                 }
                                             },
                                         )
@@ -1320,6 +1276,13 @@ internal fun AccountDetailPage(
             }
         }
         }
+        DetailBatchActionBar(
+            items = batchActions.barItems,
+            moreItems = batchActions.moreItems,
+            backdrop = if (blurActive) contentBackdrop else null,
+            visible = selectionMode,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
         if (blurActive) {
             GlassIconDropdownMenu(
                 show = showMoreMenu,
@@ -1755,319 +1718,17 @@ internal fun AccountDetailPage(
     }
 
     if (detailRepository != null) {
-        // Xiaoxing-aligned detail row long-press action BottomSheet
-        val activeLongDetail = longPressedDetail ?: lastLongPressedDetail
-        AppBottomSheet(
-            show = longPressedDetail != null && activeLongDetail != null,
-            title = activeLongDetail?.let { d ->
-                val title = d.smallTypeName ?: d.bigTypeName ?: tr("detail.type.expense")
-                val code = currencies[d.currencyId]?.code ?: accCode
-                "$title · ${Money.format(kotlin.math.abs(d.amountCents), code, hidden = amountsHidden)}"
-            } ?: "",
-            onDismissRequest = { longPressedDetail = null },
-        ) { p ->
-            val d = activeLongDetail
-            if (d != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = p.calculateTopPadding() + 8.dp,
-                            bottom = p.calculateBottomPadding() + 20.dp,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    SheetCard(insideMargin = PaddingValues(0.dp)) {
-                        BasicComponent(
-                            title = tr("detail.long_press.batch"),
-                            startAction = { ColoredSymbolBadge(iconSelectAll, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8) },
-                            onClick = {
-                                longPressedDetail = null
-                                reconcileMode = false
-                                selectionMode = true
-                                selectedIds = setOf(d.id)
-                            },
-                        )
-                        if (d.detailType != 4) {
-                            BasicComponent(
-                                title = tr("detail.long_press.copy"),
-                                startAction = { ColoredSymbolBadge(iconCopy, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8) },
-                                onClick = {
-                                    longPressedDetail = null
-                                    scope.launch {
-                                        val newId = detailRepository.duplicateDetail(d.id)
-                                        if (newId > 0L) onShowNotice(tr("detail.long_press.copied"))
-                                    }
-                                },
-                            )
-                        }
-                        if (d.detailType == 0 && d.isPre == 0 && (d.amountCents - d.refundAmountCents) > 0L) {
-                            BasicComponent(
-                                title = tr("detail.long_press.refund"),
-                                startAction = { ColoredSymbolBadge(iconRefresh, SettingsAccents.Orange, sizeDp = 30, iconSizeDp = 16, cornerDp = 8) },
-                                onClick = {
-                                    longPressedDetail = null
-                                    onEditDetail(d.id)
-                                },
-                            )
-                        }
-                        if (d.linkId > 0L && d.linkId in validLinkIds) {
-                            BasicComponent(
-                                title = tr("detail.long_press.unlink"),
-                                startAction = { ColoredSymbolBadge(iconLink, SettingsAccents.Purple, sizeDp = 30, iconSizeDp = 16, cornerDp = 8) },
-                                onClick = {
-                                    longPressedDetail = null
-                                    scope.launch {
-                                        detailRepository.unlinkDetails(setOf(d.id))
-                                        onShowNotice(tr("detail.long_press.unlinked"))
-                                    }
-                                },
-                            )
-                        }
-                        if (d.detailType != 4 && d.bx != 2) {
-                            BasicComponent(
-                                title = tr("detail.long_press.edit"),
-                                startAction = { ColoredSymbolBadge(iconEdit, SettingsAccents.Green, sizeDp = 30, iconSizeDp = 16, cornerDp = 8) },
-                                onClick = {
-                                    longPressedDetail = null
-                                    onEditDetail(d.id)
-                                },
-                            )
-                        }
-                        BasicComponent(
-                            title = tr("detail.long_press.delete"),
-                            startAction = { ColoredSymbolBadge(iconDelete, SettingsAccents.Red, sizeDp = 30, iconSizeDp = 16, cornerDp = 8) },
-                            onClick = {
-                                longPressedDetail = null
-                                pendingSingleDelete = d
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        BookPickerSheet(
-            show = showMoveBookSheet,
+        DetailBatchOverlays(
+            state = batchState,
+            actionSet = batchActions,
+            detailRepository = detailRepository,
             books = books,
+            accounts = allAccounts,
+            tags = tags,
+            shops = shops,
             currentBookId = currentBookId,
-            title = tr("detail.list.move_book_title"),
-            onSelect = { target ->
-                val ids = selectedIds
-                scope.launch {
-                    val result = runCatching { detailRepository.moveDetailsToBook(ids, target.id) }.getOrNull()
-                    selectionMode = false
-                    selectedIds = emptySet()
-                    if (result == null) {
-                        onShowNotice(tr("common.moved"))
-                    } else if (result.failed > 0) {
-                        onShowNotice(tr("detail.list.move_book_partial", result.moved, result.failed))
-                    } else {
-                        onShowNotice(tr("detail.list.move_book_success", result.moved))
-                    }
-                }
-            },
-            onDismiss = { showMoveBookSheet = false },
-        )
-
-        AppConfirmDialog(
-            show = showBatchDeleteConfirm,
-            title = tr("detail.list.delete_confirm_title"),
-            summary = tr("detail.list.delete_confirm_message", selectedIds.size),
-            confirmText = tr("common.delete"),
-            destructive = true,
-            onConfirm = {
-                showBatchDeleteConfirm = false
-                val ids = selectedIds
-                scope.launch {
-                    detailRepository.softDeleteDetails(ids)
-                    selectionMode = false
-                    selectedIds = emptySet()
-                    onShowNotice(tr("common.deleted_count", ids.size))
-                }
-            },
-            onDismissRequest = { showBatchDeleteConfirm = false },
-        )
-
-        AppConfirmDialog(
-            show = showMergeConfirm,
-            title = tr("detail.list.merge_confirm_title"),
-            summary = tr("detail.list.merge_confirm_message", (selectedIds.size - 1).coerceAtLeast(0)),
-            confirmText = tr("detail.list.action_merge"),
-            onConfirm = {
-                showMergeConfirm = false
-                val ids = selectedIds
-                scope.launch {
-                    val ok = detailRepository.mergeDetails(ids)
-                    onShowNotice(tr(if (ok) "detail.list.merge_done" else "detail.list.merge_incompatible"))
-                    if (ok) {
-                        selectionMode = false
-                        selectedIds = emptySet()
-                    }
-                }
-            },
-            onDismissRequest = { showMergeConfirm = false },
-        )
-
-        AppDialog(
-            show = showLinkDialog,
-            title = tr("detail.link.create_dialog_title"),
-            summary = tr("detail.link.create_dialog_summary", selectedIds.size),
-            onDismissRequest = { showLinkDialog = false },
-        ) {
-            SheetTextField(
-                state = linkNameState,
-                label = tr("detail.link.create_name_hint"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            DialogActionRow(
-                onDismiss = { showLinkDialog = false },
-                onConfirm = {
-                    val ids = selectedIds
-                    val name = linkNameState.text.toString().trim().ifBlank { tr("detail.link.title") }
-                    showLinkDialog = false
-                    scope.launch {
-                        val newLinkId = detailRepository.linkDetails(ids, name)
-                        if (newLinkId != null) {
-                            selectionMode = false
-                            selectedIds = emptySet()
-                            onShowNotice(tr("detail.list.link_done"))
-                            onOpenLink(newLinkId, null)
-                        } else {
-                            onShowNotice(tr("detail.list.link_failed"))
-                        }
-                    }
-                },
-            )
-        }
-
-        BatchEditSheet(
-            show = showBatchEditSheet,
-            count = selectedIds.size,
-            accounts = allAccounts.filter { it.isDeleted == 0 },
-            tags = tags.filter { it.isDeleted == 0 },
-            shops = shops.filter { it.isDeleted == 0 },
-            onApply = { accountId, tagId, clearTag, shopId, clearShop, remark, isNotInclude ->
-                val ids = selectedIds
-                showBatchEditSheet = false
-                scope.launch {
-                    val n = detailRepository.batchUpdateDetails(
-                        ids = ids,
-                        accountId = accountId,
-                        tagId = tagId,
-                        clearTag = clearTag,
-                        shopId = shopId,
-                        clearShop = clearShop,
-                        remark = remark,
-                        isNotInclude = isNotInclude,
-                    )
-                    selectionMode = false
-                    selectedIds = emptySet()
-                    onShowNotice(tr("detail.batch.saved_count", n))
-                }
-            },
-            onDismiss = { showBatchEditSheet = false },
-        )
-
-        AppBottomSheet(
-            show = showMoreBatchSheet,
-            title = tr("detail.batch.more_title"),
-            onDismissRequest = { showMoreBatchSheet = false },
-        ) { sheetPadding ->
-            val canCombine = selectedIds.size >= 2
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = sheetPadding.calculateTopPadding() + 8.dp,
-                        bottom = sheetPadding.calculateBottomPadding() + 20.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-                    BasicComponent(
-                        title = tr("detail.batch.short_merge"),
-                        summary = if (canCombine) null else tr("detail.batch.need_two_items"),
-                        enabled = canCombine,
-                        startAction = {
-                            Icon(
-                                imageVector = iconMoveBook,
-                                contentDescription = null,
-                                tint = if (canCombine) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                            )
-                        },
-                        onClick = {
-                            showMoreBatchSheet = false
-                            showMergeConfirm = true
-                        },
-                    )
-                    BasicComponent(
-                        title = tr("detail.batch.short_link"),
-                        summary = if (canCombine) null else tr("detail.batch.need_two_items"),
-                        enabled = canCombine,
-                        startAction = {
-                            Icon(
-                                imageVector = iconLink,
-                                contentDescription = null,
-                                tint = if (canCombine) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                            )
-                        },
-                        onClick = {
-                            showMoreBatchSheet = false
-                            linkNameState.setTextAndPlaceCursorAtEnd(tr("detail.link.title"))
-                            showLinkDialog = true
-                        },
-                    )
-                    BasicComponent(
-                        title = tr("detail.batch.short_reconcile"),
-                        summary = tr("detail.batch.reconcile_sub"),
-                        enabled = selectedIds.isNotEmpty(),
-                        startAction = {
-                            Icon(
-                                imageVector = iconReconcile,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurface,
-                            )
-                        },
-                        onClick = {
-                            val ids = selectedIds
-                            showMoreBatchSheet = false
-                            scope.launch {
-                                val count = detailRepository.toggleReconciled(ids)
-                                onShowNotice(tr("detail.list.reconcile_done", count))
-                                selectionMode = false
-                                selectedIds = emptySet()
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
-        AppConfirmDialog(
-            show = pendingSingleDelete != null,
-            title = tr("detail.list.delete_title"),
-            summary = tr("detail.list.delete_summary", 1),
-            confirmText = tr("common.delete"),
-            destructive = true,
-            onConfirm = {
-                val target = pendingSingleDelete
-                pendingSingleDelete = null
-                if (target != null) {
-                    scope.launch {
-                        detailRepository.softDeleteDetails(setOf(target.id))
-                        onShowNotice(tr("detail.list.deleted_count", 1))
-                    }
-                }
-            },
-            onDismissRequest = { pendingSingleDelete = null },
+            onShowNotice = onShowNotice,
+            onOpenLink = onOpenLink,
         )
     }
 }

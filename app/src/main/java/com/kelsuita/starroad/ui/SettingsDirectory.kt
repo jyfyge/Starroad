@@ -439,6 +439,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                         visibleWhen = { _, f -> f.tag },
                     ),
                     SettingsItemSpec(
+                        key = "detail_style.batch_bar",
+                        titleKey = "detail_style.section_batch_bar",
+                        keywordsKey = "settings.search.detail_style.batch_bar",
+                        flashKey = "detail_style.batch_bar_edit",
+                    ),
+                    SettingsItemSpec(
                         key = "theme.short_date",
                         titleKey = "theme.short_date",
                         keywordsKey = "settings.search.theme.short_date",

@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -42,6 +43,9 @@ import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import java.math.BigDecimal
@@ -71,6 +75,10 @@ internal fun CalendarPage(
     details: List<DetailEntity>,
     accounts: List<AccountEntity>,
     members: List<MemberEntity> = emptyList(),
+    books: List<BookEntity> = emptyList(),
+    tags: List<TagEntity> = emptyList(),
+    shops: List<ShopEntity> = emptyList(),
+    detailRepository: DetailRepository? = null,
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
     reconciledIds: Set<Long> = emptySet(),
@@ -81,6 +89,7 @@ internal fun CalendarPage(
     onBack: () -> Unit,
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
+    onShowNotice: (String) -> Unit = {},
     onCreateForDate: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -133,6 +142,23 @@ internal fun CalendarPage(
 
     val selectedDayList = remember(monthDetailsByDay, selectedDate) {
         monthDetailsByDay[selectedDate].orEmpty().sortedByDescending { it.timeMs }
+    }
+    val batchState = rememberDetailBatchSelectionState()
+    val selectedDetails = remember(selectedDayList, batchState.selectedIds) {
+        selectedDayList.filter { it.id in batchState.selectedIds }
+    }
+    val batchActions = rememberDetailBatchActionSet(
+        state = batchState,
+        detailRepository = detailRepository,
+        selectedDetails = selectedDetails,
+        validLinkIds = validLinkIds,
+        pinnedActions = dataDisplay.detailStyle.batchBarPinned,
+        onEditSingle = onEditDetail,
+        onShowNotice = onShowNotice,
+    )
+    DetailBatchBackHandler(batchState)
+    LaunchedEffect(currentMonth, selectedDate, filterAccountId) {
+        if (batchState.selectionMode) batchState.exit()
     }
 
     val weekLabels = remember(weekStart, com.kelsuita.starroad.data.Languages.current) {
@@ -374,13 +400,20 @@ internal fun CalendarPage(
                         amountsHidden = amountsHidden,
                         dataDisplay = dataDisplay,
                         isLinked = isLinked,
+                        selectionMode = batchState.selectionMode,
+                        selected = d.id in batchState.selectedIds,
                         showUnreconciledDot = dataDisplay.detailStyle.showCheckState && d.id !in reconciledIds,
                         onClick = {
-                            if (linkPriorityView && isLinked) {
+                            if (batchState.selectionMode) {
+                                batchState.toggle(d.id)
+                            } else if (linkPriorityView && isLinked) {
                                 onOpenLink(d.linkId, d.id)
                             } else {
                                 onEditDetail(d.id)
                             }
+                        },
+                        onLongClick = {
+                            if (batchState.selectionMode) batchState.toggle(d.id) else batchState.enter(d.id)
                         },
                     )
                 }
@@ -393,7 +426,7 @@ internal fun CalendarPage(
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
-                title = tr("detail.calendar.title"),
+                title = if (batchState.selectionMode) tr("detail.list.selected_count", batchState.selectedIds.size) else tr("detail.calendar.title"),
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -412,17 +445,42 @@ internal fun CalendarPage(
                         contentDescription = tr("common.today"),
                     )
                 },
+                showAlternateButtons = batchState.selectionMode,
+                alternateNavigationIcon = {
+                    TopBarIconButton(
+                        onClick = { batchState.exit() },
+                        icon = iconClose,
+                        contentDescription = tr("common.cancel"),
+                    )
+                },
+                alternateActions = {
+                    TopBarIconButton(
+                        onClick = { batchState.selectAll(selectedDayList.map { it.id }) },
+                        icon = iconSelectAll,
+                        contentDescription = tr("common.select_all"),
+                    )
+                },
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
-                },
-                modifier = Modifier.fabSafePadding(),
-            ) {
-                Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
+            if (!batchState.selectionMode) {
+                FloatingActionButton(
+                    onClick = {
+                        onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
+                    },
+                    modifier = Modifier.fabSafePadding(),
+                ) {
+                    Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
+                }
             }
+        },
+        bottomBar = {
+            DetailBatchActionBar(
+                items = batchActions.barItems,
+                moreItems = batchActions.moreItems,
+                backdrop = if (blurActive) pageBackdrop else null,
+                visible = batchState.selectionMode,
+            )
         },
     ) { innerPadding ->
         val navBottom = navBarBottomPadding()
@@ -530,6 +588,19 @@ internal fun CalendarPage(
             selectedDate = picked
         },
         onDismiss = { showDateWheelPicker = false },
+    )
+
+    DetailBatchOverlays(
+        state = batchState,
+        actionSet = batchActions,
+        detailRepository = detailRepository,
+        books = books,
+        accounts = accounts,
+        tags = tags,
+        shops = shops,
+        currentBookId = currentBook?.id ?: 1L,
+        onShowNotice = onShowNotice,
+        onOpenLink = onOpenLink,
     )
 }
 
