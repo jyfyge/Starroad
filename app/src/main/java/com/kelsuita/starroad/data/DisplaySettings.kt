@@ -3,6 +3,7 @@ package com.kelsuita.starroad.data
 import kotlinx.serialization.Serializable
 
 object HomeModuleIds {
+    const val COVER = "cover"
     const val DETAIL_LIST = "detail_list"
     const val BUDGET = "budget"
     const val QUICK_ENTRY = "quick_entry"
@@ -14,6 +15,7 @@ object HomeModuleIds {
     const val OTHER = "other"
 
     val activeModules: List<String> = listOf(
+        COVER,
         TODAY_CALENDAR,
         QUICK_ENTRY,
         BUDGET,
@@ -25,6 +27,17 @@ object HomeModuleIds {
     )
 
     val defaultOrder: List<String> = activeModules
+
+    /**
+     * Normalizes a persisted module order against [activeModules].
+     * Orders saved before the cover module existed get the cover prepended so it keeps its
+     * traditional top position until the user moves it.
+     */
+    fun normalizeOrder(order: List<String>): List<String> {
+        val known = order.filter { it in activeModules }.distinct()
+        val withCover = if (COVER in known) known else listOf(COVER) + known
+        return (withCover + activeModules).distinct()
+    }
 }
 
 object HomeQuickEntryIds {
@@ -68,6 +81,7 @@ data class HomeCustomConfig(
     val showCompareChart: Boolean = false,
     val showReportSummary: Boolean = false,
     val hideBudgetMore: Boolean = false,
+    val showCover: Boolean = true,
     val coverClickToBook: Boolean = false,
     val etaBookPicker: Boolean = false,
     val etaLargeTitle: Boolean = false,

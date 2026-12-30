@@ -71,6 +71,7 @@ class CategoryCatalogAndIconsTest {
     fun homeActiveModulesAreCleanAndNonEmpty() {
         assertEquals(
             listOf(
+                HomeModuleIds.COVER,
                 HomeModuleIds.TODAY_CALENDAR,
                 HomeModuleIds.QUICK_ENTRY,
                 HomeModuleIds.BUDGET,
@@ -83,6 +84,19 @@ class CategoryCatalogAndIconsTest {
             HomeModuleIds.activeModules,
         )
         assertEquals(HomeModuleIds.activeModules, HomeModuleIds.defaultOrder)
+        // Legacy orders saved before the cover module existed keep cover at the top.
+        val legacy = HomeModuleIds.activeModules - HomeModuleIds.COVER
+        val normalizedLegacy = HomeModuleIds.normalizeOrder(legacy)
+        assertEquals(HomeModuleIds.COVER, normalizedLegacy.first())
+        assertEquals(legacy, normalizedLegacy.drop(1))
+        // User-defined positions are preserved.
+        val custom = listOf(HomeModuleIds.DETAIL_LIST, HomeModuleIds.COVER, HomeModuleIds.BUDGET)
+        val normalizedCustom = HomeModuleIds.normalizeOrder(custom)
+        assertEquals(
+            listOf(HomeModuleIds.DETAIL_LIST, HomeModuleIds.COVER, HomeModuleIds.BUDGET),
+            normalizedCustom.take(3),
+        )
+        assertEquals(HomeModuleIds.activeModules.toSet(), normalizedCustom.toSet())
     }
 
     @Test
