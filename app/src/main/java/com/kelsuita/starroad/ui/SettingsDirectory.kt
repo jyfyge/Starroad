@@ -416,6 +416,14 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                 titleKey = "detail_style.title",
                 keywordsKey = "settings.search.detail_style.entry",
                 flashKey = "detail_style.big_category",
+                items = listOf(
+                    SettingsItemSpec(
+                        key = "detail_style.icon_center_vertical",
+                        titleKey = "detail_style.icon_center_vertical",
+                        keywordsKey = "settings.search.detail_style.icon_center_vertical",
+                        flashKey = "detail_style.icon_center_vertical",
+                    ),
+                ),
             ),
             SettingsNode(
                 key = "divider_settings.entry",

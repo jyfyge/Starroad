@@ -87,6 +87,7 @@ data class DetailListStyleConfig(
     val showMember: Boolean = false,
     val showShop: Boolean = true,
     val showImage: Boolean = true,
+    val iconCenterVertical: Boolean = false,
 )
 
 @Serializable

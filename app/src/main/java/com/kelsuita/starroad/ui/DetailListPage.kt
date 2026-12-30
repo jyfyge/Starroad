@@ -1321,7 +1321,7 @@ internal fun DetailListRow(
                 onLongClick = onLongClick,
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = if (style.iconCenterVertical) Alignment.CenterVertically else Alignment.Top,
     ) {
         // Left icon / checkbox slot (matches Xiaoxing 36dp icon + 12dp gap)
         Box(

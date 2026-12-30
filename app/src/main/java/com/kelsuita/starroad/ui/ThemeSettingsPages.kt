@@ -1390,6 +1390,12 @@ internal fun DetailListStylePage(
                                 SwitchPreference(title = tr("detail_style.shop"), checked = style.showShop, onCheckedChange = { updateStyle { copy(showShop = it) } })
                             }
                             SwitchPreference(title = tr("detail_style.image"), checked = style.showImage, onCheckedChange = { updateStyle { copy(showImage = it) } })
+                            SwitchPreference(
+                                title = tr("detail_style.icon_center_vertical"),
+                                modifier = Modifier.preferenceFlashTarget("detail_style.icon_center_vertical"),
+                                checked = style.iconCenterVertical,
+                                onCheckedChange = { updateStyle { copy(iconCenterVertical = it) } },
+                            )
                         }
                     }
                 }
