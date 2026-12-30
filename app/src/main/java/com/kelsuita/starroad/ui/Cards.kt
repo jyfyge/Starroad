@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,7 +27,10 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -95,6 +100,7 @@ internal val ZeroCardMargin = PaddingValues(0.dp)
 
 private class DividerYsHolder {
     var ys: FloatArray = FloatArray(0)
+    var version by mutableIntStateOf(0)
 }
 
 /**
@@ -139,6 +145,8 @@ internal fun DividedVerticalLayout(
         modifier = modifier.drawWithContent {
             drawContent()
             if (showDividers) {
+                @Suppress("UNUSED_VARIABLE")
+                val v = holder.version
                 val ys = holder.ys
                 if (ys.isNotEmpty() && size.width > insetPx * 2f) {
                     for (i in ys.indices) {
@@ -182,7 +190,10 @@ internal fun DividedVerticalLayout(
                     y += p.height
                 }
             }
-            holder.ys = dividerYs
+            if (!holder.ys.contentEquals(dividerYs)) {
+                holder.ys = dividerYs
+                holder.version++
+            }
         }
     }
 }
@@ -501,15 +512,49 @@ internal fun SheetTextField(
 @Composable
 internal fun isMiuixWideWindow(): Boolean {
     val size = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
+    val density = LocalPlatformDensity.current ?: LocalDensity.current
+    val horizontalSafe = WindowInsets.systemBars
+        .union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Horizontal)
+    val safeLeftPx = horizontalSafe.getLeft(density, LayoutDirection.Ltr)
+    val safeRightPx = horizontalSafe.getRight(density, LayoutDirection.Ltr)
     val widthDp = with(density) { size.width.toDp() }
     val heightDp = with(density) { size.height.toDp() }
-    return widthDp >= 840.dp || (widthDp >= 600.dp && heightDp < widthDp * 1.2f)
+    val remainingWidthDp = with(density) { (size.width - safeLeftPx - safeRightPx).coerceAtLeast(0).toDp() }
+    return remainingWidthDp >= 600.dp && (widthDp >= 840.dp || heightDp < widthDp * 1.2f)
 }
 
 @Composable
 internal fun Modifier.horizontalCutoutPadding(): Modifier =
-    this.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+    this.windowInsetsPadding(
+        WindowInsets.systemBars
+            .union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Horizontal),
+    )
+
+/**
+ * Applies horizontal safe insets (systemBars + displayCutout) together with rail start clearance.
+ * When [clearCollapsedCapsule] is true and a collapsed OS4 [GlassNavigationRail] is active, uses
+ * `union` on the start side so window-origin `collapsedStart` does not double-count the start cutout.
+ */
+@Composable
+internal fun Modifier.horizontalSafeAndRailPadding(clearCollapsedCapsule: Boolean = false): Modifier {
+    val safeHoriz = WindowInsets.systemBars
+        .union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Horizontal)
+    val glassRail = LocalGlassRailState.current
+    if (glassRail != null) {
+        val railInsets = remember(glassRail, clearCollapsedCapsule) {
+            GlassRailWindowInsets(glassRail, clearCollapsedCapsule)
+        }
+        return if (clearCollapsedCapsule && !glassRail.expanded && glassRail.collapsedWidth > 0.dp) {
+            this.windowInsetsPadding(safeHoriz.union(railInsets))
+        } else {
+            this.windowInsetsPadding(safeHoriz).padding(railInsets.asPaddingValues())
+        }
+    }
+    return this.windowInsetsPadding(safeHoriz).railStartPadding(clearCollapsedCapsule = false)
+}
 
 @Composable
 internal fun navBarBottomPadding(): Dp =
