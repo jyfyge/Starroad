@@ -211,47 +211,49 @@ internal fun NumericKeypad(
                 isEmptyValue -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f)
                 else -> onSurface
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .layout { measurable, constraints ->
-                        val heightPx = (displayHeightPx * displayProgress.coerceIn(0f, 1f)).toInt()
-                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = heightPx))
-                        layout(placeable.width, heightPx) {
-                            placeable.place(0, 0)
-                        }
-                    }
-                    .graphicsLayer { alpha = displayProgress }
-                    .clipToBounds(),
-                contentAlignment = Alignment.BottomEnd,
-            ) {
-                BoxWithConstraints(
+            if (calcMode || displayProgress > 0.01f) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        .layout { measurable, constraints ->
+                            val heightPx = (displayHeightPx * displayProgress.coerceIn(0f, 1f)).toInt()
+                            val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = heightPx))
+                            layout(placeable.width, heightPx) {
+                                placeable.place(0, 0)
+                            }
+                        }
+                        .graphicsLayer { alpha = displayProgress }
+                        .clipToBounds(),
                     contentAlignment = Alignment.BottomEnd,
                 ) {
-                    val viewportWidth = maxWidth
-                    val scrollState = rememberScrollState()
-                    LaunchedEffect(displayText, scrollState.maxValue) {
-                        scrollState.scrollTo(scrollState.maxValue)
-                    }
-                    Row(
+                    BoxWithConstraints(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .horizontalScroll(scrollState),
-                        verticalAlignment = Alignment.Bottom,
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        contentAlignment = Alignment.BottomEnd,
                     ) {
-                        Text(
-                            text = displayText,
-                            fontSize = 20.sp,
-                            color = textColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(min = viewportWidth),
-                        )
+                        val viewportWidth = maxWidth
+                        val scrollState = rememberScrollState()
+                        LaunchedEffect(displayText, scrollState.maxValue) {
+                            scrollState.scrollTo(scrollState.maxValue)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .horizontalScroll(scrollState),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(
+                                text = displayText,
+                                fontSize = 20.sp,
+                                color = textColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.widthIn(min = viewportWidth),
+                            )
+                        }
                     }
                 }
             }
@@ -330,37 +332,39 @@ internal fun NumericKeypad(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .layout { measurable, constraints ->
-                            val fullWidthPx = (opColumnWidth + 8.dp).roundToPx()
-                            val widthPx = (fullWidthPx * opProgress.coerceIn(0f, 1f)).toInt()
-                            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx))
-                            layout(widthPx, placeable.height) {
-                                placeable.place(0, 0)
-                            }
-                        }
-                        .fillMaxHeight()
-                        .graphicsLayer { alpha = opProgress }
-                        .clipToBounds(),
-                ) {
-                    Column(
+                if (showOperators || opProgress > 0.01f) {
+                    Box(
                         modifier = Modifier
-                            .width(opColumnWidth)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(rowGap),
+                            .layout { measurable, constraints ->
+                                val fullWidthPx = (opColumnWidth + 8.dp).roundToPx()
+                                val widthPx = (fullWidthPx * opProgress.coerceIn(0f, 1f)).toInt()
+                                val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx))
+                                layout(widthPx, placeable.height) {
+                                    placeable.place(0, 0)
+                                }
+                            }
+                            .fillMaxHeight()
+                            .graphicsLayer { alpha = opProgress }
+                            .clipToBounds(),
                     ) {
-                        listOf('+', '-', '×', '÷').forEach { op ->
-                            KeypadButton(
-                                label = op.toString(),
-                                background = opBg,
-                                contentColor = onOpBg,
-                                fontSizeSp = btnFont,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                onClick = { buzz(); onOperator(op) },
-                            )
+                        Column(
+                            modifier = Modifier
+                                .width(opColumnWidth)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(rowGap),
+                        ) {
+                            listOf('+', '-', '×', '÷').forEach { op ->
+                                KeypadButton(
+                                    label = op.toString(),
+                                    background = opBg,
+                                    contentColor = onOpBg,
+                                    fontSizeSp = btnFont,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    onClick = { if (opProgress >= 0.5f) { buzz(); onOperator(op) } },
+                                )
+                            }
                         }
                     }
                 }
