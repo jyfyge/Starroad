@@ -154,8 +154,26 @@ internal fun AccountsPage(
     val searchState = rememberTextFieldState()
     val moreAnchor = rememberGlassPopupAnchor()
 
-    val displayGroups = remember(accounts, accountGroups, balances, currencies, accountSortMode, creditCardAutoSort) {
-        buildAccountGroups(accounts, accountGroups, balances, currencies, accountSortMode, creditCardAutoSort)
+    val baseCode = currencies[baseCurrencyId]?.code ?: "CNY"
+    val displayGroups = remember(
+        accounts,
+        accountGroups,
+        balances,
+        currencies,
+        baseCurrencyId,
+        accountSortMode,
+        creditCardAutoSort,
+        com.kelsuita.starroad.data.Languages.current,
+    ) {
+        buildAccountGroups(
+            accounts = accounts,
+            persistedGroups = accountGroups,
+            balances = balances,
+            currencies = currencies,
+            baseCurrencyId = baseCurrencyId,
+            sortMode = accountSortMode,
+            creditCardAutoSort = creditCardAutoSort,
+        )
     }
     val hiddenAccounts = remember(accounts, balances) {
         accounts.filter { it.isDeleted == 0 && isAccountEffectivelyHidden(it, balances[it.id] ?: 0L) }
@@ -221,13 +239,11 @@ internal fun AccountsPage(
                             icon = iconAdd,
                             contentDescription = tr("account.title_new"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = onOpenAssetReport,
                             icon = iconChart,
                             contentDescription = tr("asset_report.title"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         val isTopBarGlass = LocalTopBarGlass.current
                         if (isTopBarGlass) {
                             // Official Miuix example (MainPageTopBarActions): GlassIconButton + glassPopupAnchor;
@@ -302,6 +318,7 @@ internal fun AccountsPage(
                     item(key = "accounts_cover") {
                         AccountsCoverCard(
                             netAssets = netAssets,
+                            baseCurrencyCode = baseCode,
                             amountsHidden = amountsHidden,
                             coverRelPath = coverRelPath,
                             coverTextDark = coverTextDark,
@@ -324,7 +341,7 @@ internal fun AccountsPage(
                                     },
                                     endActions = {
                                         Text(
-                                            Money.format(pendingReimburseCents, hidden = amountsHidden),
+                                            Money.format(pendingReimburseCents, currencyCode = baseCode, hidden = amountsHidden),
                                             style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
                                             color = SettingsAccents.Orange,
                                         )
@@ -379,6 +396,7 @@ internal fun AccountsPage(
                             }
                             AccountExpandableGroupCard(
                                 group = group,
+                                baseCurrencyCode = baseCode,
                                 expanded = expanded,
                                 amountsHidden = amountsHidden,
                                 balances = balances,
@@ -601,6 +619,7 @@ internal fun AccountsPage(
 @Composable
 private fun AccountExpandableGroupCard(
     group: AccountDisplayGroup,
+    baseCurrencyCode: String = "CNY",
     expanded: Boolean,
     amountsHidden: Boolean,
     balances: Map<Long, Long>,
@@ -644,7 +663,7 @@ private fun AccountExpandableGroupCard(
             endActions = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = Money.format(group.totalCents, hidden = amountsHidden),
+                        text = Money.format(group.totalCents, currencyCode = baseCurrencyCode, hidden = amountsHidden),
                         style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
@@ -707,6 +726,7 @@ private fun AccountExpandableGroupCard(
 @Composable
 private fun AccountsCoverCard(
     netAssets: NetAssetsSummary,
+    baseCurrencyCode: String = "CNY",
     amountsHidden: Boolean,
     coverRelPath: String?,
     coverTextDark: Boolean,
@@ -726,7 +746,7 @@ private fun AccountsCoverCard(
         }
     }
     val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
+    val fg = if (coverBitmap != null && coverTextDark) Color(0xFF1B2340) else Color.White
     val coverMaskColor = if (isDarkTheme) Color(0x55000000) else Color(0x26000000)
 
     Card(
@@ -772,7 +792,7 @@ private fun AccountsCoverCard(
                     },
                     primaryAmount = {
                         CoverPrimaryAmount(
-                            text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                            text = Money.format(netAssets.netAssetsCents, currencyCode = baseCurrencyCode, hidden = amountsHidden),
                             color = fg,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -790,7 +810,7 @@ private fun AccountsCoverCard(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
+                                text = Money.format(netAssets.totalAssetsCents, currencyCode = baseCurrencyCode, hidden = amountsHidden),
                                 style = MiuixTheme.textStyles.body2.copy(
                                     fontWeight = FontWeight.Medium,
                                     fontFeatureSettings = "tnum",
@@ -809,7 +829,7 @@ private fun AccountsCoverCard(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
+                                text = Money.format(netAssets.totalLiabilitiesCents, currencyCode = baseCurrencyCode, hidden = amountsHidden),
                                 style = MiuixTheme.textStyles.body2.copy(
                                     fontWeight = FontWeight.Medium,
                                     fontFeatureSettings = "tnum",
@@ -890,22 +910,29 @@ private fun buildAccountGroups(
     persistedGroups: List<AccountGroupEntity>,
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
+    baseCurrencyId: Int = 0,
     sortMode: Int,
     creditCardAutoSort: Boolean = false,
 ): List<AccountDisplayGroup> {
     val active = accounts.filter { it.isDeleted == 0 }
     if (active.isEmpty()) return emptyList()
 
-    val todayDay = java.time.LocalDate.now().dayOfMonth
+    val today = java.time.LocalDate.now()
+    val todayDay = today.dayOfMonth
     fun daysUntilDay(day: Int): Int {
         if (day !in 1..31) return Int.MAX_VALUE
         return if (day >= todayDay) day - todayDay else (31 - todayDay) + day
+    }
+    fun daysUntilCreditRepay(acc: AccountEntity): Int {
+        val due = com.kelsuita.starroad.domain.CreditRecommendationEngine.nextRepaymentDueDate(acc, today)
+            ?: return Int.MAX_VALUE
+        return java.time.temporal.ChronoUnit.DAYS.between(today, due).toInt().coerceAtLeast(0)
     }
 
     fun sortItems(items: List<AccountEntity>, groupType: Int? = null): List<AccountEntity> {
         if (creditCardAutoSort && groupType == 2) {
             return items.sortedWith(
-                compareBy<AccountEntity> { daysUntilDay(it.repayDate) }
+                compareBy<AccountEntity> { daysUntilCreditRepay(it) }
                     .thenBy { daysUntilDay(it.billingDate) }
                     .thenBy { it.sortOrder }
                     .thenBy { it.id },
@@ -921,13 +948,17 @@ private fun buildAccountGroups(
     val visible = active.filter { !isAccountEffectivelyHidden(it, balances[it.id] ?: 0L) }
     val hidden = active.filter { isAccountEffectivelyHidden(it, balances[it.id] ?: 0L) }
     val groupMap = persistedGroups.associateBy { it.id }
+    val baseRate = currencies[baseCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
 
-    fun totalInCny(items: List<AccountEntity>): Long = items
+    fun totalInBase(items: List<AccountEntity>): Long = items
         .filter { it.isRecordNetAssets != 0 }
         .sumOf { acc ->
             val raw = balances[acc.id] ?: 0L
-            if (acc.currencyId == 0) raw
-            else Money.convertToBaseCents(raw, currencies[acc.currencyId]?.rate ?: 1.0)
+            if (acc.currencyId == baseCurrencyId) raw
+            else {
+                val accRate = currencies[acc.currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                Money.convert(raw, accRate, baseRate)
+            }
         }
 
     val byType = visible.groupBy { it.type }
@@ -944,7 +975,7 @@ private fun buildAccountGroups(
             key = type.toLong(),
             title = meta?.name?.takeIf { it.isNotBlank() } ?: groupNameForType(type),
             accounts = sortItems(list, groupType = type),
-            totalCents = totalInCny(list),
+            totalCents = totalInBase(list),
             initialClosed = (meta?.isClosed ?: 0) != 0,
             persistedGroupId = meta?.id,
         )
@@ -954,7 +985,7 @@ private fun buildAccountGroups(
             key = -999L,
             title = tr("accounts.group.hidden"),
             accounts = sortItems(hidden),
-            totalCents = totalInCny(hidden),
+            totalCents = totalInBase(hidden),
             initialClosed = true,
             persistedGroupId = null,
         )
