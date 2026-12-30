@@ -2,6 +2,8 @@ package com.kelsuita.starroad
 
 import android.app.Application
 import androidx.room.InvalidationTracker
+import com.kelsuita.starroad.data.CustomFontManager
+import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.DatabaseSeeder
@@ -11,12 +13,24 @@ import com.kelsuita.starroad.data.repo.CycleRepository
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.TemplateRepository
+import com.kelsuita.starroad.sync.ChinaHolidayService
+import com.kelsuita.starroad.sync.CurrencyRateService
+import com.kelsuita.starroad.sync.LocalBackupService
+import com.kelsuita.starroad.sync.QuickRecordNotification
+import com.kelsuita.starroad.sync.QuickSync
+import com.kelsuita.starroad.sync.QuickSyncOutcome
+import com.kelsuita.starroad.sync.WebDavBackup
 import com.kelsuita.starroad.sync.lch.LchImportRepository
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class StarroadApplication : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,6 +54,53 @@ class StarroadApplication : Application() {
         private set
 
     private var localChangeObserver: InvalidationTracker.Observer? = null
+    private val orphanCleanupDone = AtomicBoolean(false)
+    private val foregroundSyncRunning = AtomicBoolean(false)
+    private val _quickSyncConflict = MutableStateFlow<WebDavBackup?>(null)
+    internal val quickSyncConflict: StateFlow<WebDavBackup?> = _quickSyncConflict.asStateFlow()
+
+    internal fun clearQuickSyncConflict() {
+        _quickSyncConflict.value = null
+    }
+
+    internal fun triggerForegroundSync() {
+        if (!foregroundSyncRunning.compareAndSet(false, true)) return
+        val ctx = applicationContext
+        val prefs = preferences
+        appScope.launch {
+            try {
+                runCatching { seedDeferred.await() }
+                if (orphanCleanupDone.compareAndSet(false, true)) {
+                    runCatching { ImageStorageCleaner.cleanupOrphans(ctx, database) }
+                    runCatching {
+                        CustomFontManager.clearPartials(ctx)
+                        CustomFontManager.repairSerif(ctx)
+                    }
+                }
+                runCatching { cycleRepository.runDueCycles() }
+                runCatching {
+                    val monthStart = database.appConfigDao().get(DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1
+                    val weekStart = database.appConfigDao().get(DatabaseSeeder.KEY_WEEK_START)?.toIntOrNull() ?: 1
+                    budgetRepository.runDueCarryOvers(monthStart, weekStart)
+                }
+                runCatching {
+                    QuickRecordNotification.sync(ctx, database, prefs.reminderSettings())
+                    com.kelsuita.starroad.auto.StarroadAccessibilityService.refreshRunningInstance()
+                }
+                runCatching { ChinaHolidayService.syncIfNeeded(ctx, force = false) }
+                runCatching { CurrencyRateService.syncDatabaseRates(ctx, database, force = false) }
+                runCatching { LocalBackupService.autoBackupIfDue(ctx, database, prefs) }
+                if (prefs.quickSyncEnabled() && prefs.webDavBackupConfigured()) {
+                    val outcome = runCatching { QuickSync.check(ctx, database, prefs) }.getOrNull()
+                    if (outcome is QuickSyncOutcome.CloudConflict) {
+                        _quickSyncConflict.value = outcome.backup
+                    }
+                }
+            } finally {
+                foregroundSyncRunning.set(false)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -46,6 +47,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -319,6 +322,7 @@ internal fun StarroadApp(
     developerMode: Boolean,
     monetAvailable: Boolean,
     dark: Boolean,
+    appLocked: Boolean = false,
     resumeTick: Int = 0,
     pendingDeepRoute: String?,
     quickSyncConflict: WebDavBackup?,
@@ -343,15 +347,31 @@ internal fun StarroadApp(
     val context = LocalContext.current
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
-    val modalBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val navBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val liquidNavBackdrop = rememberLiquidLayerBackdrop {
-        drawRect(pageBackground)
-        drawContent()
+    val effectiveNavStyle = effectiveFloatingNavBarStyle(appearance.floatingNavBarStyle, blurActive)
+    val useGlassBar = effectiveNavStyle == 1 && blurActive
+    val useLiquidBar = effectiveNavStyle == 2 && blurActive
+    val useMochiBar = effectiveNavStyle == 3
+    val modalBackdrop = if (blurActive) rememberLayerBackdrop(backgroundColor = pageBackground) else null
+    val navBackdrop = if (blurActive && (useGlassBar || useLiquidBar)) {
+        rememberLayerBackdrop(backgroundColor = pageBackground)
+    } else {
+        null
     }
-    val liquidRailBackdrop = rememberLiquidLayerBackdrop {
-        drawRect(pageBackground)
-        drawContent()
+    val liquidNavBackdrop = if (blurActive && (useLiquidBar || useMochiBar)) {
+        rememberLiquidLayerBackdrop {
+            drawRect(pageBackground)
+            drawContent()
+        }
+    } else {
+        null
+    }
+    val liquidRailBackdrop = if (blurActive && useMochiBar && appearance.mochiRailStyle == 1) {
+        rememberLiquidLayerBackdrop {
+            drawRect(pageBackground)
+            drawContent()
+        }
+    } else {
+        null
     }
     val backInterceptor = remember { BackInterceptor() }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -439,10 +459,6 @@ internal fun StarroadApp(
     }
     val windowWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val expandedRail = windowWidthDp >= 1200.dp
-    val effectiveNavStyle = effectiveFloatingNavBarStyle(appearance.floatingNavBarStyle, blurActive)
-    val useGlassBar = effectiveNavStyle == 1 && blurActive
-    val useLiquidBar = effectiveNavStyle == 2 && blurActive
-    val useMochiBar = effectiveNavStyle == 3
     val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
     val useFloatingMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 1
     val useDockedMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 0
@@ -531,10 +547,12 @@ internal fun StarroadApp(
         }
     }
 
+    androidx.compose.ui.platform.LocalConfiguration.current
+    val inMultiWindow = activity?.isInMultiWindowMode == true
     val navCornerRadius = rememberNavSystemCornerRadius()
-    val navEffects = remember(wideLayout, navCornerRadius, pageBackground) {
+    val navEffects = remember(inMultiWindow, hasDockedStartRail, navCornerRadius, pageBackground) {
         NavDisplayEffects(
-            cornerClipRadius = if (wideLayout) 0.dp else navCornerRadius,
+            cornerClipRadius = if (inMultiWindow || hasDockedStartRail) 0.dp else navCornerRadius,
             backdropColor = pageBackground,
         )
     }
@@ -664,6 +682,23 @@ internal fun StarroadApp(
         navTabOrderForPreset(displaySettings.dataDisplay.navOrderPreset)
     }
     val homeTabIndex = tabOrder.indexOf(0).coerceAtLeast(0)
+    var activeTabId by rememberSaveable { mutableIntStateOf(tabOrder.getOrElse(selectedTab) { 0 }) }
+    LaunchedEffect(selectedTab, tabOrder) {
+        activeTabId = tabOrder.getOrElse(selectedTab) { 0 }
+    }
+    LaunchedEffect(tabOrder) {
+        val newIdx = tabOrder.indexOf(activeTabId).takeIf { it >= 0 } ?: homeTabIndex
+        if (newIdx != pagerState.currentPage) {
+            selectedTab = newIdx
+            pagerState.scrollToPage(newIdx)
+        }
+    }
+    val pagerSwipeEnabled = !navBarInteracting && !moreSearchExpanded
+    LaunchedEffect(pagerSwipeEnabled, appearance.pagerInterceptionMode) {
+        if (!pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction != 0f) {
+            pagerState.requestScrollToPage(pagerState.currentPage)
+        }
+    }
     val navItems = remember(tabOrder, com.kelsuita.starroad.data.Languages.current) {
         val navMeta = listOf(
             tr("nav.home") to iconHome,
@@ -676,10 +711,14 @@ internal fun StarroadApp(
 
     fun selectTab(index: Int) {
         val target = index.coerceIn(0, 3)
+        if (backStack.size > 1 && backInterceptor.intercept()) {
+            return
+        }
         moreSearchExpanded = false
         while (backStack.size > 1) backStack.removeLastOrNull()
         val token = ++tabGeneration
         selectedTab = target
+        activeTabId = tabOrder.getOrElse(target) { 0 }
         navJob?.cancel()
         isNavigatingTab = true
         navJob = scope.launch {
@@ -689,6 +728,7 @@ internal fun StarroadApp(
                 if (token == tabGeneration) {
                     isNavigatingTab = false
                     selectedTab = pagerState.currentPage
+                    activeTabId = tabOrder.getOrElse(pagerState.currentPage) { 0 }
                     navJob = null
                 }
             }
@@ -862,6 +902,7 @@ internal fun StarroadApp(
                 SnackbarHost(
                     state = snackbarHostState,
                     modifier = Modifier
+                        .imePadding()
                         .padding(
                             bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
                                 if (topRoute == StarroadRoute.Root && !wideLayout) 84.dp else 8.dp,
@@ -872,7 +913,7 @@ internal fun StarroadApp(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (blurActive) Modifier.layerBackdrop(modalBackdrop) else Modifier),
+                    .then(if (modalBackdrop != null) Modifier.layerBackdrop(modalBackdrop) else Modifier),
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (hasDockedStartRail) {
@@ -932,8 +973,8 @@ internal fun StarroadApp(
                                     Modifier
                                 },
                             )
-                            .then(if (wideLayout && blurActive && useGlassRail) Modifier.layerBackdrop(navBackdrop) else Modifier)
-                            .then(if (useFloatingMochiRail && blurActive) Modifier.liquidLayerBackdrop(liquidRailBackdrop) else Modifier),
+                            .then(if (wideLayout && navBackdrop != null && useGlassRail) Modifier.layerBackdrop(navBackdrop) else Modifier)
+                            .then(if (useFloatingMochiRail && liquidRailBackdrop != null) Modifier.liquidLayerBackdrop(liquidRailBackdrop) else Modifier),
                     ) {
                         NavDisplay(
                             backStack = backStack,
@@ -967,8 +1008,8 @@ internal fun StarroadApp(
                                     .then(
                                         if (blurActive && !wideLayout) {
                                             when {
-                                                useLiquidBar || useMochiBar -> Modifier.liquidLayerBackdrop(liquidNavBackdrop)
-                                                useGlassBar -> Modifier.layerBackdrop(navBackdrop)
+                                                (useLiquidBar || useMochiBar) && liquidNavBackdrop != null -> Modifier.liquidLayerBackdrop(liquidNavBackdrop)
+                                                useGlassBar && navBackdrop != null -> Modifier.layerBackdrop(navBackdrop)
                                                 else -> Modifier
                                             }
                                         } else {
@@ -1192,14 +1233,34 @@ internal fun StarroadApp(
                         if (wideLayout) {
                             pagerContent(PaddingValues(0.dp))
                         } else {
+                            val navBarAlpha by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (moreSearchExpanded) 0f else 1f,
+                                label = "navBarSearchFade",
+                            )
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = pageBackground,
+                                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                                popupHost = {},
                                 bottomBar = {
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = !moreSearchExpanded,
-                                        enter = fadeIn(),
-                                        exit = fadeOut(),
+                                    Box(
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                alpha = navBarAlpha
+                                            }
+                                            .then(
+                                                if (moreSearchExpanded) {
+                                                    Modifier.pointerInput(Unit) {
+                                                        awaitPointerEventScope {
+                                                            while (true) {
+                                                                awaitPointerEvent()
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
                                     ) {
                                         StarroadNavigationBar(
                                             items = navItems,
@@ -1207,8 +1268,8 @@ internal fun StarroadApp(
                                             onSelect = ::selectTab,
                                             style = appearance.floatingNavBarStyle,
                                             selectedColor = MiuixTheme.colorScheme.primary,
-                                            backdrop = if (blurActive) navBackdrop else null,
-                                            liquidBackdrop = if (blurActive) liquidNavBackdrop else null,
+                                            backdrop = navBackdrop,
+                                            liquidBackdrop = liquidNavBackdrop,
                                             blurActive = blurActive,
                                             mochiIconOnly = appearance.mochiTabBarIconOnly,
                                             mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
@@ -1899,7 +1960,7 @@ internal fun StarroadApp(
                         }
                     }
                 }
-                if (wideLayout && useGlassRail) {
+                if (wideLayout && useGlassRail && navBackdrop != null) {
                     val glassRailItems = remember(navItems) {
                         navItems.map { (label, icon) ->
                             GlassNavigationItem(icon, label, label)
@@ -2030,7 +2091,15 @@ internal fun StarroadApp(
         if (android.os.Build.VERSION.SDK_INT >= 34 && appearance.predictiveBackEnabled && appearance.predictiveBackFix && activity != null) {
             com.kelsuita.starroad.ui.StarroadBackPreview(
                 activity = activity,
-                enabled = backStack.size > 1 || selectedTab != homeTabIndex || backDialogsOpen || backInterceptor.isActive,
+                enabled = !appLocked && (
+                    backStack.size > 1 ||
+                        selectedTab != homeTabIndex ||
+                        moreSearchExpanded ||
+                        settingsSearchExpanded ||
+                        extensionSettings.excludeFromRecents ||
+                        backDialogsOpen ||
+                        backInterceptor.isActive
+                    ),
             )
         }
     }

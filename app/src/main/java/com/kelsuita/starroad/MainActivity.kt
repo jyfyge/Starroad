@@ -21,6 +21,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +60,6 @@ class MainActivity : ComponentActivity() {
     private var appLocked by mutableStateOf(false)
     private var lockSettings by mutableStateOf(AppLockSettings())
     private var pausedAt = 0L
-    private var quickSyncConflict by mutableStateOf<WebDavBackup?>(null)
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val biometricAvailable = remember(resumeTick) { Biometrics.isAvailable(this@MainActivity) }
+            val quickSyncConflict by app.quickSyncConflict.collectAsState()
 
             StarroadThemeHost(
                 appearance = appearance,
@@ -170,11 +171,12 @@ class MainActivity : ComponentActivity() {
                                 developerMode = developerMode,
                                 monetAvailable = monetAvailable,
                                 dark = dark,
+                                appLocked = appLocked,
                                 resumeTick = resumeTick,
                                 pendingDeepRoute = pendingDeepRoute,
                                 quickSyncConflict = quickSyncConflict,
                                 onClearDeepRoute = { pendingDeepRoute = null },
-                                onClearQuickSyncConflict = { quickSyncConflict = null },
+                                onClearQuickSyncConflict = { app.clearQuickSyncConflict() },
                                 onReloadAllSettings = {
                                     appearance = prefs.appearance()
                                     accountingSettings = prefs.accountingSettings()
@@ -285,7 +287,7 @@ class MainActivity : ComponentActivity() {
                                             elapsedMs = SystemClock.elapsedRealtime(),
                                         )
                                         appLocked = false
-                                        triggerForegroundSync(app)
+                                        app.triggerForegroundSync()
                                     },
                                     onExit = { finish() },
                                 )
@@ -328,7 +330,7 @@ class MainActivity : ComponentActivity() {
         ReminderScheduler.sync(this, prefs.reminderSettings())
         WebDavBackupScheduler.ensure(this, prefs)
         if (!appLocked) {
-            triggerForegroundSync(app)
+            app.triggerForegroundSync()
         }
         resumeTick++
     }
@@ -400,54 +402,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun triggerForegroundSync(app: StarroadApplication) {
-        val prefs = app.preferences
-        app.appScope.launch {
-            runCatching { app.seedDeferred.await() }
-            if (orphanCleanupDone.compareAndSet(false, true)) {
-                try {
-                    ImageStorageCleaner.cleanupOrphans(this@MainActivity, app.database)
-                } catch (_: Exception) {
-                }
-                try {
-                    CustomFontManager.clearPartials(this@MainActivity)
-                    CustomFontManager.repairSerif(this@MainActivity)
-                } catch (_: Exception) {
-                }
-            }
-            try {
-                app.cycleRepository.runDueCycles()
-            } catch (_: Exception) {
-            }
-            try {
-                val monthStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1
-                val weekStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_WEEK_START)?.toIntOrNull() ?: 1
-                app.budgetRepository.runDueCarryOvers(monthStart, weekStart)
-            } catch (_: Exception) {
-            }
-            try {
-                QuickRecordNotification.sync(this@MainActivity, app.database, prefs.reminderSettings())
-                com.kelsuita.starroad.auto.StarroadAccessibilityService.refreshRunningInstance()
-            } catch (_: Exception) {
-            }
-            try {
-                ChinaHolidayService.syncIfNeeded(this@MainActivity, force = false)
-            } catch (_: Exception) {
-            }
-            try {
-                CurrencyRateService.syncDatabaseRates(this@MainActivity, app.database, force = false)
-            } catch (_: Exception) {
-            }
-            LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)
-            if (prefs.quickSyncEnabled() && prefs.webDavBackupConfigured()) {
-                val outcome = runCatching { QuickSync.check(this@MainActivity, app.database, prefs) }.getOrNull()
-                if (outcome is QuickSyncOutcome.CloudConflict) {
-                    quickSyncConflict = outcome.backup
-                }
-            }
-        }
-    }
-
     private fun handleLaunchIntent(intent: Intent?) {
         if (intent == null) return
         if (intent.getBooleanExtra(AppUpdates.EXTRA_INSTALL_UPDATE, false)) {
@@ -470,6 +424,5 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val STATE_APP_LOCKED = "starroad_app_locked"
         const val STATE_PAUSED_AT = "starroad_paused_at"
-        val orphanCleanupDone = AtomicBoolean(false)
     }
 }
