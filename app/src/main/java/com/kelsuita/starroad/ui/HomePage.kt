@@ -1061,8 +1061,9 @@ private fun HomeCoverCard(
         }
     }
     val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
-    val fgLabel = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.78f)
+    val useDarkFg = coverBitmap != null && coverTextDark
+    val fg = if (useDarkFg) Color(0xFF1B2340) else Color.White
+    val fgLabel = if (useDarkFg) Color(0xFF1B2340).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.78f)
     // Mirrors Xiaoxing main_home_fragment.xml @color/main_app_bar_mask:
     // Light mode: #26000000 (15% black), Night mode: #55000000 (33% black), no milky white overlay.
     val coverMaskColor = if (isDarkTheme) Color(0x55000000) else Color(0x26000000)
