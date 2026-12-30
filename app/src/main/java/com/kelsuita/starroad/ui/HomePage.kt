@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -78,7 +79,10 @@ import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
+import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BudgetProgress
 import com.kelsuita.starroad.domain.DatePeriods
@@ -132,6 +136,9 @@ internal fun HomePage(
     accounts: List<AccountEntity>,
     details: List<DetailEntity>,
     members: List<MemberEntity> = emptyList(),
+    tags: List<TagEntity> = emptyList(),
+    shops: List<ShopEntity> = emptyList(),
+    detailRepository: DetailRepository? = null,
     budgets: List<BudgetProgress> = emptyList(),
     templates: List<TemplateEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
@@ -173,6 +180,8 @@ internal fun HomePage(
     onUpdateQuickEntries: (List<String>) -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
+    onShowNotice: (String) -> Unit = {},
+    onBatchSelectionChange: (Boolean) -> Unit = {},
     onAddClick: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
@@ -325,6 +334,27 @@ internal fun HomePage(
         details.filter { it.isDeleted == 0 && it.isPre == 0 && (!hideSystemDetails || it.detailType != 4) }
             .take(recentCount.coerceIn(4, 6))
     }
+    val batchState = rememberDetailBatchSelectionState()
+    val selectedDetails = remember(recentDetails, batchState.selectedIds) {
+        recentDetails.filter { it.id in batchState.selectedIds }
+    }
+    val batchActions = rememberDetailBatchActionSet(
+        state = batchState,
+        detailRepository = detailRepository,
+        selectedDetails = selectedDetails,
+        validLinkIds = validLinkIds,
+        pinnedActions = dataDisplay.detailStyle.batchBarPinned,
+        onEditSingle = onEditDetail,
+        onShowNotice = onShowNotice,
+    )
+    DetailBatchBackHandler(batchState)
+    val latestOnBatchSelectionChange by rememberUpdatedState(onBatchSelectionChange)
+    LaunchedEffect(batchState.selectionMode) {
+        latestOnBatchSelectionChange(batchState.selectionMode)
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnBatchSelectionChange(false) }
+    }
     val pendingBxItems = remember(details, currentBook?.id) {
         ReimbursementEngine.pendingItems(details, currentBook?.id)
     }
@@ -390,23 +420,26 @@ internal fun HomePage(
                 else -> FabPosition.End
             },
             floatingActionButton = {
-                FloatingActionButton(
-                    onClick = onAddClick,
-                    modifier = Modifier
-                        .horizontalCutoutPadding()
-                        .padding(bottom = fabBottomExtra)
-                        .then(fabLongPressModifier),
-                ) {
-                    Icon(
-                        imageVector = iconAdd,
-                        contentDescription = tr("home.add_record"),
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                    )
+                DetailBatchFabReveal(visible = !batchState.selectionMode) {
+                    FloatingActionButton(
+                        onClick = onAddClick,
+                        modifier = Modifier
+                            .horizontalCutoutPadding()
+                            .padding(bottom = fabBottomExtra)
+                            .then(fabLongPressModifier),
+                    ) {
+                        Icon(
+                            imageVector = iconAdd,
+                            contentDescription = tr("home.add_record"),
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
                 }
             },
             topBar = {
                 StarroadTopAppBar(
                     title = when {
+                        batchState.selectionMode -> tr("detail.list.selected_count", batchState.selectedIds.size)
                         !etaBookPickerEnabled -> currentBookName
                         etaLargeTitleEnabled -> tr("nav.home")
                         else -> ""
@@ -485,9 +518,24 @@ internal fun HomePage(
                             contentDescription = tr("common.search"),
                         )
                     },
+                    showAlternateButtons = batchState.selectionMode,
+                    alternateNavigationIcon = {
+                        TopBarIconButton(
+                            onClick = { batchState.exit() },
+                            icon = iconClose,
+                            contentDescription = tr("common.cancel"),
+                        )
+                    },
+                    alternateActions = {
+                        TopBarIconButton(
+                            onClick = { batchState.selectAll(recentDetails.map { it.id }) },
+                            icon = iconSelectAll,
+                            contentDescription = tr("common.select_all"),
+                        )
+                    },
                 )
             },
-        ) { innerPadding ->
+            ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -899,14 +947,21 @@ internal fun HomePage(
                                                             amountsHidden = amountsHidden,
                                                             dataDisplay = dataDisplay,
                                                             isLinked = isLinked,
+                                                            selectionMode = batchState.selectionMode,
+                                                            selected = item.id in batchState.selectedIds,
                                                             showUnreconciledDot = dataDisplay.detailStyle.showCheckState && item.id !in reconciledIds,
                                                             showDateInRow = true,
                                                             onClick = {
-                                                                if (linkPriorityView && isLinked) {
+                                                                if (batchState.selectionMode) {
+                                                                    batchState.toggle(item.id)
+                                                                } else if (linkPriorityView && isLinked) {
                                                                     onOpenLink(item.linkId, item.id)
                                                                 } else {
                                                                     onEditDetail(item.id)
                                                                 }
+                                                            },
+                                                            onLongClick = {
+                                                                if (batchState.selectionMode) batchState.toggle(item.id) else batchState.enter(item.id)
                                                             },
                                                         )
                                                     }
@@ -922,6 +977,17 @@ internal fun HomePage(
                 }
             }
         }
+        DetailBatchActionBar(
+            items = batchActions.barItems,
+            moreItems = batchActions.moreItems,
+            backdrop = if (blurActive) {
+                if (etaBookPickerEnabled) contentBackdrop else pageBackdrop
+            } else {
+                null
+            },
+            visible = batchState.selectionMode,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
         HomeBookPopup(
             show = showBookPopup && etaBookPickerEnabled && blurActive,
             books = books,
@@ -1029,6 +1095,19 @@ internal fun HomePage(
             }
         }
     }
+
+    DetailBatchOverlays(
+        state = batchState,
+        actionSet = batchActions,
+        detailRepository = detailRepository,
+        books = books,
+        accounts = accounts,
+        tags = tags,
+        shops = shops,
+        currentBookId = currentBookId,
+        onShowNotice = onShowNotice,
+        onOpenLink = onOpenLink,
+    )
 }
 
 @Composable

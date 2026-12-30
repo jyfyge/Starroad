@@ -2,8 +2,11 @@ package com.kelsuita.starroad
 
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -392,6 +397,8 @@ internal fun StarroadApp(
     }
     var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var moreSearchExpanded by rememberSaveable { mutableStateOf(false) }
+    var homeBatchSelection by remember { mutableStateOf(false) }
+    var rootNavBarHeight by remember { mutableStateOf(0.dp) }
     var settingsRootFromFlattenedTab by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(
@@ -1025,6 +1032,9 @@ internal fun StarroadApp(
                                         accounts = accounts,
                                         details = bookDetails,
                                         members = members,
+                                        tags = tags,
+                                        shops = shops,
+                                        detailRepository = detailRepository,
                                         budgets = bookBudgetProgresses,
                                         templates = templates,
                                         currencies = currencies,
@@ -1101,6 +1111,8 @@ internal fun StarroadApp(
                                         },
                                         onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                                         onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
+                                        onShowNotice = ::showNotice,
+                                        onBatchSelectionChange = { homeBatchSelection = it },
                                         onAddClick = { pushRoute(StarroadRoute.DetailCreate()) },
                                         contentPadding = shellPadding,
                                     )
@@ -1238,6 +1250,7 @@ internal fun StarroadApp(
                                 targetValue = if (moreSearchExpanded) 0f else 1f,
                                 label = "navBarSearchFade",
                             )
+                            val density = LocalDensity.current
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 containerColor = pageBackground,
@@ -1245,39 +1258,54 @@ internal fun StarroadApp(
                                 popupHost = {},
                                 bottomBar = {
                                     Box(
-                                        modifier = Modifier
-                                            .graphicsLayer {
-                                                alpha = navBarAlpha
-                                            }
-                                            .then(
-                                                if (moreSearchExpanded) {
-                                                    Modifier.pointerInput(Unit) {
-                                                        awaitPointerEventScope {
-                                                            while (true) {
-                                                                awaitPointerEvent()
-                                                            }
+                                        modifier = if (rootNavBarHeight > 0.dp) {
+                                            Modifier.height(rootNavBarHeight)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ) {
+                                        AnimatedBottomBarHost(visible = !homeBatchSelection) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .onSizeChanged { size ->
+                                                        rootNavBarHeight = with(density) {
+                                                            size.height.toDp()
                                                         }
                                                     }
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ),
-                                    ) {
-                                        StarroadNavigationBar(
-                                            items = navItems,
-                                            selectedIndex = selectedTab,
-                                            onSelect = ::selectTab,
-                                            style = appearance.floatingNavBarStyle,
-                                            selectedColor = MiuixTheme.colorScheme.primary,
-                                            backdrop = navBackdrop,
-                                            liquidBackdrop = liquidNavBackdrop,
-                                            blurActive = blurActive,
-                                            mochiIconOnly = appearance.mochiTabBarIconOnly,
-                                            mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
-                                            isDark = dark,
-                                            liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
-                                            onInteractingChange = { navBarInteracting = it },
-                                        )
+                                                    .graphicsLayer {
+                                                        alpha = navBarAlpha
+                                                    }
+                                                    .then(
+                                                        if (moreSearchExpanded) {
+                                                            Modifier.pointerInput(Unit) {
+                                                                awaitPointerEventScope {
+                                                                    while (true) {
+                                                                        awaitPointerEvent()
+                                                                    }
+                                                                }
+                                                            }
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    ),
+                                            ) {
+                                                StarroadNavigationBar(
+                                                    items = navItems,
+                                                    selectedIndex = selectedTab,
+                                                    onSelect = ::selectTab,
+                                                    style = appearance.floatingNavBarStyle,
+                                                    selectedColor = MiuixTheme.colorScheme.primary,
+                                                    backdrop = navBackdrop,
+                                                    liquidBackdrop = liquidNavBackdrop,
+                                                    blurActive = blurActive,
+                                                    mochiIconOnly = appearance.mochiTabBarIconOnly,
+                                                    mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
+                                                    isDark = dark,
+                                                    liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
+                                                    onInteractingChange = { navBarInteracting = it },
+                                                )
+                                            }
+                                        }
                                     }
                                 },
                             ) { shellPadding ->
@@ -1681,6 +1709,8 @@ internal fun StarroadApp(
                             books = books,
                             accounts = accounts,
                             members = members,
+                            tags = tags,
+                            shops = shops,
                             currencies = currencies,
                             reconciledIds = reconciledIds,
                             amountsHidden = appearance.amountsHidden,
@@ -1699,12 +1729,14 @@ internal fun StarroadApp(
                         }
                         DetailSearchPage(
                             currentBook = currentBook,
+                            books = books,
                             details = if (route.initialAccountId != null) allDetails else bookDetails,
                             accounts = accounts,
                             smallCategories = smallCategories,
                             tags = tags,
                             shops = shops,
                             members = members,
+                            detailRepository = detailRepository,
                             currencies = currencies,
                             validLinkIds = validLinkIds,
                             reconciledIds = reconciledIds,
@@ -1726,6 +1758,7 @@ internal fun StarroadApp(
                             onBack = { backStack.removeLastOrNull() },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
+                            onShowNotice = ::showNotice,
                         )
                     }
 
@@ -1735,6 +1768,10 @@ internal fun StarroadApp(
                             details = bookDetails,
                             accounts = accounts,
                             members = members,
+                            books = books,
+                            tags = tags,
+                            shops = shops,
+                            detailRepository = detailRepository,
                             currencies = currencies,
                             validLinkIds = validLinkIds,
                             reconciledIds = reconciledIds,
@@ -1745,6 +1782,7 @@ internal fun StarroadApp(
                             onBack = { backStack.removeLastOrNull() },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
+                            onShowNotice = ::showNotice,
                             onCreateForDate = { ms -> pushRoute(StarroadRoute.DetailCreate(initialDateMs = ms)) },
                         )
                     }
@@ -2098,5 +2136,19 @@ internal fun StarroadApp(
                     ),
             )
         }
+    }
+}
+
+@Composable
+private fun AnimatedBottomBarHost(
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + slideInVertically { it / 2 },
+        exit = fadeOut() + slideOutVertically { it / 2 },
+    ) {
+        content()
     }
 }
