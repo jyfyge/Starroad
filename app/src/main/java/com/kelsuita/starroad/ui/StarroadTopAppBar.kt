@@ -1,6 +1,8 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,10 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -99,8 +105,7 @@ internal fun StarroadTopAppBar(
         titleAlpha
     }
     val baseContentModifier = Modifier
-        .horizontalCutoutPadding()
-        .railStartPadding(clearCollapsedCapsule = !fadeTitleWithGlassRail)
+        .horizontalSafeAndRailPadding(clearCollapsedCapsule = !fadeTitleWithGlassRail)
     if (glass && backdrop != null) {
         val bandBrush = remember(pageBackground) {
             GlassTopAppBarDefaults.bandBrush(pageBackground)
@@ -118,6 +123,23 @@ internal fun StarroadTopAppBar(
         } else {
             baseContentModifier
         }
+        val glassActions: @Composable RowScope.() -> Unit = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        }
+        val glassAlternateActions: (@Composable RowScope.() -> Unit)? = alternateActions?.let { alt ->
+            {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    alt()
+                }
+            }
+        }
         CompositionLocalProvider(LocalTopBarGlass provides true) {
             GlassTopAppBar(
                 title = title,
@@ -133,10 +155,10 @@ internal fun StarroadTopAppBar(
                 contentModifier = alignedTopModifier,
                 defaultWindowInsetsPadding = glassRail == null,
                 navigationIcon = resolvedNavigationIcon,
-                actions = actions,
+                actions = glassActions,
                 showAlternateButtons = showAlternateButtons,
                 alternateNavigationIcon = alternateNavigationIcon,
-                alternateActions = alternateActions,
+                alternateActions = glassAlternateActions,
             )
         }
     } else if (!effectiveExpandable) {
@@ -187,12 +209,15 @@ internal fun TopBarIconButton(
     modifier: Modifier = Modifier,
     tint: Color = MiuixTheme.colorScheme.onSurface,
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val mirrorInRtl = isRtl && (icon === iconBack || icon === iconChevronForward)
+    val iconMod = if (mirrorInRtl) Modifier.graphicsLayer { scaleX = -1f } else Modifier
     if (LocalTopBarGlass.current) {
         GlassIconButton(onClick = onClick, modifier = modifier) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(28.dp),
+                modifier = iconMod.size(28.dp),
                 tint = tint,
             )
         }
@@ -201,6 +226,7 @@ internal fun TopBarIconButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
+                modifier = iconMod,
                 tint = tint,
             )
         }
