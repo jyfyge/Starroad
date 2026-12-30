@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +25,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+
+internal val LocalPlatformDensity = compositionLocalOf<Density?> { null }
 
 @SuppressLint("InlinedApi")
 internal fun monetSeedColor(context: Context): Color? {
@@ -82,7 +85,11 @@ internal fun StarroadThemeHost(
             if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
         }
         !appearance.monetEnabled -> if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
-        else -> ColorSchemeMode.MonetSystem
+        else -> when (appearance.themeMode) {
+            1 -> ColorSchemeMode.MonetDark
+            2 -> ColorSchemeMode.MonetLight
+            else -> ColorSchemeMode.MonetSystem
+        }
     }
     val paletteStyle = ThemePaletteStyle.entries.getOrElse(appearance.paletteStyle) {
         ThemePaletteStyle.TonalSpot
@@ -119,6 +126,7 @@ internal fun StarroadThemeHost(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         isRuntimeShaderSupported()
 
+    val platformDensity = LocalPlatformDensity.current ?: LocalDensity.current
     val baseDensity = LocalDensity.current
     val scaledDensity = remember(baseDensity, appearance.uiScale) {
         Density(
@@ -143,6 +151,7 @@ internal fun StarroadThemeHost(
     }
 
     CompositionLocalProvider(
+        LocalPlatformDensity provides platformDensity,
         LocalDensity provides scaledDensity,
         LocalBlurActive provides blurActive,
         LocalStockPalette provides stockPalette,
