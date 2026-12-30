@@ -679,6 +679,18 @@ internal fun BudgetEditPage(
     var selectedAccountIds by remember { mutableStateOf(existing?.filters?.accountIds ?: emptySet()) }
     var selectedTagIds by remember { mutableStateOf(existing?.filters?.tagIds ?: emptySet()) }
     var selectedShopIds by remember { mutableStateOf(existing?.filters?.shopIds ?: emptySet()) }
+    var savingBudget by remember { mutableStateOf(false) }
+
+    LaunchedEffect(detailType) {
+        if (detailType == BudgetEngine.DETAIL_EXPENSE || detailType == BudgetEngine.DETAIL_INCOME) {
+            val validForType = smallCategories
+                .filter { it.isDeleted == 0 && it.detailType == detailType }
+                .map { it.id }
+                .toSet()
+            val kept = selectedSmallIds.filterTo(HashSet()) { it in validForType }
+            if (kept != selectedSmallIds) selectedSmallIds = kept
+        }
+    }
 
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
@@ -1049,27 +1061,27 @@ internal fun BudgetEditPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.65f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
-            activeOptions.forEachIndexed { idx, (id, label) ->
-                val checked = id in activeSelected
-                val toggle = {
-                    val next = if (checked) activeSelected - id else activeSelected + id
-                    when (activeKind) {
-                        BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds = next
-                        BudgetEngine.KIND_ACCOUNT -> selectedAccountIds = next
-                        BudgetEngine.KIND_TAG -> selectedTagIds = next
-                        BudgetEngine.KIND_SHOP -> selectedShopIds = next
-                    }
+            SheetCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), insideMargin = PaddingValues(0.dp)) {
+                activeOptions.forEach { (id, label) ->
+                    val checked = id in activeSelected
+                    top.yukonga.miuix.kmp.preference.CheckboxPreference(
+                        title = label,
+                        checked = checked,
+                        onCheckedChange = {
+                            val next = if (checked) activeSelected - id else activeSelected + id
+                            when (activeKind) {
+                                BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds = next
+                                BudgetEngine.KIND_ACCOUNT -> selectedAccountIds = next
+                                BudgetEngine.KIND_TAG -> selectedTagIds = next
+                                BudgetEngine.KIND_SHOP -> selectedShopIds = next
+                            }
+                        },
+                    )
                 }
-                BasicComponent(
-                    title = label,
-                    endActions = {
-                        Checkbox(checked = checked, onCheckedChange = { toggle() })
-                    },
-                    onClick = toggle,
-                )
             }
         }
     }
