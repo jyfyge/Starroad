@@ -194,7 +194,11 @@ internal fun rememberDetailBatchActionSet(
     val languageRead = language
 
     val singleOnly = tr("detail.batch.single_only")
-    val editEnabled = count > 0
+    val editEnabled = if (count == 1 && single != null) {
+        single.detailType != 4 && single.bx != 2
+    } else {
+        selected.any { it.detailType != 4 }
+    }
     val copyEnabled = count == 1 && single != null && single.detailType != 4
     val refundEnabled = count == 1 && single != null && single.detailType == 0 && single.isPre == 0 &&
         (single.amountCents - single.refundAmountCents) > 0L
@@ -396,8 +400,10 @@ internal fun DetailBatchActionBar(
     LaunchedEffect(morePopupMounted.value) {
         if (!morePopupMounted.value) showMoreMenu = false
     }
+    InterceptBack(enabled = showMoreMenu) { showMoreMenu = false }
+    AppBackHandler(enabled = showMoreMenu) { showMoreMenu = false }
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().horizontalSafeAndRailPadding()) {
         val barAvailableWidth = (maxWidth - DETAIL_BATCH_BAR_OUTER_HORIZONTAL_DP.dp).coerceAtLeast(0.dp)
         val maxPinned = detailBatchMaxPinnedCountForAvailableWidth(barAvailableWidth)
         val pinnedItems = items.filter { it.id != DETAIL_BATCH_MORE_ID }
@@ -636,118 +642,8 @@ private fun DetailBatchBarButton(
 }
 
 @Composable
-private fun DetailBatchBarItemContent(
-    item: DetailBatchActionItem,
-    modifier: Modifier = Modifier,
-) {
-    val contentColor = if (item.enabled) {
-        MiuixTheme.colorScheme.onSurface
-    } else {
-        MiuixTheme.colorScheme.disabledOnSecondaryVariant
-    }
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = item.icon,
-            contentDescription = item.title,
-            tint = contentColor,
-            modifier = Modifier.size(25.dp),
-        )
-        Text(
-            text = item.title,
-            style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-        )
-    }
-}
-
-@Composable
-private fun DetailBatchMoreMenuItem(
-    item: DetailBatchActionItem,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressedColor = GlassPopupDefaults.itemPressedColor()
-    val pressFill by animateColorAsState(
-        targetValue = if (pressed) pressedColor else Color.Transparent,
-        animationSpec = if (pressed) snap() else tween(durationMillis = 150),
-        label = "batchMoreItemPress",
-    )
-    val contentColor = if (item.enabled) {
-        MiuixTheme.colorScheme.onSurfaceContainer
-    } else {
-        MiuixTheme.colorScheme.disabledOnSecondaryVariant
-    }
-    val summaryColor = if (item.enabled) {
-        MiuixTheme.colorScheme.onSurfaceContainerVariant
-    } else {
-        MiuixTheme.colorScheme.disabledOnSecondaryVariant
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = GlassPopupDefaults.ItemMinHeight)
-            .padding(horizontal = GlassPopupDefaults.ItemPressInset)
-            .squircleClip(GlassPopupDefaults.ItemPressRadius)
-            .drawBehind {
-                drawRoundRect(
-                    color = pressFill,
-                    cornerRadius = CornerRadius(GlassPopupDefaults.ItemPressRadius.toPx()),
-                )
-            }
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = item.enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(
-                horizontal = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
-                vertical = GlassPopupDefaults.ItemPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ColoredSymbolBadge(
-            icon = item.icon,
-            color = if (item.enabled) item.badgeColor else SettingsAccents.Gray,
-            sizeDp = 24,
-            iconSizeDp = 13,
-            cornerDp = 7,
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                fontSize = MiuixTheme.textStyles.body1.fontSize,
-                fontWeight = FontWeight.Medium,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (item.summary != null) {
-                Text(
-                    text = item.summary,
-                    style = MiuixTheme.textStyles.body2,
-                    color = summaryColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun DetailBatchOverlays(
     state: DetailBatchSelectionState,
-    actionSet: DetailBatchActionSet,
     detailRepository: DetailRepository?,
     books: List<BookEntity>,
     accounts: List<AccountEntity>,
@@ -847,12 +743,13 @@ internal fun DetailBatchOverlays(
             state.showBatchEditSheet = false
             if (detailRepository != null && ids.isNotEmpty()) {
                 scope.launch {
-                    val hasFieldChanges = accountId != null || tagId != null || clearTag ||
-                        shopId != null || clearShop || remark != null || isNotInclude != null
-                    val updated = if (hasFieldChanges) {
+                    val hasPreMoveFieldChanges = tagId != null || clearTag ||
+                        shopId != null || clearShop || remark != null || isNotInclude != null ||
+                        (targetBookId == null && accountId != null)
+                    var updated = if (hasPreMoveFieldChanges) {
                         detailRepository.batchUpdateDetails(
                             ids = ids,
-                            accountId = accountId,
+                            accountId = if (targetBookId == null) accountId else null,
                             tagId = tagId,
                             clearTag = clearTag,
                             shopId = shopId,
@@ -866,6 +763,12 @@ internal fun DetailBatchOverlays(
                     var notice = tr("detail.batch.saved_count", updated)
                     if (targetBookId != null) {
                         val result = detailRepository.moveDetailsToBook(ids, targetBookId)
+                        if (accountId != null) {
+                            updated = maxOf(
+                                updated,
+                                detailRepository.batchUpdateDetails(ids = ids, accountId = accountId),
+                            )
+                        }
                         notice = when {
                             result.failed > 0 -> tr("detail.list.move_book_partial", result.moved, result.failed)
                             result.moved > 0 -> tr("detail.list.move_book_success", result.moved)

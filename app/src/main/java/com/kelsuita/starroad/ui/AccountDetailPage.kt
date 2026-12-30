@@ -1720,7 +1720,6 @@ internal fun AccountDetailPage(
     if (detailRepository != null) {
         DetailBatchOverlays(
             state = batchState,
-            actionSet = batchActions,
             detailRepository = detailRepository,
             books = books,
             accounts = allAccounts,

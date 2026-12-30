@@ -484,7 +484,6 @@ internal fun DetailLinkPage(
 
     DetailBatchOverlays(
         state = batchState,
-        actionSet = batchActions,
         detailRepository = detailRepository,
         books = books,
         accounts = accounts,

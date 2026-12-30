@@ -1098,7 +1098,6 @@ internal fun HomePage(
 
     DetailBatchOverlays(
         state = batchState,
-        actionSet = batchActions,
         detailRepository = detailRepository,
         books = books,
         accounts = accounts,
