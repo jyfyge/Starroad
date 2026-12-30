@@ -11,7 +11,7 @@
 - **许可证**：Apache License 2.0（SPDX：`Apache-2.0`，全文见根目录 `LICENSE`）
 - **构建环境**：Windows / PowerShell 5.1，Gradle `9.9.4`，`compileSdk = 37`（minor 2），`minSdk = 26`，`targetSdk = 37`，Java 21，`abiFilters = ["arm64-v8a"]`
 - **核心依赖**：
-  - **UI 主框架**：Miuix `0.9.5-rc07`（`miuix-ui` / `miuix-preference` / `miuix-nav` / `miuix-blur` / `miuix-glass` / `miuix-icons-symbol`）+ `backdrop:2.0.2` + `shapes:1.2.1` + Compose `1.13.1` / `activity-compose:1.13.1`
+  - **UI 主框架**：Miuix `0.9.5-rc08`（`miuix-ui` / `miuix-preference` / `miuix-nav` / `miuix-blur` / `miuix-glass` / `miuix-icons-symbol`）+ `backdrop:2.0.2` + `shapes:1.2.1` + Compose `1.13.1` / `activity-compose:1.13.1`
   - **可选 Mochi 导航**：Mochi Compose `0.8.5`（`io.github.feice11:mochi-compose:0.8.5`，Apache-2.0，仅用于可选 Mochi 悬浮底栏与常驻侧栏；通过 `MochiNavThemeBridge` 隔离主题避免 `materialkolor 4.x/6.x` 冲突，模糊开启时外壳背景走 `backdrop:2.0.2` 液态玻璃而非 Mochi 内置 AGSL 玻璃）
   - **日期选择器**：COUI `2.3.0`（`io.github.suqi8.coui.kmp:coui-ui`，用于 `DateTimePickerSheet` 中的日历选择）
   - **报表图表**：MPAndroidChart `v3.1.0`（`ChartPage.kt` 饼图/趋势图、`AccountDetailPage.kt` 资产走势图）
@@ -79,7 +79,7 @@ app/src/main/java/com/kelsuita/starroad/
 
 ## 3. 必须遵守的 UI 与架构规范（防回归红线）
 
-> **Miuix 0.9.5-rc07 严格对齐**：任何 UI 改动必须对照 Miuix `0.9.5-rc07` 官方代码、文档、Demo 及官方 `miuix` 技能（`compose-miuix-ui/miuix-skills`）；遇到规范矛盾或拿不准的设计取舍时，**先问用户再改**。
+> **Miuix 0.9.5-rc08 严格对齐**：任何 UI 改动必须对照 Miuix `0.9.5-rc08` 官方代码、文档、Demo 及官方 `miuix` 技能（`compose-miuix-ui/miuix-skills`）；遇到规范矛盾或拿不准的设计取舍时，**先问用户再改**。
 
 1. **分组小标题一律用 `CardSection`**（`ui/Cards.kt`）
    - 使用 `CardSection(title) { Card(...) { ... } }`，其内部直接组合 `SmallTitle(title, SectionTitlePadding)` 与卡片。

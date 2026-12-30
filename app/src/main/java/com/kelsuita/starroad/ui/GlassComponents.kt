@@ -251,7 +251,7 @@ internal fun AppBottomSheet(
         val imeInsets = WindowInsets.ime
         val backingColor = GlassBottomSheetDefaults.containerColor()
         val glassBottomSeamGuard = Modifier.drawBehind {
-            // Miuix 0.9.5-rc07 backdropTextureSize() rounds (fullHeight / 16f) to nearest int for
+            // Miuix 0.9.5-rc08 backdropTextureSize() still rounds (fullHeight / 16f) to nearest int for
             // 60.dp dialogGlass, so the blurred layer can stop up to 8px short of the bottom edge
             // during upward handle drag. Paint a matching backing below the top squircle curve
             // (hidden anywhere the opaque glass draws, sealing any bottom-edge shortfall).

@@ -212,13 +212,13 @@ dependencies {
     implementation("androidx.compose.ui:ui:1.13.1")
     implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
 
-    // Miuix 0.9.5-rc07
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc07")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc07")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc07")
-    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc07")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc07")
-    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc07")
+    // Miuix 0.9.5-rc08
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc08")
 
     // COUI 2.3.0 (used for CalendarPicker & TimePicker in DateTimePickerSheet)
     implementation("io.github.suqi8.coui.kmp:coui-ui:2.3.0")

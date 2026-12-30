@@ -41,7 +41,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Child
 import top.yukonga.miuix.kmp.icon.symbol.FamilyGuardian
-import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.HomeFill
 import top.yukonga.miuix.kmp.icon.symbol.Man
 import top.yukonga.miuix.kmp.icon.symbol.Pet
 import top.yukonga.miuix.kmp.icon.symbol.Profile
@@ -247,7 +247,7 @@ private fun memberAvatarSymbol(code: String): ImageVector = when (code) {
     "m8" -> memberSymbolCache.getOrPut("m8") { MiuixIcons.Symbol.FamilyGuardian.toImageVector() }
     "m7" -> memberSymbolCache.getOrPut("m7") { MiuixIcons.Symbol.SharedMembers.toImageVector() }
     "m1" -> memberSymbolCache.getOrPut("m1") { MiuixIcons.Symbol.Smile.toImageVector() }
-    "m6" -> memberSymbolCache.getOrPut("m6") { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+    "m6" -> memberSymbolCache.getOrPut("m6") { MiuixIcons.Symbol.HomeFill.toImageVector() }
     "m5" -> memberSymbolCache.getOrPut("m5") { MiuixIcons.Symbol.Woman.toImageVector() }
     "m4" -> memberSymbolCache.getOrPut("m4") { MiuixIcons.Symbol.Pet.toImageVector() }
     "m9" -> memberSymbolCache.getOrPut("m9") { MiuixIcons.Symbol.Man.toImageVector() }

@@ -169,7 +169,7 @@ private const val MAX_RECENT_SEARCHES = 5
 private const val RECENT_SEARCH_SEPARATOR = "\u001F"
 
 /**
- * Full-screen Miuix 0.9.5-rc07 [GlassSearchOverlay] with hoisted [TextFieldState],
+ * Full-screen Miuix 0.9.5-rc08 [GlassSearchOverlay] with hoisted [TextFieldState],
  * persistent recent search chips, and exit-query snapshot to prevent list flash while closing.
  */
 @OptIn(ExperimentalLayoutApi::class)

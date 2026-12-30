@@ -12,7 +12,7 @@
 -dontwarn javax.annotation.**
 -dontwarn org.lsposed.hiddenapibypass.**
 # mochi-compose 0.8.5 compiles its unused DefaultLightColorScheme lazy fallback against
-# material-color-utilities 4.x while Miuix 0.9.5-rc07 resolves 6.1.0; Starroad always supplies
+# material-color-utilities 4.x while Miuix 0.9.5-rc08 resolves 6.1.0; Starroad always supplies
 # MochiColorScheme directly via MochiHostTheme so DynamicScheme is never invoked at runtime.
 -dontwarn com.materialkolor.scheme.DynamicScheme
 -dontwarn com.materialkolor.scheme.DynamicScheme$Platform
