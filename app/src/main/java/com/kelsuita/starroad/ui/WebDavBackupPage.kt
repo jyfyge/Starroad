@@ -150,6 +150,7 @@ internal fun WebDavBackupPage(
     }
 
     fun runManualBackup(options: BackupOptions, password: String?) {
+        if (busy) return
         busy = true
         scope.launch {
             val res = runCatching {
@@ -164,7 +165,7 @@ internal fun WebDavBackupPage(
                 refreshRemote()
                 onShowNotice(tr("backup.export_success", it.name))
             }.onFailure {
-                onShowNotice(tr("backup.export_failed", it.message ?: ""))
+                onShowNotice(tr("backup.backup_failed", it.message ?: ""))
             }
         }
     }
@@ -491,6 +492,9 @@ internal fun WebDavBackupPage(
                 }
                 busy = false
                 res.onSuccess {
+                    lastAt = prefs.webDavBackupLastAt()
+                    failure = prefs.webDavBackupFailure()
+                    refreshRemote()
                     onRestored()
                     if (it.attachmentFailures > 0) {
                         onShowNotice(tr("backup.restore_done_with_failures", it.attachmentFailures))

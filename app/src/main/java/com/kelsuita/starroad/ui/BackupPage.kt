@@ -91,11 +91,7 @@ internal fun BackupPage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val listState = rememberLazyListState()
-    val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember(listState, scrollBehavior) {
-        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
-    }
+    val scrollController = rememberSettingsScrollController()
 
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingName by remember { mutableStateOf("") }
@@ -112,7 +108,6 @@ internal fun BackupPage(
     var parsedBill by remember { mutableStateOf<ParsedExternalBill?>(null) }
     var showExternalLinkSheet by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
-    var exportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var showImageSourceSheet by remember { mutableStateOf(false) }
     var pickingExtAccountName by remember { mutableStateOf<String?>(null) }
     val externalAccountMap = remember { mutableStateMapOf<String, Long>() }
@@ -151,39 +146,38 @@ internal fun BackupPage(
         }
     }
 
+    fun writeBillExportToUri(uri: Uri, xlsx: Boolean) {
+        val db = database ?: return
+        scope.launch {
+            importing = true
+            progressText = tr("backup.export_progress")
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val details = db.detailDao().getAllActive().filter { it.bookId == currentBookId }
+                    val bookNames = db.bookDao().getActive().associate { it.id to it.name }
+                    val accountNames = db.accountDao().getActiveAccounts().associate { it.id to it.name }
+                    val curMap = db.currencyDao().getAll().associateBy { it.id.toInt() }
+                    val tagNames = db.tagDao().getAll().associate { it.id to it.name }
+                    val rows = BillExportWriter.buildRows(details, bookNames, accountNames, curMap, tagNames)
+                    val bytes = if (xlsx) BillExportWriter.writeXlsx(rows) else BillExportWriter.writeCsv(rows)
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        ?: error("Cannot open output stream")
+                }.isSuccess
+            }
+            importing = false
+            onShowNotice(tr(if (ok) "backup.export_done" else "backup.export_failed"))
+        }
+    }
+
     val exportXlsxLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
     ) { uri ->
-        val bytes = exportBytes
-        exportBytes = null
-        if (uri != null && bytes != null) {
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Cannot open output stream")
-                    }.isSuccess
-                }
-                onShowNotice(tr(if (ok) "backup.export_done" else "backup.export_failed"))
-            }
-        }
+        if (uri != null) writeBillExportToUri(uri, xlsx = true)
     }
     val exportCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri ->
-        val bytes = exportBytes
-        exportBytes = null
-        if (uri != null && bytes != null) {
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Cannot open output stream")
-                    }.isSuccess
-                }
-                onShowNotice(tr(if (ok) "backup.export_done" else "backup.export_failed"))
-            }
-        }
+        if (uri != null) writeBillExportToUri(uri, xlsx = false)
     }
 
     val imageTreePicker = rememberLauncherForActivityResult(
@@ -321,32 +315,11 @@ internal fun BackupPage(
     val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
     fun startBillExport(xlsx: Boolean) {
-        val db = database ?: return
-        scope.launch {
-            importing = true
-            progressText = tr("backup.export_progress")
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching {
-                    val details = db.detailDao().getAllActive().filter { it.bookId == currentBookId }
-                    val bookNames = db.bookDao().getActive().associate { it.id to it.name }
-                    val accountNames = db.accountDao().getActiveAccounts().associate { it.id to it.name }
-                    val curMap = db.currencyDao().getAll().associateBy { it.id.toInt() }
-                    val tagNames = db.tagDao().getAll().associate { it.id to it.name }
-                    val rows = BillExportWriter.buildRows(details, bookNames, accountNames, curMap, tagNames)
-                    if (xlsx) BillExportWriter.writeXlsx(rows) else BillExportWriter.writeCsv(rows)
-                }.getOrNull()
-            }
-            importing = false
-            if (bytes == null) {
-                onShowNotice(tr("backup.export_failed"))
-                return@launch
-            }
-            exportBytes = bytes
-            showExportSheet = false
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.ROOT).format(Date())
-            if (xlsx) exportXlsxLauncher.launch("starroad_$stamp.xlsx")
-            else exportCsvLauncher.launch("starroad_$stamp.csv")
-        }
+        if (database == null) return
+        showExportSheet = false
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.ROOT).format(Date())
+        if (xlsx) exportXlsxLauncher.launch("starroad_$stamp.xlsx")
+        else exportCsvLauncher.launch("starroad_$stamp.csv")
     }
 
     Scaffold(
@@ -359,8 +332,8 @@ internal fun BackupPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
-                isContentScrolled = isScrolled,
-                scrollBehavior = scrollBehavior,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
@@ -373,14 +346,9 @@ internal fun BackupPage(
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    state = listState,
-                    overscrollEffect = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
@@ -389,164 +357,147 @@ internal fun BackupPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "backup_hint") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            Text(
-                                text = tr("backup.hint"),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            )
-                        }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = AppCardRadius,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            text = tr("backup.hint"),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
                     }
 
-                    item(key = "backup_starroad_entries") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            ArrowPreference(
-                                title = tr("backup.local_title"),
-                                modifier = Modifier.preferenceFlashTarget("backup.local"),
-                                summary = tr("backup.local_summary"),
-                                startAction = {
-                                    Icon(
-                                        imageVector = iconBackup,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 16.dp),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                },
-                                onClick = onOpenLocalBackup,
-                            )
-                            ArrowPreference(
-                                title = tr("backup.cloud_title"),
-                                modifier = Modifier.preferenceFlashTarget("backup.webdav"),
-                                summary = tr("backup.cloud_summary"),
-                                startAction = {
-                                    Icon(
-                                        imageVector = iconBackup,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 16.dp),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                },
-                                onClick = onOpenWebDavBackup,
-                            )
-                        }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = AppCardRadius,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        ArrowPreference(
+                            title = tr("backup.local_title"),
+                            modifier = Modifier.preferenceFlashTarget("backup.local"),
+                            summary = tr("backup.local_summary"),
+                            startAction = {
+                                Icon(
+                                    imageVector = iconBackup,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            },
+                            onClick = onOpenLocalBackup,
+                        )
+                        ArrowPreference(
+                            title = tr("backup.cloud_title"),
+                            modifier = Modifier.preferenceFlashTarget("backup.webdav"),
+                            summary = tr("backup.cloud_summary"),
+                            startAction = {
+                                Icon(
+                                    imageVector = iconBackup,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            },
+                            onClick = onOpenWebDavBackup,
+                        )
                     }
 
-                    item(key = "backup_import_lch") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = AppCardRadius,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        ArrowPreference(
+                            title = tr("backup.import_lch_title"),
+                            modifier = Modifier.preferenceFlashTarget("backup.lch_import"),
+                            summary = tr("backup.import_lch_summary"),
+                            startAction = {
+                                Icon(
+                                    imageVector = iconImport,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            },
+                            onClick = { filePicker.launch(arrayOf("*/*")) },
+                        )
+                        if (database != null) {
                             ArrowPreference(
-                                title = tr("backup.import_lch_title"),
-                                modifier = Modifier.preferenceFlashTarget("backup.lch_import"),
-                                summary = tr("backup.import_lch_summary"),
+                                title = tr("backup.import_bill_title"),
+                                summary = tr("backup.import_bill_summary"),
                                 startAction = {
                                     Icon(
                                         imageVector = iconImport,
                                         contentDescription = null,
-                                        modifier = Modifier.padding(end = 16.dp),
                                         tint = MiuixTheme.colorScheme.onSurface,
                                     )
                                 },
-                                onClick = { filePicker.launch(arrayOf("*/*")) },
+                                onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "*/*")) },
                             )
-                            if (database != null) {
-                                ArrowPreference(
-                                    title = tr("backup.import_bill_title"),
-                                    summary = tr("backup.import_bill_summary"),
-                                    startAction = {
-                                        Icon(
-                                            imageVector = iconImport,
-                                            contentDescription = null,
-                                            modifier = Modifier.padding(end = 16.dp),
-                                            tint = MiuixTheme.colorScheme.onSurface,
-                                        )
-                                    },
-                                    onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "*/*")) },
-                                )
-                                ArrowPreference(
-                                    title = tr("backup.export_bills_title"),
-                                    summary = tr("backup.export_bills_summary"),
-                                    startAction = {
-                                        Icon(
-                                            imageVector = iconImport,
-                                            contentDescription = null,
-                                            modifier = Modifier.padding(end = 16.dp),
-                                            tint = MiuixTheme.colorScheme.onSurface,
-                                        )
-                                    },
-                                    onClick = { showExportSheet = true },
-                                )
-                                ArrowPreference(
-                                    title = tr("backup.import_lch_images_title"),
-                                    summary = tr("backup.import_lch_images_summary"),
-                                    startAction = {
-                                        Icon(
-                                            imageVector = iconImport,
-                                            contentDescription = null,
-                                            modifier = Modifier.padding(end = 16.dp),
-                                            tint = MiuixTheme.colorScheme.onSurface,
-                                        )
-                                    },
-                                    onClick = { showImageSourceSheet = true },
-                                )
-                            }
+                            ArrowPreference(
+                                title = tr("backup.export_bills_title"),
+                                summary = tr("backup.export_bills_summary"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconImport,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                                onClick = { showExportSheet = true },
+                            )
+                            ArrowPreference(
+                                title = tr("backup.import_lch_images_title"),
+                                summary = tr("backup.import_lch_images_summary"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconImport,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                                onClick = { showImageSourceSheet = true },
+                            )
                         }
                     }
 
-                    item(key = "backup_recycle_bin") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = AppCardRadius,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        ArrowPreference(
+                            title = tr("settings.recycle"),
+                            summary = tr("backup.recycle_summary"),
+                            startAction = {
+                                Icon(
+                                    imageVector = iconDelete,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            },
+                            onClick = onOpenRecycleBin,
+                        )
+                    }
+
+                    CardSection(tr("backup.last_import_section")) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
-                            ArrowPreference(
-                                title = tr("settings.recycle"),
-                                summary = tr("backup.recycle_summary"),
-                                startAction = {
-                                    Icon(
-                                        imageVector = iconDelete,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(end = 16.dp),
-                                        tint = MiuixTheme.colorScheme.onSurface,
+                            if (importLogs.isEmpty()) {
+                                BasicComponent(title = tr("backup.last_import_empty"))
+                            } else {
+                                importLogs.forEach { log ->
+                                    BasicComponent(
+                                        title = log.fileName.orEmpty(),
+                                        summary = tr(
+                                            "backup.last_import_item",
+                                            log.sourceVersion.orEmpty(),
+                                            dateFmt.format(Date(log.importedAtMs)),
+                                        ),
                                     )
-                                },
-                                onClick = onOpenRecycleBin,
-                            )
-                        }
-                    }
-
-                    item(key = "backup_logs") {
-                        CardSection(tr("backup.last_import_section")) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(0.dp),
-                            ) {
-                                if (importLogs.isEmpty()) {
-                                    BasicComponent(title = tr("backup.last_import_empty"))
-                                } else {
-                                    importLogs.forEach { log ->
-                                        BasicComponent(
-                                            title = log.fileName.orEmpty(),
-                                            summary = tr(
-                                                "backup.last_import_item",
-                                                log.sourceVersion.orEmpty(),
-                                                dateFmt.format(Date(log.importedAtMs)),
-                                            ),
-                                        )
-                                    }
                                 }
                             }
                         }

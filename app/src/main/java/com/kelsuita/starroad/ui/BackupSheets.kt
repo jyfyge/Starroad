@@ -67,45 +67,24 @@ internal fun BackupOptionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
                 .padding(horizontal = 16.dp)
                 .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val blurActive = LocalBlurActive.current
-            if (blurActive) {
-                SheetCard(insideMargin = PaddingValues(0.dp)) {
-                    SwitchPreference(
-                        title = tr("backup.opt_images"),
-                        summary = tr("backup.opt_images_summary"),
-                        checked = images,
-                        onCheckedChange = { images = it },
-                    )
-                    SwitchPreference(
-                        title = tr("backup.opt_webdav"),
-                        summary = tr("backup.opt_webdav_summary"),
-                        checked = webDavConfig,
-                        onCheckedChange = { webDavConfig = it },
-                    )
-                }
-            } else {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = AppCardRadius,
-                    insideMargin = PaddingValues(0.dp),
-                ) {
-                    SwitchPreference(
-                        title = tr("backup.opt_images"),
-                        summary = tr("backup.opt_images_summary"),
-                        checked = images,
-                        onCheckedChange = { images = it },
-                    )
-                    SwitchPreference(
-                        title = tr("backup.opt_webdav"),
-                        summary = tr("backup.opt_webdav_summary"),
-                        checked = webDavConfig,
-                        onCheckedChange = { webDavConfig = it },
-                    )
-                }
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
+                SwitchPreference(
+                    title = tr("backup.opt_images"),
+                    summary = tr("backup.opt_images_summary"),
+                    checked = images,
+                    onCheckedChange = { images = it },
+                )
+                SwitchPreference(
+                    title = tr("backup.opt_webdav"),
+                    summary = tr("backup.opt_webdav_summary"),
+                    checked = webDavConfig,
+                    onCheckedChange = { webDavConfig = it },
+                )
             }
             Text(
                 text = tr("backup.opt_applock_excluded"),

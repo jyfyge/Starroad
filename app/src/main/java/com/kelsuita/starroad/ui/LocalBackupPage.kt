@@ -129,6 +129,7 @@ internal fun LocalBackupPage(
     }
 
     fun executeExport(options: BackupOptions, password: String?) {
+        if (busy) return
         val uri = LocalBackupService.treeUri(treeUriStr) ?: run {
             onShowNotice(tr("backup.pick_folder_first"))
             return
@@ -145,7 +146,7 @@ internal fun LocalBackupPage(
                 refreshList()
                 onShowNotice(tr("backup.export_success", it.name))
             }.onFailure {
-                onShowNotice(tr("backup.export_failed", it.message ?: ""))
+                onShowNotice(tr("backup.backup_failed", it.message ?: ""))
             }
         }
     }
@@ -395,6 +396,9 @@ internal fun LocalBackupPage(
                 }
                 busy = false
                 res.onSuccess {
+                    lastAt = prefs.localBackupLastAt()
+                    failure = prefs.localBackupFailure()
+                    refreshList()
                     onRestored()
                     if (it.attachmentFailures > 0) {
                         onShowNotice(tr("backup.restore_done_with_failures", it.attachmentFailures))
