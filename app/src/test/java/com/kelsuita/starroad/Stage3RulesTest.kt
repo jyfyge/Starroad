@@ -2,6 +2,7 @@ package com.kelsuita.starroad
 
 import com.kelsuita.starroad.data.AppLanguage
 import com.kelsuita.starroad.data.BackupData
+import com.kelsuita.starroad.data.DetailListStyleConfig
 import com.kelsuita.starroad.data.ExtensionSettings
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.ImageStorageCleaner
@@ -56,6 +57,22 @@ class Stage3RulesTest {
         assertTrue(SettingsSearchEngine.filter(index, "后台").any { it.flashKey == "ext.exclude_from_recents" })
         assertTrue(SettingsSearchEngine.filter(index, "recents").any { it.flashKey == "ext.exclude_from_recents" })
         assertTrue(SettingsSearchEngine.filter(index, "满宽").any { it.flashKey == "divider_settings.full_width" })
+
+        val iconCenterHit = SettingsSearchEngine.filter(index, "图标上下居中")
+            .firstOrNull { it.flashKey == "detail_style.icon_center_vertical" }
+        assertEquals(StarroadRoute.DetailListStyle, iconCenterHit?.route)
+
+        val recordTimeHit = SettingsSearchEngine.filter(index, "显示记账时间")
+            .firstOrNull { it.flashKey == "theme.show_record_time" }
+        assertEquals(StarroadRoute.DetailListStyle, recordTimeHit?.route)
+        assertEquals("时间", recordTimeHit?.title)
+
+        val shortDateHit = SettingsSearchEngine.filter(index, "日期简写")
+            .firstOrNull { it.flashKey == "theme.short_date" }
+        assertEquals(StarroadRoute.DetailListStyle, shortDateHit?.route)
+
+        assertFalse(DetailListStyleConfig().iconCenterVertical)
+        assertTrue(DetailListStyleConfig(iconCenterVertical = true).iconCenterVertical)
     }
 
     @Test
