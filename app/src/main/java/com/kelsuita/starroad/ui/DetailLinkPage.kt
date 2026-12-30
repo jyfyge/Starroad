@@ -105,6 +105,10 @@ internal fun DetailLinkPage(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val renameState = rememberTextFieldState()
 
+    com.kelsuita.starroad.InterceptBack(enabled = selectionMode) {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
     AppBackHandler(enabled = selectionMode) {
         selectionMode = false
         selectedIds = emptySet()

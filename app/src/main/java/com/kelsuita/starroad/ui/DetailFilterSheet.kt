@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
@@ -179,7 +180,7 @@ internal fun DetailFilterSheet(
                 item {
                     CardSection(title = tr("detail.filter.tags")) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             tags.forEach { t ->
@@ -198,7 +199,7 @@ internal fun DetailFilterSheet(
                 item {
                     CardSection(title = tr("detail.filter.shops")) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             shops.forEach { s ->
@@ -215,18 +216,16 @@ internal fun DetailFilterSheet(
             }
             item {
                 SheetCard(insideMargin = PaddingValues(0.dp)) {
-                    Column {
-                        SwitchPreference(
-                            title = tr("detail.filter.hide_system"),
-                            checked = hideSystem,
-                            onCheckedChange = { hideSystem = it },
-                        )
-                        SwitchPreference(
-                            title = tr("detail.filter.only_pre"),
-                            checked = onlyPre,
-                            onCheckedChange = { onlyPre = it },
-                        )
-                    }
+                    SwitchPreference(
+                        title = tr("detail.filter.hide_system"),
+                        checked = hideSystem,
+                        onCheckedChange = { hideSystem = it },
+                    )
+                    SwitchPreference(
+                        title = tr("detail.filter.only_pre"),
+                        checked = onlyPre,
+                        onCheckedChange = { onlyPre = it },
+                    )
                 }
             }
             item {

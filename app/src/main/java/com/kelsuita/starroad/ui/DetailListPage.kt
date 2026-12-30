@@ -159,7 +159,16 @@ internal fun DetailListPage(
     var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
     var customRange by remember { mutableStateOf<PeriodRange?>(null) }
     var showPeriodSheet by remember { mutableStateOf(false) }
-    var filterCriteria by remember { mutableStateOf(initialCriteria ?: DetailFilterCriteria()) }
+    var filterCriteria by remember {
+        mutableStateOf(
+            initialCriteria ?: DetailFilterCriteria(hideSystem = dataDisplay.hideSystemDetails),
+        )
+    }
+    LaunchedEffect(dataDisplay.hideSystemDetails) {
+        if (initialCriteria == null) {
+            filterCriteria = filterCriteria.copy(hideSystem = dataDisplay.hideSystemDetails)
+        }
+    }
     var showFilterSheet by remember { mutableStateOf(false) }
 
     // Multi-select mode (aligned with Xiaoxing detail_batch_edit_layout; NO export button)
@@ -182,6 +191,10 @@ internal fun DetailListPage(
     // Expandable groups state for Year/All view (first group expanded by default)
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
+    com.kelsuita.starroad.InterceptBack(enabled = selectionMode) {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
     AppBackHandler(enabled = selectionMode) {
         selectionMode = false
         selectedIds = emptySet()
@@ -205,9 +218,8 @@ internal fun DetailListPage(
             else -> DatePeriods.yearRange(anchorMs, monthStart, zone)
         }
     }
-    val filtered = remember(details, filterCriteria, activeRange, dataDisplay.hideSystemDetails) {
+    val filtered = remember(details, filterCriteria, activeRange) {
         DetailFilterEngine.filter(details, filterCriteria.copy(range = activeRange))
-            .let { list -> if (dataDisplay.hideSystemDetails) list.filter { it.detailType != 4 } else list }
     }
     val summary = remember(filtered) { DetailFilterEngine.summarize(filtered) }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
@@ -216,9 +228,10 @@ internal fun DetailListPage(
     val selectedSummary = remember(filtered, selectedIds) {
         if (selectedIds.isEmpty()) 0L
         else filtered.filter { it.id in selectedIds }.sumOf { d ->
+            val net = (abs(d.amountCents) - d.refundAmountCents.coerceAtLeast(0L)).coerceAtLeast(0L)
             when (d.detailType) {
-                0 -> -abs(d.amountCents)
-                1 -> abs(d.amountCents)
+                0 -> -net
+                1 -> net
                 else -> d.amountCents
             }
         }
