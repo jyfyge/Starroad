@@ -128,21 +128,19 @@ object ExternalBillImporter {
 
     fun parseXlsx(bytes: ByteArray): ParsedExternalBill {
         val rows = XlsxReader.readFirstSheetRows(bytes)
-        if (rows.isEmpty()) return parseCsv("")
-        return parseCsv(XlsxReader.rowsToCsv(rows))
+        return parseRows(rows)
     }
 
-    fun parseCsv(rawText: String): ParsedExternalBill {
-        val lines = rawText.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+    fun parseCsv(rawText: String): ParsedExternalBill = parseRows(parseCsvRows(rawText))
+
+    fun parseRows(rows: List<List<String>>): ParsedExternalBill {
         var headerIndex = -1
         var headers: List<String> = emptyList()
         var source = ExternalBillSource.GENERIC_CSV
 
-        for (i in lines.indices) {
-            val line = lines[i].trim()
-            if (line.isEmpty()) continue
-            val cols = parseCsvLine(line).map { it.trim().removePrefix("\uFEFF") }
-            if (cols.size < 3) continue
+        for (i in rows.indices) {
+            val cols = rows[i].map { it.trim().removePrefix("\uFEFF") }
+            if (cols.all { it.isEmpty() } || cols.size < 3) continue
             val hasTime = cols.any { it.contains("交易时间") || it.contains("日期") || it.equals("时间", true) }
             val hasAmount = cols.any { it.contains("金额") }
             if (hasTime && hasAmount) {
@@ -190,10 +188,9 @@ object ExternalBillImporter {
         val accountFreq = LinkedHashMap<String, Int>()
         var skipped = 0
 
-        for (i in (headerIndex + 1) until lines.size) {
-            val rawLine = lines[i].trim()
-            if (rawLine.isEmpty()) continue
-            val cols = parseCsvLine(rawLine).map { it.trim() }
+        for (i in (headerIndex + 1) until rows.size) {
+            val cols = rows[i].map { it.trim() }
+            if (cols.all { it.isEmpty() }) continue
             if (cols.size <= maxOf(timeCol, amountCol)) {
                 skipped++
                 continue
@@ -397,6 +394,46 @@ object ExternalBillImporter {
             }
         }
         ExternalBillImportResult(importedCount = imported, skippedCount = skipped)
+    }
+
+    internal fun parseCsvRows(rawText: String): List<List<String>> {
+        if (rawText.isEmpty()) return emptyList()
+        val normalized = rawText.replace("\r\n", "\n").replace('\r', '\n')
+        val rows = mutableListOf<List<String>>()
+        val row = mutableListOf<String>()
+        val sb = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < normalized.length) {
+            val c = normalized[i]
+            when {
+                c == '"' -> {
+                    if (inQuotes && i + 1 < normalized.length && normalized[i + 1] == '"') {
+                        sb.append('"')
+                        i++
+                    } else {
+                        inQuotes = !inQuotes
+                    }
+                }
+                c == ',' && !inQuotes -> {
+                    row += sb.toString()
+                    sb.setLength(0)
+                }
+                c == '\n' && !inQuotes -> {
+                    row += sb.toString()
+                    sb.setLength(0)
+                    rows += row.toList()
+                    row.clear()
+                }
+                else -> sb.append(c)
+            }
+            i++
+        }
+        if (sb.isNotEmpty() || row.isNotEmpty()) {
+            row += sb.toString()
+            rows += row.toList()
+        }
+        return rows
     }
 
     internal fun parseCsvLine(line: String): List<String> {

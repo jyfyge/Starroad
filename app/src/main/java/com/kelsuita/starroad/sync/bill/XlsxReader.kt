@@ -45,26 +45,78 @@ object XlsxReader {
         return "\"" + value.replace("\"", "\"\"") + "\""
     }
 
+    private const val MAX_ZIP_ENTRIES = 256
+    private const val MAX_ENTRY_BYTES = 20L * 1024L * 1024L
+    private const val MAX_ZIP_TOTAL_BYTES = 50L * 1024L * 1024L
+    private const val MAX_COLS = 100
+
     private fun readZip(bytes: ByteArray): Map<String, ByteArray> {
         val map = LinkedHashMap<String, ByteArray>()
+        var entryCount = 0
+        var totalBytes = 0L
+        val buffer = ByteArray(8192)
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
-                if (!entry.isDirectory) {
-                    map[entry.name.removePrefix("/")] = zis.readBytes()
+                entryCount++
+                if (entryCount > MAX_ZIP_ENTRIES) {
+                    zis.closeEntry()
+                    break
+                }
+                val name = entry.name.removePrefix("/")
+                val needed = !entry.isDirectory && isNeededZipEntry(name)
+                if (needed) {
+                    val out = ByteArrayOutputStream()
+                    var entryBytes = 0L
+                    var exceeded = false
+                    while (true) {
+                        val read = zis.read(buffer)
+                        if (read <= 0) break
+                        entryBytes += read
+                        totalBytes += read
+                        if (entryBytes > MAX_ENTRY_BYTES || totalBytes > MAX_ZIP_TOTAL_BYTES) {
+                            exceeded = true
+                            break
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                    if (!exceeded) {
+                        map[name] = out.toByteArray()
+                    }
                 }
                 zis.closeEntry()
+                if (totalBytes > MAX_ZIP_TOTAL_BYTES) break
             }
         }
         return map
     }
 
+    private fun isNeededZipEntry(name: String): Boolean {
+        if (name == "xl/workbook.xml" ||
+            name == "xl/_rels/workbook.xml.rels" ||
+            name == "xl/sharedStrings.xml" ||
+            name == "xl/styles.xml"
+        ) return true
+        return name.startsWith("xl/worksheets/") && name.endsWith(".xml")
+    }
+
+    private fun containsForbiddenXmlDeclaration(bytes: ByteArray): Boolean {
+        val headLen = minOf(bytes.size, 64 * 1024)
+        val text = String(bytes, 0, headLen, Charsets.UTF_8)
+        return text.contains("<!DOCTYPE", ignoreCase = true) ||
+            text.contains("<!ENTITY", ignoreCase = true)
+    }
+
     private fun parseXml(bytes: ByteArray): Element? = runCatching {
+        if (containsForbiddenXmlDeclaration(bytes)) return@runCatching null
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = false
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            runCatching { isXIncludeAware = false }
+            runCatching { isExpandEntityReferences = false }
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
         }
         factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes)).documentElement
     }.getOrNull()
@@ -189,6 +241,10 @@ object XlsxReader {
                 val cell = cells.item(j) as? Element ?: continue
                 val ref = cell.getAttribute("r")
                 val colIndex = columnIndexFromRef(ref) ?: cursor
+                if (colIndex !in 0 until MAX_COLS) {
+                    cursor = (colIndex + 1).coerceAtMost(MAX_COLS)
+                    continue
+                }
                 while (values.size <= colIndex) values += ""
                 values[colIndex] = cellValue(cell, sharedStrings, dateStyles)
                 cursor = colIndex + 1
