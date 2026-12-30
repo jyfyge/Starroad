@@ -366,6 +366,7 @@ internal fun WebDavBackupPage(
                                     onCheckedChange = {
                                         wifiOnly = it
                                         prefs.setWebDavBackupWifiOnly(it)
+                                        WebDavBackupScheduler.ensure(context, prefs)
                                     },
                                 )
                                 SwitchPreference(

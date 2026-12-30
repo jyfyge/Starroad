@@ -53,8 +53,8 @@ internal object WebDavBackupScheduler {
     private const val PERIODIC_WORK = "starroad-webdav-periodic"
     private const val CATCH_UP_WORK = "starroad-webdav-catch-up"
 
-    private fun constraints(): Constraints = Constraints.Builder()
-        .setRequiredNetworkType(NetworkType.CONNECTED)
+    private fun constraints(wifiOnly: Boolean): Constraints = Constraints.Builder()
+        .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
         .build()
 
     fun ensure(context: Context, prefs: PreferencesStore) {
@@ -64,11 +64,12 @@ internal object WebDavBackupScheduler {
         }
         val wm = WorkManager.getInstance(context)
         val interval = prefs.webDavBackupIntervalHours().toLong().coerceAtLeast(1L)
+        val reqConstraints = constraints(prefs.webDavBackupWifiOnly())
         wm.enqueueUniquePeriodicWork(
             PERIODIC_WORK,
             ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<WebDavBackupWorker>(interval, TimeUnit.HOURS)
-                .setConstraints(constraints())
+                .setConstraints(reqConstraints)
                 .build(),
         )
         if (prefs.webDavBackupDue()) {
@@ -76,7 +77,7 @@ internal object WebDavBackupScheduler {
                 CATCH_UP_WORK,
                 ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<WebDavBackupWorker>()
-                    .setConstraints(constraints())
+                    .setConstraints(reqConstraints)
                     .build(),
             )
         }
