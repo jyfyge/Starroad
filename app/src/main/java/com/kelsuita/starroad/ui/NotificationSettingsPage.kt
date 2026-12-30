@@ -68,6 +68,13 @@ internal fun NotificationSettingsPage(
     var editingHourTarget by remember { mutableStateOf<String?>(null) }
     var draftHour by remember { mutableIntStateOf(20) }
 
+    val quickBarApp = context.applicationContext as? StarroadApplication
+    fun syncQuickBarNow(next: ReminderSettings) {
+        if (quickBarApp != null) {
+            QuickRecordNotification.syncAsync(quickBarApp.appScope, context, quickBarApp.database, next)
+        }
+    }
+
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -79,6 +86,7 @@ internal fun NotificationSettingsPage(
                     pendingUpdate = null
                     onUpdate(pending)
                     ReminderScheduler.sync(context, pending)
+                    syncQuickBarNow(pending)
                 }
             }
         }
@@ -95,6 +103,7 @@ internal fun NotificationSettingsPage(
         if (granted && pending != null) {
             onUpdate(pending)
             ReminderScheduler.sync(context, pending)
+            syncQuickBarNow(pending)
         } else if (!granted) {
             onShowNotice(tr("notify.permission_denied"))
         }
@@ -114,6 +123,7 @@ internal fun NotificationSettingsPage(
     fun applyUpdate(next: ReminderSettings) {
         onUpdate(next)
         ReminderScheduler.sync(context, next)
+        syncQuickBarNow(next)
     }
 
     fun ensurePermissionAndUpdate(next: ReminderSettings) {
@@ -241,12 +251,6 @@ internal fun NotificationSettingsPage(
 
                     CardSection(tr("notify.section_quick_bar")) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            val app = context.applicationContext as? StarroadApplication
-                            fun syncQuickBar(next: ReminderSettings) {
-                                if (app != null) {
-                                    QuickRecordNotification.syncAsync(app.appScope, context, app.database, next)
-                                }
-                            }
                             SwitchPreference(
                                 title = tr("notify.quick_bar_title"),
                                 summary = tr("notify.quick_bar_summary"),
@@ -254,7 +258,6 @@ internal fun NotificationSettingsPage(
                                 onCheckedChange = { enable ->
                                     val next = settings.copy(persistentQuickBarEnabled = enable)
                                     if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
-                                    syncQuickBar(next)
                                 },
                             )
                             MiuixExpandableContent(expanded = settings.persistentQuickBarEnabled) {
@@ -270,7 +273,6 @@ internal fun NotificationSettingsPage(
                                     onSelectedIndexChange = { idx ->
                                         val next = settings.copy(persistentQuickBarMode = idx)
                                         applyUpdate(next)
-                                        syncQuickBar(next)
                                     },
                                 )
                             }
