@@ -216,9 +216,7 @@ internal fun BackupPage(
             progressText = tr("backup.import_images_progress")
             val res = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: return@runCatching null
-                    LchImageImporter.importFromZip(context, db, bytes)
+                    LchImageImporter.importFromZipUri(context, db, uri)
                 }.getOrNull()
             }
             importing = false

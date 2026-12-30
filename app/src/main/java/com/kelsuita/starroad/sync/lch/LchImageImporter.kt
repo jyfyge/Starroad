@@ -8,6 +8,8 @@ import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.domain.DetailImageCodec
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,24 +30,149 @@ private data class SourceImage(
 object LchImageImporter {
     private val IMAGE_EXTS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
     private const val MAX_FILE_BYTES = 30 * 1024 * 1024
+    private const val MAX_ZIP_ENTRIES = 10_000
 
     suspend fun importFromZip(
         context: Context,
         database: StarroadDatabase,
         zipBytes: ByteArray,
+    ): LchImageImportResult = importFromZipStream(context, database) {
+        ByteArrayInputStream(zipBytes)
+    }
+
+    suspend fun importFromZipUri(
+        context: Context,
+        database: StarroadDatabase,
+        zipUri: Uri,
+    ): LchImageImportResult = importFromZipStream(context, database) {
+        context.contentResolver.openInputStream(zipUri)
+    }
+
+    suspend fun importFromZipStream(
+        context: Context,
+        database: StarroadDatabase,
+        openStream: () -> InputStream?,
     ): LchImageImportResult = withContext(Dispatchers.IO) {
-        val entries = HashMap<String, ByteArray>()
-        ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
-            while (true) {
-                val entry = zis.nextEntry ?: break
-                if (!entry.isDirectory && isImageName(entry.name)) {
-                    entries[entry.name] = zis.readBytes()
+        // 1. Collect all referenced image basenames -> target dirs from Room first so we only
+        //    stream-extract files that are actually referenced, avoiding OOM on large zips.
+        val neededDirsByBase = HashMap<String, MutableSet<String>>()
+        fun markNeeded(dirName: String, raw: String?) {
+            val clean = raw?.trim().orEmpty()
+            if (!isImageName(clean)) return
+            val base = sanitizeFileName(basename(clean)).lowercase()
+            if (base.isEmpty()) return
+            neededDirsByBase.getOrPut(base) { LinkedHashSet() }.add(dirName)
+        }
+        for (d in database.detailDao().getAllActive()) {
+            DetailImageCodec.parse(d.img).forEach { token ->
+                val base = sanitizeFileName(basename(token)).lowercase()
+                if (base.isNotEmpty()) {
+                    neededDirsByBase.getOrPut(base) { LinkedHashSet() }.add("bill_images")
                 }
-                zis.closeEntry()
             }
         }
-        val sources = entries.map { (name, bytes) -> SourceImage(name) { bytes } }
-        importSources(context, database, sources)
+        for (acc in database.accountDao().getAllAccounts()) markNeeded("account_icons", acc.icon)
+        for (m in database.memberDao().getAll()) markNeeded("member_avatars", m.icon)
+        for (shop in database.shopDao().getAll()) markNeeded("shop_icons", shop.icon)
+        for (big in database.categoryDao().getAllBig()) markNeeded("category_icons", big.icon)
+        for (small in database.categoryDao().getAllSmall()) markNeeded("category_icons", small.icon)
+
+        var copied = 0
+        val extractedPaths = HashMap<String, String>() // "$dirName/$baseLower" -> "$dirName/$sanitizedBase"
+        val buffer = ByteArray(16 * 1024)
+
+        if (neededDirsByBase.isNotEmpty()) {
+            openStream()?.buffered()?.use { rawIn ->
+                ZipInputStream(rawIn).use { zis ->
+                    var count = 0
+                    while (true) {
+                        val entry = zis.nextEntry ?: break
+                        count++
+                        if (count > MAX_ZIP_ENTRIES) {
+                            zis.closeEntry()
+                            break
+                        }
+                        if (!entry.isDirectory && isImageName(entry.name)) {
+                            val base = sanitizeFileName(basename(entry.name))
+                            val lower = base.lowercase()
+                            val dirs = neededDirsByBase[lower]
+                            if (dirs != null) {
+                                val pendingDirs = dirs.filter { dirName ->
+                                    val key = "$dirName/$lower"
+                                    if (extractedPaths.containsKey(key)) return@filter false
+                                    val existing = File(File(context.filesDir, dirName), base)
+                                    if (existing.isFile && existing.length() > 0L) {
+                                        extractedPaths[key] = "$dirName/$base"
+                                        false
+                                    } else {
+                                        true
+                                    }
+                                }
+                                if (pendingDirs.isNotEmpty()) {
+                                    val primaryDir = File(context.filesDir, pendingDirs.first()).apply { mkdirs() }
+                                    val primaryOut = File(primaryDir, base)
+                                    val tmpFile = File(primaryDir, ".tmp_${System.nanoTime()}_$base")
+                                    var totalRead = 0L
+                                    var ok = true
+                                    try {
+                                        FileOutputStream(tmpFile).use { fos ->
+                                            while (true) {
+                                                val r = zis.read(buffer)
+                                                if (r <= 0) break
+                                                totalRead += r
+                                                if (totalRead > MAX_FILE_BYTES) {
+                                                    ok = false
+                                                    break
+                                                }
+                                                fos.write(buffer, 0, r)
+                                            }
+                                        }
+                                        if (ok && totalRead > 0L) {
+                                            if (primaryOut.exists()) primaryOut.delete()
+                                            val moved = tmpFile.renameTo(primaryOut) || run {
+                                                tmpFile.copyTo(primaryOut, overwrite = true)
+                                                tmpFile.delete()
+                                                true
+                                            }
+                                            if (moved) {
+                                                copied++
+                                                extractedPaths["${pendingDirs.first()}/$lower"] = "${pendingDirs.first()}/$base"
+                                                for (extraDirName in pendingDirs.drop(1)) {
+                                                    val extraDir = File(context.filesDir, extraDirName).apply { mkdirs() }
+                                                    val extraOut = File(extraDir, base)
+                                                    primaryOut.copyTo(extraOut, overwrite = true)
+                                                    copied++
+                                                    extractedPaths["$extraDirName/$lower"] = "$extraDirName/$base"
+                                                }
+                                            }
+                                        }
+                                    } finally {
+                                        if (tmpFile.exists()) tmpFile.delete()
+                                    }
+                                }
+                            }
+                        }
+                        zis.closeEntry()
+                    }
+                }
+            }
+        }
+
+        fun resolveExtracted(dirName: String, token: String): String? {
+            val base = sanitizeFileName(basename(token))
+            if (base.isEmpty()) return null
+            val key = "$dirName/${base.lowercase()}"
+            extractedPaths[key]?.let { return it }
+            val existing = File(File(context.filesDir, dirName), base)
+            if (existing.isFile && existing.length() > 0L) {
+                val rel = "$dirName/$base"
+                extractedPaths[key] = rel
+                return rel
+            }
+            return null
+        }
+
+        updateDatabaseReferences(database, copied, ::resolveExtracted)
     }
 
     suspend fun importFromTree(
@@ -132,6 +259,18 @@ object LchImageImporter {
             return rel
         }
 
+        val res = updateDatabaseReferences(database, copied = 0, resolve = ::copyTo)
+        return res.copy(copiedFiles = copied)
+    }
+
+    private suspend fun updateDatabaseReferences(
+        database: StarroadDatabase,
+        copied: Int,
+        resolve: (dirName: String, token: String) -> String?,
+    ): LchImageImportResult {
+        var updatedDetails = 0
+        var updatedIcons = 0
+        var missing = 0
         database.withTransaction {
             for (d in database.detailDao().getAllActive()) {
                 val tokens = DetailImageCodec.parse(d.img)
@@ -139,7 +278,7 @@ object LchImageImporter {
                 val mapped = ArrayList<String>()
                 var anyMissing = false
                 for (t in tokens) {
-                    val rel = copyTo("bill_images", t)
+                    val rel = resolve("bill_images", t)
                     if (rel != null) mapped += rel else {
                         anyMissing = true
                         missing++
@@ -159,7 +298,7 @@ object LchImageImporter {
             for (acc in database.accountDao().getAllAccounts()) {
                 val icon = acc.icon?.trim().orEmpty()
                 if (!isImageName(icon)) continue
-                val rel = copyTo("account_icons", icon) ?: continue
+                val rel = resolve("account_icons", icon) ?: continue
                 if (acc.icon != rel) {
                     database.accountDao().updateAccount(acc.copy(icon = rel))
                     updatedIcons++
@@ -168,7 +307,7 @@ object LchImageImporter {
             for (m in database.memberDao().getAll()) {
                 val icon = m.icon?.trim().orEmpty()
                 if (!isImageName(icon)) continue
-                val rel = copyTo("member_avatars", icon) ?: continue
+                val rel = resolve("member_avatars", icon) ?: continue
                 if (m.icon != rel) {
                     database.memberDao().updateMember(m.copy(icon = rel))
                     updatedIcons++
@@ -177,7 +316,7 @@ object LchImageImporter {
             for (shop in database.shopDao().getAll()) {
                 val icon = shop.icon?.trim().orEmpty()
                 if (!isImageName(icon)) continue
-                val rel = copyTo("shop_icons", icon) ?: continue
+                val rel = resolve("shop_icons", icon) ?: continue
                 if (shop.icon != rel) {
                     database.shopDao().updateShop(shop.copy(icon = rel))
                     updatedIcons++
@@ -186,7 +325,7 @@ object LchImageImporter {
             for (big in database.categoryDao().getAllBig()) {
                 val icon = big.icon?.trim().orEmpty()
                 if (!isImageName(icon)) continue
-                val rel = copyTo("category_icons", icon) ?: continue
+                val rel = resolve("category_icons", icon) ?: continue
                 if (big.icon != rel) {
                     database.categoryDao().updateBig(big.copy(icon = rel))
                     updatedIcons++
@@ -195,7 +334,7 @@ object LchImageImporter {
             for (small in database.categoryDao().getAllSmall()) {
                 val icon = small.icon?.trim().orEmpty()
                 if (!isImageName(icon)) continue
-                val rel = copyTo("category_icons", icon) ?: continue
+                val rel = resolve("category_icons", icon) ?: continue
                 if (small.icon != rel) {
                     database.categoryDao().updateSmall(small.copy(icon = rel))
                     updatedIcons++
