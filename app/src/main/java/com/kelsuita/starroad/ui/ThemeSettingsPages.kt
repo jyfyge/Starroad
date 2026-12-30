@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -1258,7 +1259,8 @@ internal fun DetailListStylePage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val scrollController = rememberSettingsScrollController()
+    var isDraggingBatchBar by remember { mutableStateOf(false) }
+    val scrollController = rememberSettingsScrollController(canScroll = { !isDraggingBatchBar })
     val style = displaySettings.dataDisplay.detailStyle
     val features = displaySettings.features
 
@@ -1453,13 +1455,15 @@ internal fun DetailListStylePage(
                         val barAvailableWidth = (maxWidth - 16.dp).coerceAtLeast(0.dp)
                         val maxPinned = detailBatchMaxPinnedCountForAvailableWidth(barAvailableWidth)
                         CardSection(tr("detail_style.section_batch_bar")) {
-                            val pinnedActions = remember(style.batchBarPinned, maxPinned) {
+                            val allPinned = remember(style.batchBarPinned) {
                                 style.batchBarPinned
                                     .filter { it in DetailBatchBarIds.pinnedCandidates }
                                     .distinct()
-                                    .take(maxPinned)
                             }
-                            val availableActions = DetailBatchBarIds.pinnedCandidates.filter { it !in pinnedActions }
+                            val pinnedActions = remember(allPinned, maxPinned) {
+                                allPinned.take(maxPinned)
+                            }
+                            val availableActions = DetailBatchBarIds.pinnedCandidates.filter { it !in allPinned }
                             val atLimit = pinnedActions.size >= maxPinned
                             if (pinnedActions.isEmpty()) {
                                 Card(
@@ -1499,6 +1503,7 @@ internal fun DetailListStylePage(
                                             }
                                         },
                                         wrapInCard = false,
+                                        onDraggingChange = { isDraggingBatchBar = it },
                                     ) { actionId, _ ->
                                         BasicComponent(
                                             title = batchBarActionLabel(actionId),
