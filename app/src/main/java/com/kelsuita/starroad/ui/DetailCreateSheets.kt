@@ -700,7 +700,15 @@ internal fun DetailTagPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var draftIds by remember(show, selectedIds) { mutableStateOf(selectedIds) }
+    val activeTagIds = remember(tags) { tags.mapTo(HashSet()) { it.id } }
+    var draftIds by remember(show, selectedIds) {
+        mutableStateOf(selectedIds.filter { it in activeTagIds })
+    }
+    LaunchedEffect(activeTagIds) {
+        if (draftIds.any { it !in activeTagIds }) {
+            draftIds = draftIds.filter { it in activeTagIds }
+        }
+    }
     val searchState = rememberTextFieldState()
     LaunchedEffect(show) {
         if (show) searchState.setTextAndPlaceCursorAtEnd("")
@@ -736,7 +744,7 @@ internal fun DetailTagPickerSheet(
     var newTagColor by remember { mutableIntStateOf(1) }
     var newTagGroupId by remember { mutableLongStateOf(defaultGroupId) }
 
-    val activeSelected = if (multiSelect) draftIds else selectedIds
+    val activeSelected = if (multiSelect) draftIds else selectedIds.filter { it in activeTagIds }
 
     AppBottomSheet(
         show = show,
