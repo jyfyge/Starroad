@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -298,24 +299,17 @@ internal fun XiaoxingPreferentialDialog(
                     color = MiuixTheme.colorScheme.primary,
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    text = tr("detail.create.no_discount"),
-                    onClick = { onConfirm(0L) },
-                    modifier = Modifier.weight(1f),
-                )
-                DialogTextButton(
-                    text = tr("common.confirm"),
-                    onClick = {
-                        if (inputMode == 1 && typedCents > 0L && typedCents < actualAmountCents) {
-                            onInvalidRaw()
-                        } else {
-                            onConfirm(computedPref)
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            DialogActionRow(
+                onDismiss = { onConfirm(0L) },
+                dismissText = tr("detail.create.no_discount"),
+                onConfirm = {
+                    if (inputMode == 1 && typedCents > 0L && typedCents < actualAmountCents) {
+                        onInvalidRaw()
+                    } else {
+                        onConfirm(computedPref)
+                    }
+                },
+            )
         }
     }
 }
@@ -358,7 +352,8 @@ internal fun DetailRefundListSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -475,6 +470,11 @@ internal fun DetailRefundEditorSheet(
                 ?: defaultAccountId.takeIf { it > 0L }
                 ?: activeAccounts.firstOrNull()?.id
                 ?: 0L
+            accountAmountState.setTextAndPlaceCursorAtEnd(
+                initialDraft?.accountAmountCents?.takeIf { it > 0L }?.let {
+                    Money.format(it, showSymbol = false, grouping = false)
+                }.orEmpty(),
+            )
             refundTimeMs = initialDraft?.timeMs ?: System.currentTimeMillis()
             rememberAccount = false
             showAccountPicker = false

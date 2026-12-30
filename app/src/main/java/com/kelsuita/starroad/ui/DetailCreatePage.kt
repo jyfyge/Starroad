@@ -644,6 +644,7 @@ internal fun DetailCreatePage(
     val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
     var baselineVersion by remember(editDetailId) { mutableIntStateOf(0) }
+    var savingDetail by remember { mutableStateOf(false) }
 
     fun evaluateCalcIfValid(): CalculatorState? {
         if (calcState.error) {
@@ -660,6 +661,7 @@ internal fun DetailCreatePage(
     }
 
     fun submit(saveAndAgain: Boolean) {
+        if (savingDetail) return
         if (calcState.error) {
             onShowNotice(tr("detail.create.keypad_error"))
             return
@@ -707,7 +709,9 @@ internal fun DetailCreatePage(
             memberSplitSumCents = if (memberSplits.size >= 2) memberSplits.sumOf { it.second } else null,
             smallTypeName = selectedSmall?.name,
         )
+        savingDetail = true
         scope.launch {
+            try {
             when (val res = detailRepository.saveDetail(form)) {
                 is SaveDetailResult.ValidationFailed -> onShowNotice(tr(res.error.messageKey))
                 is SaveDetailResult.Success -> {
@@ -778,6 +782,9 @@ internal fun DetailCreatePage(
                         onBack()
                     }
                 }
+            }
+            } finally {
+                savingDetail = false
             }
         }
     }
@@ -958,7 +965,6 @@ internal fun DetailCreatePage(
                             hasAction = true
                         }
                         if (books.size > 1) {
-                            if (hasAction) Spacer(Modifier.width(8.dp))
                             TopBarIconButton(
                                 onClick = { showBookPicker = true },
                                 icon = iconBook,
@@ -971,7 +977,6 @@ internal fun DetailCreatePage(
                             icon = iconMore,
                             contentDescription = tr("detail.create.more_actions"),
                         )
-                        Spacer(Modifier.width(8.dp))
                         TopBarIconButton(
                             onClick = { showDeleteConfirm = true },
                             icon = iconDelete,
@@ -1002,7 +1007,7 @@ internal fun DetailCreatePage(
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 10.dp,
+                            top = innerPadding.calculateTopPadding() + 10.dp,
                             bottom = 10.dp + formBottomInset,
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1539,13 +1544,15 @@ internal fun DetailCreatePage(
 
                     // Active refunds list (when present)
                     if (refunds.isNotEmpty() && detailType in 0..1) {
+                        val refundAmtColor = if (detailType == 1) expenseColor() else incomeColor()
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             refunds.forEachIndexed { idx, r ->
+                                val refundCode = currencies[r.currencyId]?.code ?: selectedCurrency?.code ?: "CNY"
                                 BasicComponent(
                                     title = tr("detail.create.refund_title"),
                                     summary = "${dayFmt.format(Date(r.timeMs))} · ${accounts.firstOrNull { it.id == r.accountId }?.name.orEmpty()}",
                                     endActions = {
-                                        Text(Money.format(r.amountCents), color = incomeColor())
+                                        Text(Money.format(r.amountCents, refundCode), color = refundAmtColor)
                                         Spacer(Modifier.width(8.dp))
                                         IconButton(onClick = { refunds = refunds.filterIndexed { i, _ -> i != idx } }) {
                                             Icon(iconClose, tr("common.delete"), modifier = Modifier.size(16.dp))
@@ -1624,8 +1631,7 @@ internal fun DetailCreatePage(
         val rootContentModifier = Modifier
             .fillMaxSize()
             .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-            .padding(top = innerPadding.calculateTopPadding())
+            .horizontalCutoutPadding()
             .imePadding()
 
         if (isLandscapeSplit) {
@@ -2212,6 +2218,8 @@ internal fun DetailCreatePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.68f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -2278,6 +2286,7 @@ internal fun DetailCreatePage(
             DialogTextButton(
                 text = tr("common.confirm"),
                 onClick = { showIncludeDialog = false },
+                role = top.yukonga.miuix.kmp.glass.GlassDialogButtonRole.Primary,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -2329,7 +2338,8 @@ internal fun DetailCreatePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.65f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             BasicComponent(
