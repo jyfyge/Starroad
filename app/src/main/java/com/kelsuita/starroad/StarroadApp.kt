@@ -968,7 +968,8 @@ internal fun StarroadApp(
                                         if (blurActive && !wideLayout) {
                                             when {
                                                 useLiquidBar || useMochiBar -> Modifier.liquidLayerBackdrop(liquidNavBackdrop)
-                                                else -> Modifier.layerBackdrop(navBackdrop)
+                                                useGlassBar -> Modifier.layerBackdrop(navBackdrop)
+                                                else -> Modifier
                                             }
                                         } else {
                                             Modifier
