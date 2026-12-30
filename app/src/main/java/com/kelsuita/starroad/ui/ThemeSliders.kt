@@ -71,30 +71,20 @@ internal fun PageScalePreference(
         onScaleChange(nextScale)
     }
 
-    ArrowPreference(
+    SliderPreference(
         title = tr("settings.page_scale"),
         modifier = Modifier.preferenceFlashTarget("settings.page_scale"),
         summary = tr("settings.page_scale_summary"),
-        endActions = {
-            Text(
-                text = "${draft.roundToInt()}%",
-                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-            )
-        },
-        bottomAction = {
-            Slider(
-                value = draft.coerceIn(UI_SCALE_MIN * 100f, UI_SCALE_MAX * 100f),
-                onValueChange = { value -> draft = value },
-                modifier = Modifier.fillMaxWidth(),
-                valueRange = (UI_SCALE_MIN * 100f)..(UI_SCALE_MAX * 100f),
-                onValueChangeFinished = { commit(draft) },
-                showKeyPoints = true,
-                keyPoints = PageScaleKeyPoints,
-                magnetThreshold = 0.01f,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
-            )
-        },
+        valueText = "${draft.roundToInt()}%",
+        value = draft.coerceIn(UI_SCALE_MIN * 100f, UI_SCALE_MAX * 100f),
+        onValueChange = { value -> draft = value },
+        valueRange = (UI_SCALE_MIN * 100f)..(UI_SCALE_MAX * 100f),
+        steps = 0,
+        onValueChangeFinished = { commit(draft) },
+        showKeyPoints = true,
+        keyPoints = PageScaleKeyPoints,
+        magnetThreshold = 0.01f,
+        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
         onClick = {
             input.setTextAndPlaceCursorAtEnd(draft.roundToInt().toString())
             holdDown = true
@@ -119,17 +109,21 @@ internal fun PageScalePreference(
         SheetTextField(
             state = input,
             inputTransformation = InputTransformation {
-                if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
+                if (length > 3 || !asCharSequence().all { it.isDigit() }) revertAllChanges()
             },
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             label = tr("settings.page_scale_percent"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
+        val scaleMin = (UI_SCALE_MIN * 100f).roundToInt()
+        val scaleMax = (UI_SCALE_MAX * 100f).roundToInt()
+        val parsedScale = input.text.toString().toIntOrNull()
         DialogActionRow(
             onDismiss = { showDialog = false },
+            confirmEnabled = parsedScale != null && parsedScale in scaleMin..scaleMax,
             onConfirm = {
-                commit(input.text.toString().toFloatOrNull() ?: (UI_SCALE_DEFAULT * 100f))
+                parsedScale?.let { commit(it.toFloat()) }
                 showDialog = false
             },
         )
@@ -177,18 +171,16 @@ internal fun LiquidBarBlurPreference(
                 holdDownState = holdDown,
             )
         } else {
-            ArrowPreference(
+            SliderPreference(
                 title = title,
                 modifier = Modifier.preferenceFlashTarget("settings.liquid_bar_blur"),
                 summary = tr("settings.liquid_bar_blur_unavailable"),
+                valueText = valueText,
+                value = radius.toFloat().coerceIn(0f, LIQUID_BAR_BLUR_MAX_PX.toFloat()),
+                valueRange = 0f..LIQUID_BAR_BLUR_MAX_PX.toFloat(),
+                steps = LIQUID_BAR_BLUR_MAX_PX - 1,
+                onValueChange = {},
                 enabled = false,
-                endActions = {
-                    Text(
-                        valueText,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                    )
-                },
             )
         }
     }
@@ -216,10 +208,12 @@ internal fun LiquidBarBlurPreference(
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
+        val parsedRadius = input.text.toString().toIntOrNull()
         DialogActionRow(
             onDismiss = { showDialog = false },
+            confirmEnabled = parsedRadius != null && parsedRadius in 0..LIQUID_BAR_BLUR_MAX_PX,
             onConfirm = {
-                onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
+                parsedRadius?.let { onRadiusChange(it) }
                 onRadiusChangeFinished()
                 showDialog = false
             },
