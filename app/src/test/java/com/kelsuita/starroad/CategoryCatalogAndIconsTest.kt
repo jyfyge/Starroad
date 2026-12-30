@@ -1,5 +1,6 @@
 package com.kelsuita.starroad
 
+import com.kelsuita.starroad.data.AccountPageModuleIds
 import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.db.AccountEntity
@@ -97,6 +98,44 @@ class CategoryCatalogAndIconsTest {
             normalizedCustom.take(3),
         )
         assertEquals(HomeModuleIds.activeModules.toSet(), normalizedCustom.toSet())
+    }
+
+    @Test
+    fun accountPageModuleIdsNormalizeAndPreserveHiddenGroups() {
+        // Empty / default order puts cover and reimburse ahead of groups.
+        assertEquals(
+            listOf(AccountPageModuleIds.COVER, AccountPageModuleIds.REIMBURSE, "group:1", "group:2"),
+            AccountPageModuleIds.normalize(emptyList(), listOf(1L, 2L)),
+        )
+        // Legacy order missing cover / reimburse prepends them instead of appending to the bottom.
+        assertEquals(
+            listOf(AccountPageModuleIds.COVER, AccountPageModuleIds.REIMBURSE, "group:2", "group:1"),
+            AccountPageModuleIds.normalize(listOf("group:2", "group:1"), listOf(1L, 2L)),
+        )
+        // Custom interleaved positions are preserved and newly added groups append at the end.
+        assertEquals(
+            listOf("group:1", AccountPageModuleIds.COVER, "group:2", AccountPageModuleIds.REIMBURSE, "group:3"),
+            AccountPageModuleIds.normalize(
+                listOf("group:1", AccountPageModuleIds.COVER, "group:2", AccountPageModuleIds.REIMBURSE, "group:999"),
+                listOf(1L, 2L, 3L),
+            ),
+        )
+        // Reordering currently visible modules preserves unseen hidden group slots.
+        assertEquals(
+            listOf(AccountPageModuleIds.COVER, AccountPageModuleIds.REIMBURSE, "group:2", "group:1", "group:3"),
+            AccountPageModuleIds.mergeVisibleReorder(
+                previousOrder = listOf(AccountPageModuleIds.COVER, "group:1", "group:2", AccountPageModuleIds.REIMBURSE, "group:3"),
+                reorderedVisible = listOf(AccountPageModuleIds.COVER, AccountPageModuleIds.REIMBURSE, "group:1", "group:3"),
+            ),
+        )
+        // First-time reorder from default leading-only order saves exact visible order.
+        assertEquals(
+            listOf("group:1", AccountPageModuleIds.COVER, AccountPageModuleIds.REIMBURSE, "group:2"),
+            AccountPageModuleIds.mergeVisibleReorder(
+                previousOrder = AccountPageModuleIds.leading,
+                reorderedVisible = listOf("group:1", AccountPageModuleIds.COVER, AccountPageModuleIds.REIMBURSE, "group:2"),
+            ),
+        )
     }
 
     @Test

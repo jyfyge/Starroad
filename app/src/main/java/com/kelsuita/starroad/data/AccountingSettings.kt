@@ -93,8 +93,38 @@ object AccountPageModuleIds {
      * settings, drops unknown ids and appends newly added groups at the end.
      */
     fun normalize(order: List<String>, groupIds: List<Long>): List<String> {
-        val defaults = leading + groupIds.map(::group)
-        return (order.filter { it in defaults }.distinct() + defaults).distinct()
+        val groupTokens = groupIds.map(::group)
+        val valid = (leading + groupTokens).toSet()
+        val known = order.filter { it in valid }.distinct()
+        val missingLeading = leading.filter { it !in known }
+        return (missingLeading + known + groupTokens).distinct()
+    }
+
+    /**
+     * Applies a reorder of the currently visible subset while keeping unseen persisted `group:*`
+     * entries from [previousOrder] at their existing slots so temporarily empty/hidden groups
+     * retain their positions when they reappear.
+     */
+    fun mergeVisibleReorder(
+        previousOrder: List<String>,
+        reorderedVisible: List<String>,
+    ): List<String> {
+        val visibleSet = reorderedVisible.toSet()
+        val merged = mutableListOf<String>()
+        var visibleIdx = 0
+        previousOrder.distinct().forEach { id ->
+            if (id in visibleSet) {
+                if (visibleIdx < reorderedVisible.size) {
+                    merged += reorderedVisible[visibleIdx++]
+                }
+            } else if (groupId(id) != null) {
+                merged += id
+            }
+        }
+        while (visibleIdx < reorderedVisible.size) {
+            merged += reorderedVisible[visibleIdx++]
+        }
+        return merged.distinct()
     }
 }
 

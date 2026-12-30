@@ -181,7 +181,11 @@ internal fun AccountSortPage(
                                     showDividers = LocalDividerConfig.current.showAccount,
                                     onDraggingChange = { isDragging = it },
                                     onReorder = { ordered ->
-                                        onUpdateSettings(settings.copy(accountModuleOrder = ordered.map { it.id }))
+                                        val nextOrder = AccountPageModuleIds.mergeVisibleReorder(
+                                            previousOrder = settings.accountModuleOrder,
+                                            reorderedVisible = ordered.map { it.id },
+                                        )
+                                        onUpdateSettings(settings.copy(accountModuleOrder = nextOrder))
                                         val orderedGroups = ordered.mapNotNull { it.group }
                                         if (orderedGroups.isNotEmpty()) {
                                             scope.launch { masterRepo.reorderAccountGroups(orderedGroups) }
