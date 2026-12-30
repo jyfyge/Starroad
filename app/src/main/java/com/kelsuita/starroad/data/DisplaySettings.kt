@@ -75,6 +75,21 @@ data class HomeCustomConfig(
     val quickEntries: List<String> = HomeQuickEntryIds.defaultEntries,
 )
 
+object DetailBatchBarIds {
+    const val EDIT = "edit"
+    const val COPY = "copy"
+    const val REFUND = "refund"
+    const val DELETE = "delete"
+    const val MERGE = "merge"
+    const val LINK = "link"
+    const val RECONCILE = "reconcile"
+    const val UNLINK = "unlink"
+
+    /** Actions that can be pinned to the floating batch action bar, in default display order. */
+    val pinnedCandidates: List<String> = listOf(EDIT, COPY, REFUND, DELETE, MERGE, LINK, RECONCILE, UNLINK)
+    val defaultPinned: List<String> = listOf(EDIT, COPY, REFUND, DELETE)
+}
+
 @Serializable
 data class DetailListStyleConfig(
     val showCheckState: Boolean = false,
@@ -88,6 +103,8 @@ data class DetailListStyleConfig(
     val showShop: Boolean = true,
     val showImage: Boolean = true,
     val iconCenterVertical: Boolean = false,
+    /** Actions pinned to the floating batch action bar; unpinned actions move into the "More" sheet. */
+    val batchBarPinned: List<String> = DetailBatchBarIds.defaultPinned,
 )
 
 @Serializable
