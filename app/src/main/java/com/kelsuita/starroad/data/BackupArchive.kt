@@ -476,58 +476,61 @@ object BackupArchive {
         payload: BackupPayload,
     ): RestoreResult {
         val data = payload.backup
-        database.withTransaction {
-            // Clear children before parents for foreign key integrity
-            database.budgetDao().clearFilters()
-            database.budgetDao().clearItems()
-            database.budgetDao().clearGroups()
-            database.templateDao().clearAll()
-            database.cyclePlanDao().clearAll()
-            database.detailDao().clearDetails()
-            database.detailDao().clearLinks()
-            database.detailDao().clearLocations()
-            database.importDao().clearResiduals()
-            database.importDao().clearLogs()
-            database.categoryVectorDao().deleteAll()
-            database.memberDao().clearAll()
-            database.shopDao().clearAll()
-            database.shopDao().clearGroups()
-            database.tagDao().clearAll()
-            database.tagDao().clearGroups()
-            database.categoryDao().clearSmall()
-            database.categoryDao().clearBig()
-            database.accountDao().clearAccounts()
-            database.accountDao().clearGroups()
-            database.currencyDao().clearAll()
-            database.bookDao().clearAll()
-            database.appConfigDao().clearAll()
+        PreferencesStore.withLocalChangeTrackingSuppressed {
+            database.withTransaction {
+                // Clear children before parents for foreign key integrity
+                database.budgetDao().clearFilters()
+                database.budgetDao().clearItems()
+                database.budgetDao().clearGroups()
+                database.templateDao().clearAll()
+                database.cyclePlanDao().clearAll()
+                database.detailDao().clearDetails()
+                database.detailDao().clearLinks()
+                database.detailDao().clearLocations()
+                database.importDao().clearResiduals()
+                database.importDao().clearLogs()
+                database.categoryVectorDao().deleteAll()
+                database.memberDao().clearAll()
+                database.shopDao().clearAll()
+                database.shopDao().clearGroups()
+                database.tagDao().clearAll()
+                database.tagDao().clearGroups()
+                database.categoryDao().clearSmall()
+                database.categoryDao().clearBig()
+                database.accountDao().clearAccounts()
+                database.accountDao().clearGroups()
+                database.currencyDao().clearAll()
+                database.bookDao().clearAll()
+                database.appConfigDao().clearAll()
 
-            // Insert parents before children
-            database.appConfigDao().putAll(data.appConfig)
-            database.bookDao().insertAll(data.books)
-            database.currencyDao().insertAllPreservingIds(data.currencies)
-            database.accountDao().insertGroups(data.accountGroups)
-            database.accountDao().insertAccounts(data.accounts)
-            database.categoryDao().insertBigAll(data.categoryBig)
-            database.categoryDao().insertSmallAll(data.categorySmall)
-            database.tagDao().insertGroups(data.tagGroups)
-            database.tagDao().insertAll(data.tags)
-            database.shopDao().insertGroups(data.shopGroups)
-            database.shopDao().insertAll(data.shops)
-            database.memberDao().insertAll(data.members)
-            database.detailDao().insertLinks(data.detailLinks)
-            database.detailDao().insertLocations(data.locations)
-            database.detailDao().insertDetails(data.details)
-            database.cyclePlanDao().insertAll(data.cyclePlans)
-            database.templateDao().insertAll(data.templates)
-            database.budgetDao().insertGroups(data.budgetGroups)
-            database.budgetDao().insertItems(data.budgetItems)
-            database.budgetDao().insertFilters(data.budgetItemFilters)
-            data.importLogs.forEach { database.importDao().insertLog(it) }
-            database.importDao().insertResiduals(data.importResiduals)
-            for (vector in data.categoryVectors) {
-                vector.toEntity()?.let { database.categoryVectorDao().upsert(it) }
+                // Insert parents before children
+                database.appConfigDao().putAll(data.appConfig)
+                database.bookDao().insertAll(data.books)
+                database.currencyDao().insertAllPreservingIds(data.currencies)
+                database.accountDao().insertGroups(data.accountGroups)
+                database.accountDao().insertAccounts(data.accounts)
+                database.categoryDao().insertBigAll(data.categoryBig)
+                database.categoryDao().insertSmallAll(data.categorySmall)
+                database.tagDao().insertGroups(data.tagGroups)
+                database.tagDao().insertAll(data.tags)
+                database.shopDao().insertGroups(data.shopGroups)
+                database.shopDao().insertAll(data.shops)
+                database.memberDao().insertAll(data.members)
+                database.detailDao().insertLinks(data.detailLinks)
+                database.detailDao().insertLocations(data.locations)
+                database.detailDao().insertDetails(data.details)
+                database.cyclePlanDao().insertAll(data.cyclePlans)
+                database.templateDao().insertAll(data.templates)
+                database.budgetDao().insertGroups(data.budgetGroups)
+                database.budgetDao().insertItems(data.budgetItems)
+                database.budgetDao().insertFilters(data.budgetItemFilters)
+                data.importLogs.forEach { database.importDao().insertLog(it) }
+                database.importDao().insertResiduals(data.importResiduals)
+                for (vector in data.categoryVectors) {
+                    vector.toEntity()?.let { database.categoryVectorDao().upsert(it) }
+                }
             }
+            database.invalidationTracker.refreshVersionsSync()
         }
 
         prefs.setAppearance(data.appearance)

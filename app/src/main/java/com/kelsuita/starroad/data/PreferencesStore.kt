@@ -393,5 +393,26 @@ class PreferencesStore(context: Context) {
 
     companion object {
         const val PREFS_NAME = "starroad_prefs_v1"
+
+        private val localChangeSuppressDepth = java.util.concurrent.atomic.AtomicInteger(0)
+
+        fun isLocalChangeTrackingSuppressed(): Boolean = localChangeSuppressDepth.get() > 0
+
+        fun beginSuppressLocalChangeTracking() {
+            localChangeSuppressDepth.incrementAndGet()
+        }
+
+        fun endSuppressLocalChangeTracking() {
+            localChangeSuppressDepth.decrementAndGet()
+        }
+
+        inline fun <T> withLocalChangeTrackingSuppressed(block: () -> T): T {
+            beginSuppressLocalChangeTracking()
+            return try {
+                block()
+            } finally {
+                endSuppressLocalChangeTracking()
+            }
+        }
     }
 }

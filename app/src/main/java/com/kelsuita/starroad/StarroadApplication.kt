@@ -1,6 +1,7 @@
 package com.kelsuita.starroad
 
 import android.app.Application
+import androidx.room.InvalidationTracker
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.DatabaseSeeder
@@ -16,7 +17,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 
 class StarroadApplication : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,6 +39,8 @@ class StarroadApplication : Application() {
     lateinit var seedDeferred: Deferred<Unit>
         private set
 
+    private var localChangeObserver: InvalidationTracker.Observer? = null
+
     override fun onCreate() {
         super.onCreate()
         Languages.attach(this)
@@ -53,7 +55,49 @@ class StarroadApplication : Application() {
         templateRepository = TemplateRepository(database)
         masterDataRepository = MasterDataRepository(database)
         seedDeferred = appScope.async {
-            DatabaseSeeder.seedIfNeeded(database)
+            PreferencesStore.withLocalChangeTrackingSuppressed {
+                DatabaseSeeder.seedIfNeeded(database)
+                database.invalidationTracker.refreshVersionsSync()
+            }
+            registerLocalChangeObserver()
         }
+    }
+
+    private fun registerLocalChangeObserver() {
+        if (localChangeObserver != null) return
+        val observer = object : InvalidationTracker.Observer(SYNCED_TABLES) {
+            override fun onInvalidated(tables: Set<String>) {
+                if (!PreferencesStore.isLocalChangeTrackingSuppressed()) {
+                    preferences.touchLocalDataChange()
+                }
+            }
+        }
+        localChangeObserver = observer
+        database.invalidationTracker.addObserver(observer)
+    }
+
+    companion object {
+        private val SYNCED_TABLES = arrayOf(
+            "app_config",
+            "book",
+            "currency",
+            "account_group",
+            "account",
+            "category_big",
+            "category_small",
+            "tag_group",
+            "tag",
+            "shop_group",
+            "shop",
+            "member",
+            "detail_link",
+            "location",
+            "detail",
+            "budget_group",
+            "budget_item",
+            "budget_item_filter",
+            "cycle_plan",
+            "template",
+        )
     }
 }
