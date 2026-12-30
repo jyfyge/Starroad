@@ -77,13 +77,7 @@ internal fun TabletSettingsScreen(
     railInset: Dp = 0.dp,
     contentPaneWidth: Dp = 0.dp,
     cutoutStart: Dp = 0.dp,
-    cutoutEnd: Dp = 0.dp,
     outerPadding: PaddingValues = PaddingValues(0.dp),
-    useGlassRail: Boolean = false,
-    glassRailExpanded: Boolean = false,
-    glassRailProgress: Float = 0f,
-    glassRailCollapsedWidth: Dp = 0.dp,
-    glassRailCollapsedStart: Dp = 0.dp,
 ) {
     val pageBackground = pageSurfaceColor()
     val blurActive = LocalBlurActive.current

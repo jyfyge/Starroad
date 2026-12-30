@@ -1925,12 +1925,7 @@ internal fun StarroadApp(
                                 railInset = effectiveTargetRailInset,
                                 contentPaneWidth = contentPaneWidth,
                                 cutoutStart = if (hasDockedStartRail) 0.dp else cutoutStart,
-                                cutoutEnd = cutoutEnd,
                                 outerPadding = PaddingValues(0.dp),
-                                useGlassRail = useGlassRail,
-                                glassRailExpanded = glassRailState.expanded,
-                                glassRailCollapsedWidth = glassRailState.collapsedWidth,
-                                glassRailCollapsedStart = glassRailState.collapsedStart,
                             )
                         } else {
                             SettingsHomeScreen(
