@@ -482,4 +482,36 @@ class LchImporterGoldenTest {
         assertFalse(catDefaults.contains("\"10\""))
         assertTrue(catDefaults.contains("\"11\""))
     }
+
+    @Test
+    fun normalizesBookThemeMonthStartAndSyncsHideTimeThemeAmountWeekStart() {
+        val records = mapOf(
+            "AccountBookEntity" to listOf(
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(1L),
+                        "name" to JsonPrimitive("日常账本"),
+                        "theme" to JsonPrimitive(1),
+                        "monthStart" to JsonPrimitive(15),
+                        "isDelete" to JsonPrimitive(false),
+                    ),
+                ),
+            ),
+            "AppConfigEntity" to listOf(
+                JsonObject(mapOf("key" to JsonPrimitive("hide_time"), "value" to JsonPrimitive("true"))),
+                JsonObject(mapOf("key" to JsonPrimitive("theme_amount"), "value" to JsonPrimitive("false"))),
+                JsonObject(mapOf("key" to JsonPrimitive("calendar_week_start"), "value" to JsonPrimitive("6"))),
+            ),
+        )
+        val mapped = LchMapper.map(ObjectBoxSnapshot(emptyMap(), records, 4), "settings.lch", "4.0.8")
+        val book = mapped.books.single()
+        assertEquals(0, book.theme)
+        assertEquals(0, book.monthStart)
+        val display = mapped.importedSettings.mergeIntoDisplay(DisplaySettings())
+        assertFalse(display.dataDisplay.showRecordTime)
+        assertEquals(false, mapped.importedSettings.expenseRedIncomeGreen)
+        assertEquals(6, mapped.importedSettings.calendarWeekStart)
+        val cfg = mapped.configEntries.associate { it.key to it.value }
+        assertEquals("6", cfg[DatabaseSeeder.KEY_WEEK_START])
+    }
 }

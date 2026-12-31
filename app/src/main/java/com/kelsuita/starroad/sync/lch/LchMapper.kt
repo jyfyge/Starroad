@@ -90,7 +90,9 @@ data class ImportedLchSettings(
     val remarkSingleLine: Boolean? = null,
     val showBigCategory: Boolean? = null,
     val hideSystemDetails: Boolean? = null,
+    val showRecordTime: Boolean? = null,
     val shortDate: Boolean? = null,
+    val expenseRedIncomeGreen: Boolean? = null,
     val navOrderPreset: Int? = null,
     val incomeBigCategory: Boolean? = null,
     val accountSortMode: Int? = null,
@@ -145,7 +147,9 @@ data class ImportedLchSettings(
             remarkSingleLine,
             showBigCategory,
             hideSystemDetails,
+            showRecordTime,
             shortDate,
+            expenseRedIncomeGreen,
             navOrderPreset,
             incomeBigCategory,
             accountSortMode,
@@ -204,6 +208,7 @@ data class ImportedLchSettings(
         val nextDataDisplay: DataDisplayConfig = current.dataDisplay.copy(
             detailStyle = nextStyle,
             hideSystemDetails = hideSystemDetails ?: current.dataDisplay.hideSystemDetails,
+            showRecordTime = showRecordTime ?: current.dataDisplay.showRecordTime,
             shortDate = shortDate ?: current.dataDisplay.shortDate,
             calendarWeekStart = calendarWeekStart ?: current.dataDisplay.calendarWeekStart,
             navOrderPreset = navOrderPreset ?: current.dataDisplay.navOrderPreset,
@@ -257,6 +262,9 @@ data class ImportedLchSettings(
 
     fun applyTo(prefs: PreferencesStore) {
         if (syncedSettingCount == 0) return
+        expenseRedIncomeGreen?.let { flag ->
+            prefs.setAppearance(prefs.appearance().copy(expenseRedIncomeGreen = flag))
+        }
         prefs.setDisplaySettings(mergeIntoDisplay(prefs.displaySettings()))
         prefs.setAccountingSettings(mergeIntoAccounting(prefs.accountingSettings()))
         prefs.setReminderSettings(mergeIntoReminder(prefs.reminderSettings()))
@@ -524,7 +532,9 @@ object LchMapper {
                 name = r.str("name").orEmpty(),
                 icon = r.str("icon"),
                 currencyId = remapCurrencyId(r.int("currency")),
-                monthStart = r.int("monthStart"),
+                // Starroad manages monthStart globally via app_config (`month_start`),
+                // so keep per-book monthStart at 0 to avoid silently overriding ChartSettingsPage.
+                monthStart = 0,
                 useCount = r.long("useCount"),
                 // Xiaoxing initializes default AccountBookEntity.theme = 1 (legacy Xiaoxing theme ID),
                 // which is incompatible with Starroad's per-book Monet key color index (0 = follow global).
@@ -1135,6 +1145,11 @@ object LchMapper {
         importedSettings.tagDefaultMulti?.let { flag ->
             configMap[DatabaseSeeder.KEY_TAG_MULTI] = if (flag) "1" else "0"
         }
+        if (configRow == null) {
+            importedSettings.calendarWeekStart?.let { ws ->
+                configMap[DatabaseSeeder.KEY_WEEK_START] = ws.coerceIn(1, 7).toString()
+            }
+        }
 
         // Residuals: non-mapped entities (skipping Xiaoxing AutoAccounting rules per Tally migration) + raw ConfigEntity JSON
         val residuals = mutableListOf<ImportResidualEntity>()
@@ -1376,7 +1391,9 @@ object LchMapper {
             remarkSingleLine = kvBool("item_remark_single"),
             showBigCategory = kvBool("item_show_type"),
             hideSystemDetails = kvBool("hide_system_type"),
+            showRecordTime = kvBool("hide_time")?.let { !it },
             shortDate = kvBool("date_format"),
+            expenseRedIncomeGreen = kvBool("theme_amount"),
             navOrderPreset = kvInt("bottom_bar_style")?.takeIf { it in 0..2 },
             incomeBigCategory = kvBool("income_type"),
             accountSortMode = configRow?.get("accountSort")
@@ -1422,11 +1439,10 @@ object LchMapper {
                     }
                 }
                 ?: kvInt("calendar_week_start")?.let { raw ->
+                    // Xiaoxing DetailCalendarActivity stores ISO weekday 1=Mon, 6=Sat, 7=Sun (0=Sun fallback).
                     when (raw) {
-                        0 -> 7 // Sunday
-                        2 -> 1 // Monday
-                        7 -> 6 // Saturday
-                        1 -> 7 // Sunday
+                        0 -> 7
+                        in 1..7 -> raw
                         else -> null
                     }
                 },

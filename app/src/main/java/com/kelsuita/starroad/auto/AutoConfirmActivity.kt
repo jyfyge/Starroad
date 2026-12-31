@@ -1632,12 +1632,13 @@ internal fun AutoConfirmSheetHost(
         onConfirm = { picked -> borrowDateMs = picked },
         onDismiss = { showBorrowDatePicker = false },
     )
+    val defaultTagMulti = remember(context) { PreferencesStore(context).accountingSettings().tagDefaultMulti }
     DetailTagPickerSheet(
         show = showTagPicker,
         tags = tags,
         tagGroups = tagGroups,
         selectedIds = selectedTagIds,
-        multiSelect = selectedTagIds.size >= 2,
+        multiSelect = defaultTagMulti || selectedTagIds.size >= 2,
         masterRepo = masterRepo,
         bookId = selectedBookId,
         onShowNotice = { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() },

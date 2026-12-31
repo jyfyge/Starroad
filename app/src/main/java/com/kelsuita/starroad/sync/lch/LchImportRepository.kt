@@ -3,11 +3,13 @@ package com.kelsuita.starroad.sync.lch
 import android.content.Context
 import androidx.room.withTransaction
 import com.kelsuita.starroad.auto.AutoTrackConfig
+import com.kelsuita.starroad.auto.StarroadAccessibilityService
 import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.sync.ReminderScheduler
 import com.kelsuita.starroad.sync.bill.ExternalAccountMapStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +62,10 @@ class LchImportRepository(
                 mapped.importedSettings.autoChannelTag?.let { enabled ->
                     runCatching { AutoTrackConfig.setAutoChannelTagEnabled(ctx, enabled) }
                 }
+                prefs?.let { store ->
+                    runCatching { ReminderScheduler.sync(ctx, store.reminderSettings()) }
+                }
+                runCatching { StarroadAccessibilityService.refreshRunningInstance() }
                 runCatching { AccountExtrasStore.clearAll(ctx) }
                 runCatching { DetailMediaAndFilterStore.clearFilterPresets(ctx) }
                 runCatching { ExternalAccountMapStore.clearMappings(ctx) }

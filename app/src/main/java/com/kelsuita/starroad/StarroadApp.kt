@@ -686,8 +686,7 @@ internal fun StarroadApp(
     val budgetNowMs = remember(allDetails.size, allBudgetItems.size, monthStart, weekStart, resumeTick) {
         System.currentTimeMillis()
     }
-    val budgetMonthStart = currentBook?.monthStart?.takeIf { it in 1..28 } ?: monthStart
-    val bookBudgetProgresses = remember(allBudgetItems, allBudgetFilters, bookDetails, effectiveBookId, budgetMonthStart, weekStart, budgetNowMs) {
+    val bookBudgetProgresses = remember(allBudgetItems, allBudgetFilters, bookDetails, effectiveBookId, monthStart, weekStart, budgetNowMs) {
         val filterMap = allBudgetFilters.groupBy { it.budgetItemId }
         allBudgetItems
             .filter { it.bookId == effectiveBookId && it.isHide == 0 }
@@ -697,7 +696,7 @@ internal fun StarroadApp(
                     filters = BudgetFilterSpec.fromEntities(filterMap[item.id].orEmpty()),
                     details = bookDetails,
                     nowMs = budgetNowMs,
-                    monthStart = budgetMonthStart,
+                    monthStart = monthStart,
                     weekStart = weekStart,
                 )
             }
@@ -1564,7 +1563,7 @@ internal fun StarroadApp(
                             budgets = bookBudgetProgresses,
                             budgetGroups = bookBudgetGroups,
                             currencies = currencies,
-                            monthStart = budgetMonthStart,
+                            monthStart = monthStart,
                             weekStart = weekStart,
                             amountsHidden = appearance.amountsHidden,
                             budgetRepository = budgetRepository,
@@ -1609,7 +1608,7 @@ internal fun StarroadApp(
                             accounts = accounts,
                             tags = tags,
                             shops = shops,
-                            monthStart = budgetMonthStart,
+                            monthStart = monthStart,
                             weekStart = weekStart,
                             budgetRepository = budgetRepository,
                             onBack = { backStack.removeLastOrNull() },

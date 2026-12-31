@@ -94,8 +94,7 @@ object AutoKeepAliveHelper {
         val currencies = db.currencyDao().getAll().associateBy { it.id.toInt() }
         val baseCurrencyId = currentBook?.currencyId ?: 0
         val baseCode = currencies[baseCurrencyId]?.code ?: "CNY"
-        val monthStart = currentBook?.monthStart?.takeIf { it in 1..28 }
-            ?: (db.appConfigDao().get(DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1).coerceIn(1, 28)
+        val monthStart = (db.appConfigDao().get(DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1).coerceIn(1, 28)
         val weekStart = db.appConfigDao().get(DatabaseSeeder.KEY_WEEK_START)?.toIntOrNull() ?: 1
         val allDetails = db.detailDao().getAllActive()
         val bookDetails = allDetails.filter { it.bookId == currentBookId }
