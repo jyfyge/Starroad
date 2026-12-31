@@ -319,11 +319,26 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         val activeActivity = if (rawPkg == currentActivityPackage) currentActivityName else ""
         val snapshot = A11yRuleEngine.captureSnapshot(root, pkg, appName, activeActivity)
-        if (snapshot.nodes.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (snapshot.nodes.isEmpty()) {
+            if (logEnabled) {
+                val windowKey = "$rawPkg|$activeActivity|empty"
+                val lastLog = windowLogCooldownMap[windowKey] ?: 0L
+                if (now - lastLog >= 2_500L) {
+                    windowLogCooldownMap[windowKey] = now
+                    AutoTrackLogManager.log(
+                        this,
+                        "Scan",
+                        "捕获 [$appName] (0 可读节点) [$activeActivity] childCount=${root.childCount}",
+                        "WARN",
+                    )
+                }
+            }
+            return
+        }
 
         AutoTrackLogManager.lastSnapshot = snapshot
 
-        val now = System.currentTimeMillis()
         if (logEnabled) {
             val windowKey = "$rawPkg|$activeActivity"
             val lastLog = windowLogCooldownMap[windowKey] ?: 0L
