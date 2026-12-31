@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
 import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.icon.symbol.Sort
+import top.yukonga.miuix.kmp.icon.symbol.SplitScreenVertical
 import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
 import top.yukonga.miuix.kmp.icon.symbol.Tags
@@ -113,3 +114,4 @@ internal val iconCycle: ImageVector by lazy { MiuixIcons.Symbol.Replace.toImageV
 internal val iconImage: ImageVector by lazy { MiuixIcons.Symbol.Image.toImageVector() }
 internal val iconCopy: ImageVector by lazy { MiuixIcons.Symbol.Copy.toImageVector() }
 internal val iconRename: ImageVector by lazy { MiuixIcons.Symbol.Rename.toImageVector() }
+internal val iconSplit: ImageVector by lazy { MiuixIcons.Symbol.SplitScreenVertical.toImageVector() }

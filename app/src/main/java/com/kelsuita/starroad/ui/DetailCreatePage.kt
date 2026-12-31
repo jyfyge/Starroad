@@ -3,6 +3,7 @@
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,6 +110,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -127,7 +132,13 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.glassPress
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.material.GlassCapsule
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -215,7 +226,12 @@ internal fun DetailCreatePage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
+    val bookPopupAnchor = rememberGlassPopupAnchor()
+    val bookPillInteraction = remember { MutableInteractionSource() }
+    var showBookPopup by remember(blurActive) { mutableStateOf(false) }
+    var pendingBookId by remember { mutableStateOf<Long?>(null) }
 
     var loadedSystemDetail by remember { mutableStateOf<DetailEntity?>(null) }
     var isEditingLoaded by remember { mutableStateOf(editDetailId == null) }
@@ -256,7 +272,6 @@ internal fun DetailCreatePage(
     var isInstallmentDetail by remember { mutableStateOf(false) }
     var linkedGroupItems by remember { mutableStateOf<List<DetailEntity>>(emptyList()) }
     var showLinkedGroupSheet by remember { mutableStateOf(false) }
-    var showEditMoreSheet by remember { mutableStateOf(false) }
     var showLocationMenu by remember { mutableStateOf(false) }
     var showSplitDialog by remember { mutableStateOf(false) }
     var splitTargetCents by remember { mutableLongStateOf(0L) }
@@ -941,45 +956,182 @@ internal fun DetailCreatePage(
         tr("detail.type.borrow"),
     )
 
+    val currentBookId = currentBook?.id ?: 0L
+    val currentBookName = currentBook?.name ?: tr("common.default_book")
+    val canSwitchBook = books.size > 1
+    var lastBookSmallName by remember { mutableStateOf<String?>(null) }
+    var pendingBookReconcileId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(selectedSmallId, smallCategories) {
+        val currentName = smallCategories.firstOrNull { it.id == selectedSmallId }?.name
+        if (!currentName.isNullOrBlank()) lastBookSmallName = currentName
+    }
+    LaunchedEffect(pendingBookReconcileId, currentBookId, smallCategories, tags, shops, isEditingLoaded) {
+        val targetBookId = pendingBookReconcileId ?: return@LaunchedEffect
+        if (!isEditingLoaded || currentBookId != targetBookId) return@LaunchedEffect
+        if (smallCategories.isNotEmpty() && smallCategories.any { it.bookId != targetBookId }) return@LaunchedEffect
+        if (detailType in 0..3 && selectedSmallId > 0L && smallCategories.none { it.id == selectedSmallId }) {
+            val candidates = smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
+            val matched = lastBookSmallName?.let { prev -> candidates.firstOrNull { it.name == prev } }
+                ?: candidates.firstOrNull()
+            selectedSmallId = matched?.id ?: 0L
+            selectedBigId = matched?.bigTypeId ?: 0L
+        }
+        val activeTagIdSet = tags.mapTo(HashSet()) { it.id }
+        if (selectedTagIds.any { it !in activeTagIdSet }) {
+            selectedTagIds = selectedTagIds.filter { it in activeTagIdSet }
+        }
+        if (selectedShopId > 0L && shops.none { it.id == selectedShopId }) {
+            selectedShopId = 0L
+        }
+        pendingBookReconcileId = null
+    }
+
+    val triggerBookPicker: () -> Unit = {
+        if (books.size > HOME_BOOK_POPUP_LIMIT) {
+            showBookPicker = true
+        } else {
+            showBookPopup = !showBookPopup
+        }
+    }
+    val confirmBookPick: (BookEntity) -> Unit = { target ->
+        if (pendingBookId == null) {
+            if (target.id == currentBookId) {
+                showBookPopup = false
+                showBookPicker = false
+            } else {
+                pendingBookId = target.id
+                scope.launch {
+                    delay(180L)
+                    showBookPopup = false
+                    showBookPicker = false
+                    pendingBookId = null
+                    if (editDetailId != null) {
+                        pendingBookReconcileId = target.id
+                    }
+                    onSwitchBook(target.id)
+                }
+            }
+        }
+    }
+    fun openSplitDialog() {
+        val total = netInputAmountCents()
+        splitTargetCents = total
+        splitSubmitting = false
+        val half = total / 2L
+        splitRowCount = 2
+        splitRows[0].first.setTextAndPlaceCursorAtEnd(Money.format(half, showSymbol = false, grouping = false))
+        splitRows[0].second.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
+        splitRows[1].first.setTextAndPlaceCursorAtEnd(Money.format(total - half, showSymbol = false, grouping = false))
+        splitRows[1].second.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
+        for (i in 2 until splitRows.size) {
+            splitRows[i].first.setTextAndPlaceCursorAtEnd("")
+            splitRows[i].second.setTextAndPlaceCursorAtEnd("")
+        }
+        showSplitDialog = true
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (blurActive && canSwitchBook) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
-                title = currentBook?.name ?: tr("common.default_book"),
+                title = if (canSwitchBook) "" else currentBookName,
                 expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
-                backdrop = pageBackdrop,
+                backdrop = if (canSwitchBook) contentBackdrop else pageBackdrop,
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
+                    if (canSwitchBook) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
+                            if (blurActive) {
+                                val pillWidth = rememberHomeBookPillWidth(currentBookName, maxTextWidth = 156.dp)
+                                GlassIconButton(
+                                    onClick = triggerBookPicker,
+                                    modifier = Modifier
+                                        .width(pillWidth)
+                                        .height(44.dp)
+                                        .glassPopupAnchor(
+                                            anchor = bookPopupAnchor,
+                                            cornerRadius = 20.dp,
+                                            floating = true,
+                                        )
+                                        .semantics { contentDescription = tr("picker.book.title") },
+                                    shape = GlassCapsule,
+                                    content = {
+                                        HomeBookPillContent(
+                                            name = currentBookName,
+                                            maxTextWidth = 156.dp,
+                                            modifier = Modifier.glassPopupAnchorContent(bookPopupAnchor),
+                                        )
+                                    },
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .glassPress(bookPillInteraction, enabled = true)
+                                        .clickable(
+                                            interactionSource = bookPillInteraction,
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = triggerBookPicker,
+                                        )
+                                        .semantics { contentDescription = tr("picker.book.title") },
+                                ) {
+                                    HomeBookPill(name = currentBookName, maxTextWidth = 156.dp)
+                                    HomeBookDropdownPopup(
+                                        show = showBookPopup,
+                                        books = books,
+                                        currentBookId = currentBookId,
+                                        pendingBookId = pendingBookId,
+                                        onDismiss = { showBookPopup = false },
+                                        onSelect = confirmBookPick,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
+                    }
                 },
                 actions = {
                     if (editDetailId == null) {
-                        var hasAction = false
                         if (templateRepository != null) {
                             TopBarIconButton(
                                 onClick = { showTemplateSheet = true },
                                 icon = iconNotes,
                                 contentDescription = tr("template.title"),
                             )
-                            hasAction = true
-                        }
-                        if (books.size > 1) {
-                            TopBarIconButton(
-                                onClick = { showBookPicker = true },
-                                icon = iconBook,
-                                contentDescription = tr("picker.book.title"),
-                            )
                         }
                     } else {
-                        TopBarIconButton(
-                            onClick = { showEditMoreSheet = true },
-                            icon = iconMore,
-                            contentDescription = tr("detail.create.more_actions"),
-                        )
+                        if (detailType in 0..1) {
+                            TopBarIconButton(
+                                onClick = ::openSplitDialog,
+                                icon = iconSplit,
+                                contentDescription = tr("detail.split.entry_title"),
+                            )
+                        }
+                        if (loadedLinkId > 0L && linkedGroupItems.size >= 2) {
+                            TopBarIconButton(
+                                onClick = {
+                                    if (onOpenLink != null) {
+                                        onOpenLink(loadedLinkId, editDetailId)
+                                    } else {
+                                        showLinkedGroupSheet = true
+                                    }
+                                },
+                                icon = iconLink,
+                                contentDescription = tr("detail.create.linked_group_entry", linkedGroupItems.size),
+                            )
+                        }
                         TopBarIconButton(
                             onClick = { showDeleteConfirm = true },
                             icon = iconDelete,
@@ -1633,7 +1785,13 @@ internal fun DetailCreatePage(
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         val rootContentModifier = Modifier
             .fillMaxSize()
-            .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+            .then(
+                if (blurActive) {
+                    Modifier.layerBackdrop(if (canSwitchBook) contentBackdrop else pageBackdrop)
+                } else {
+                    Modifier
+                },
+            )
             .horizontalCutoutPadding()
             .imePadding()
 
@@ -1663,13 +1821,27 @@ internal fun DetailCreatePage(
             }
         }
     }
+    HomeBookPopup(
+        show = showBookPopup && canSwitchBook && blurActive,
+        books = books,
+        currentBookId = currentBookId,
+        pendingBookId = pendingBookId,
+        anchor = bookPopupAnchor,
+        backdrop = pageBackdrop,
+        anchorContent = {
+            HomeBookPillContent(name = currentBookName, maxTextWidth = 156.dp)
+        },
+        onDismiss = { showBookPopup = false },
+        onSelect = confirmBookPick,
+    )
+    }
 
     // Glass Pickers (kept composed outside lazy containers)
     BookPickerSheet(
         show = showBookPicker,
         books = books,
         currentBookId = currentBook?.id ?: 1L,
-        onSelect = { onSwitchBook(it.id) },
+        onSelect = confirmBookPick,
         onDismiss = { showBookPicker = false },
     )
     CategoryPickerSheet(
@@ -2066,63 +2238,6 @@ internal fun DetailCreatePage(
                     locationAddress = null
                 },
             )
-        }
-    }
-
-    // Edit-mode overflow menu (moved split & linked group actions from third-row capsules)
-    AppBottomSheet(
-        show = showEditMoreSheet,
-        title = tr("detail.create.more_actions"),
-        onDismissRequest = { showEditMoreSheet = false },
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
-        ) {
-            if (detailType in 0..1) {
-                BasicComponent(
-                    title = tr("detail.split.entry_title"),
-                    summary = tr("detail.split.entry_summary"),
-                    startAction = {
-                        ColoredSymbolBadge(iconEdit, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                    },
-                    onClick = {
-                        showEditMoreSheet = false
-                        val total = netInputAmountCents()
-                        splitTargetCents = total
-                        splitSubmitting = false
-                        val half = total / 2L
-                        splitRowCount = 2
-                        splitRows[0].first.setTextAndPlaceCursorAtEnd(Money.format(half, showSymbol = false, grouping = false))
-                        splitRows[0].second.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
-                        splitRows[1].first.setTextAndPlaceCursorAtEnd(Money.format(total - half, showSymbol = false, grouping = false))
-                        splitRows[1].second.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
-                        for (i in 2 until splitRows.size) {
-                            splitRows[i].first.setTextAndPlaceCursorAtEnd("")
-                            splitRows[i].second.setTextAndPlaceCursorAtEnd("")
-                        }
-                        showSplitDialog = true
-                    },
-                )
-            }
-            if (loadedLinkId > 0L && linkedGroupItems.size >= 2) {
-                BasicComponent(
-                    title = tr("detail.create.linked_group_entry", linkedGroupItems.size),
-                    summary = tr("detail.create.linked_group_summary"),
-                    startAction = {
-                        ColoredSymbolBadge(iconLink, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                    },
-                    onClick = {
-                        showEditMoreSheet = false
-                        if (onOpenLink != null) {
-                            onOpenLink(loadedLinkId, editDetailId)
-                        } else {
-                            showLinkedGroupSheet = true
-                        }
-                    },
-                )
-            }
         }
     }
 
