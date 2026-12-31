@@ -456,6 +456,7 @@ object A11yRuleEngine {
         "可用额度", "余额", "预期", "最高", "最低", "起", "折", "返现", "红包可抵"
     )
     private val SMART_AMOUNT_PATTERN = Pattern.compile("([+-]?\\s*[¥￥$]?\\s*[0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
+    private val TIME_COLON_PATTERN = Pattern.compile("\\d{1,2}:\\d{2}")
 
     /**
      * 智能主金额提取：结合货币符号、两位小数、屏幕节点高度（大字号优先）综合打分，
@@ -470,8 +471,8 @@ object A11yRuleEngine {
             val txt = n.displayText.trim()
             if (txt.isEmpty() || txt.length > 32) continue
             if (NOISE_AMOUNT_WORDS.any { txt.contains(it) }) continue
-            // 排除日期时间格式（如 2026-12-18 10:05）
-            if (txt.contains(":") || txt.contains("：") || txt.contains("年") || txt.contains("/")) continue
+            // 排除日期时间格式（如 2026-12-18 10:05），但保留「实付：¥88.50」这类含冒号的金额文本
+            if (TIME_COLON_PATTERN.matcher(txt).find() || txt.contains("年") || txt.contains("/")) continue
 
             val m = SMART_AMOUNT_PATTERN.matcher(txt)
             while (m.find()) {
