@@ -56,12 +56,13 @@ object HomeQuickEntryIds {
     const val SETTINGS = "settings"
     const val DRAFT = "draft"
     const val SHOP = "shop"
+    const val AUTO_ACCOUNTING = "auto_accounting"
 
     /** Old default list used before pending-reimburse / receivable entries were merged into quick entries. */
     val legacyDefaultEntries: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE)
     val defaultEntries: List<String> = listOf(REIMBURSE, PRE, DRAFT, SHOP)
     val all: List<String> = listOf(
-        REIMBURSE, PRE, DRAFT, SHOP, BUDGET, TEMPLATE, CYCLE, SEARCH, CALENDAR,
+        REIMBURSE, PRE, DRAFT, SHOP, AUTO_ACCOUNTING, BUDGET, TEMPLATE, CYCLE, SEARCH, CALENDAR,
         DETAIL_LIST, ACCOUNT_CHART, BACKUP, ADD_DETAIL, RECYCLE, SETTINGS,
     )
 }

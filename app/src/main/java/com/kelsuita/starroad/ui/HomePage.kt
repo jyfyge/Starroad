@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -176,6 +178,8 @@ internal fun HomePage(
     onOpenReimbursement: () -> Unit = {},
     onOpenReceivablePayable: () -> Unit = {},
     onOpenDrafts: () -> Unit = {},
+    onOpenAutoAccounting: () -> Unit = {},
+    unreadDraftCount: Int = 0,
     onOpenShops: () -> Unit = {},
     onOpenBudgetList: () -> Unit = {},
     onOpenTemplateList: () -> Unit = {},
@@ -263,6 +267,7 @@ internal fun HomePage(
             HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
             HomeQuickEntryIds.DRAFT -> onOpenDrafts()
             HomeQuickEntryIds.SHOP -> onOpenShops()
+            HomeQuickEntryIds.AUTO_ACCOUNTING -> onOpenAutoAccounting()
             HomeQuickEntryIds.SEARCH -> onOpenSearch()
             HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
             HomeQuickEntryIds.DETAIL_LIST -> onOpenDetailList()
@@ -273,6 +278,8 @@ internal fun HomePage(
             HomeQuickEntryIds.SETTINGS -> onOpenSettings()
         }
     }
+    var dismissedDraftCount by remember { mutableIntStateOf(0) }
+    val showDraftBanner = unreadDraftCount > 0 && dismissedDraftCount != unreadDraftCount
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) {
@@ -609,6 +616,23 @@ internal fun HomePage(
                                             coverTextDark = homeConfig.coverTextDark,
                                             onCoverClick = onCoverClick,
                                             onToggleHidden = onToggleAmountsHidden,
+                                        )
+                                    }
+                                    if (showDraftBanner) {
+                                        item(key = "home_unread_drafts_banner") {
+                                            HomeUnreadDraftBanner(
+                                                unreadCount = unreadDraftCount,
+                                                onOpen = onOpenDrafts,
+                                                onDismiss = { dismissedDraftCount = unreadDraftCount },
+                                            )
+                                        }
+                                    }
+                                } else if (showDraftBanner) {
+                                    item(key = "home_unread_drafts_banner") {
+                                        HomeUnreadDraftBanner(
+                                            unreadCount = unreadDraftCount,
+                                            onOpen = onOpenDrafts,
+                                            onDismiss = { dismissedDraftCount = unreadDraftCount },
                                         )
                                     }
                                 }
@@ -1323,6 +1347,7 @@ private fun homeQuickEntryMeta(
     )
     HomeQuickEntryIds.DRAFT -> Triple(tr("home.quick.draft"), iconNotes, SettingsAccents.Red)
     HomeQuickEntryIds.SHOP -> Triple(tr("home.quick.shop"), iconStore, SettingsAccents.Blue)
+    HomeQuickEntryIds.AUTO_ACCOUNTING -> Triple(tr("more.auto_accounting"), iconAutoAccounting, SettingsAccents.Purple)
     HomeQuickEntryIds.SEARCH -> Triple(tr("home.quick.search"), iconSearch, SettingsAccents.Blue)
     HomeQuickEntryIds.CALENDAR -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
     HomeQuickEntryIds.DETAIL_LIST -> Triple(tr("home.quick.detail_list"), iconListView, SettingsAccents.Blue)
@@ -1651,6 +1676,64 @@ private fun HomeReportSummaryCard(
                 text = "${tr("home.chart.record_count")}：$recordCount",
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeUnreadDraftBanner(
+    unreadCount: Int,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(0.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onOpen,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ColoredSymbolBadge(
+                icon = iconNotes,
+                color = MiuixTheme.colorScheme.tertiaryContainer,
+                tint = MiuixTheme.colorScheme.onTertiaryContainer,
+                sizeDp = 32,
+                iconSizeDp = 17,
+                cornerDp = 9,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("home.draft_banner_title", unreadCount),
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = tr("home.draft_banner_summary"),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = iconClose,
+                contentDescription = tr("common.close"),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDismiss),
             )
         }
     }

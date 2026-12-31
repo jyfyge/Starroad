@@ -10,7 +10,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -42,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,7 +112,11 @@ import com.kelsuita.starroad.ui.AccountTypeSelectPage
 import com.kelsuita.starroad.ui.AccountSortPage
 import com.kelsuita.starroad.ui.AccountsPage
 import com.kelsuita.starroad.ui.AssetReportPage
+import com.kelsuita.starroad.ui.AppDialog
 import com.kelsuita.starroad.ui.AutoDraftBoxPage
+import com.kelsuita.starroad.ui.AutoKeepAliveGuidePage
+import com.kelsuita.starroad.ui.DialogActionRow
+import com.kelsuita.starroad.ui.DialogTextButton
 import com.kelsuita.starroad.ui.BookPickerSheet
 import com.kelsuita.starroad.ui.BudgetEditPage
 import com.kelsuita.starroad.ui.BudgetListPage
@@ -313,6 +321,7 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object WebDavBackup : StarroadRoute
     @Serializable data object AutoAccounting : StarroadRoute
     @Serializable data object DraftBox : StarroadRoute
+    @Serializable data object AutoKeepAliveGuide : StarroadRoute
 }
 
 @Composable
@@ -444,8 +453,28 @@ internal fun StarroadApp(
             target.startsWith("detail_edit:") -> target.removePrefix("detail_edit:").toLongOrNull()?.let {
                 pushRoute(StarroadRoute.DetailCreate(editDetailId = it))
             }
+            target == "draft_box" -> pushRoute(StarroadRoute.DraftBox)
+            target == "auto_keepalive_guide" -> pushRoute(StarroadRoute.AutoKeepAliveGuide)
         }
         onClearDeepRoute()
+    }
+
+    var unreadDraftCount by remember { mutableIntStateOf(0) }
+    var showA11yStoppedDialog by remember { mutableStateOf(false) }
+    var lastA11yPromptMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(resumeTick, backStack.size, appLocked) {
+        unreadDraftCount = com.kelsuita.starroad.auto.AutoDraftManager.unreadCount(context)
+        if (!appLocked &&
+            com.kelsuita.starroad.auto.AutoTrackConfig.isEnabled(context) &&
+            com.kelsuita.starroad.auto.AutoTrackConfig.isStartupA11yCheckEnabled(context) &&
+            !com.kelsuita.starroad.auto.AutoTrackConfig.isAccessibilityServiceEnabled(context)
+        ) {
+            val now = System.currentTimeMillis()
+            if (lastA11yPromptMs == 0L || now - lastA11yPromptMs > 30 * 60_000L) {
+                lastA11yPromptMs = now
+                showA11yStoppedDialog = true
+            }
+        }
     }
 
     LaunchedEffect(pagerState) {
@@ -1132,6 +1161,8 @@ internal fun StarroadApp(
                                         onOpenReimbursement = { pushRoute(StarroadRoute.Reimbursement) },
                                         onOpenReceivablePayable = { pushRoute(StarroadRoute.ReceivablePayable()) },
                                         onOpenDrafts = { pushRoute(StarroadRoute.DraftBox) },
+                                        onOpenAutoAccounting = { openSettingsEntry(StarroadRoute.AutoAccounting) },
+                                        unreadDraftCount = unreadDraftCount,
                                         onOpenShops = { pushRoute(StarroadRoute.ShopManage) },
                                         onOpenBudgetList = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
@@ -1856,6 +1887,13 @@ internal fun StarroadApp(
                         )
                     }
 
+                    entry<StarroadRoute.AutoKeepAliveGuide>(swipeDismiss = swipeDismissDir) {
+                        AutoKeepAliveGuidePage(
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
                     entry<StarroadRoute.AccountDetail>(
                         swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
                     ) { route ->
@@ -2134,6 +2172,37 @@ internal fun StarroadApp(
                 onDismiss = { AppUpdates.dismissDialog() },
                 onShowNotice = ::showNotice,
             )
+
+            AppDialog(
+                show = showA11yStoppedDialog,
+                title = tr("auto.startup_check_title"),
+                summary = tr("auto.startup_check_body"),
+                onDismissRequest = { showA11yStoppedDialog = false },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogActionRow(
+                        onDismiss = {
+                            showA11yStoppedDialog = false
+                            pushRoute(StarroadRoute.AutoKeepAliveGuide)
+                        },
+                        onConfirm = {
+                            showA11yStoppedDialog = false
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                                )
+                            }.onFailure { showNotice(tr("auto.open_a11y_failed")) }
+                        },
+                        dismissText = tr("auto.guide.short_button"),
+                        confirmText = tr("auto.startup_check_enable"),
+                    )
+                    DialogTextButton(
+                        text = tr("auto.startup_check_later"),
+                        onClick = { showA11yStoppedDialog = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
 
             var lastConflictName by remember { mutableStateOf("") }
             var quickSyncBusy by remember { mutableStateOf(false) }

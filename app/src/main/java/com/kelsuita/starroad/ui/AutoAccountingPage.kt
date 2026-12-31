@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +61,7 @@ import com.kelsuita.starroad.auto.AutoDraftManager
 import com.kelsuita.starroad.auto.AutoLogEntry
 import com.kelsuita.starroad.auto.AutoMemoryRecord
 import com.kelsuita.starroad.auto.AutoMemoryStore
+import com.kelsuita.starroad.auto.AutoPackageBridge
 import com.kelsuita.starroad.auto.AutoTrackConfig
 import com.kelsuita.starroad.auto.AutoTrackLogManager
 import com.kelsuita.starroad.auto.FieldSelector
@@ -103,6 +106,8 @@ internal fun AutoAccountingPage(
     smallCategories: List<CategorySmallEntity>,
     shops: List<ShopEntity>,
     onOpenDraftBox: (() -> Unit)? = null,
+    onOpenKeepAliveGuide: (() -> Unit)? = null,
+    onEditDetail: ((Long) -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -122,8 +127,13 @@ internal fun AutoAccountingPage(
 
     var a11yRunning by remember { mutableStateOf(AutoTrackConfig.isAccessibilityServiceEnabled(context)) }
     var overlayGranted by remember { mutableStateOf(AutoTrackConfig.isOverlayPermissionGranted(context)) }
+    var batteryIgnored by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
     var autoEnabled by remember { mutableStateOf(AutoTrackConfig.isEnabled(context)) }
     var silentDefault by remember { mutableStateOf(AutoTrackConfig.isSilentSaveDefault(context)) }
+    var startupCheck by remember { mutableStateOf(AutoTrackConfig.isStartupA11yCheckEnabled(context)) }
+    var showCommonCategory by remember { mutableStateOf(AutoTrackConfig.isShowCommonCategoryEnabled(context)) }
+    var smallDiscountTolerance by remember { mutableStateOf(AutoTrackConfig.isSmallDiscountToleranceEnabled(context)) }
+    var wechatClones by remember { mutableStateOf(AutoTrackConfig.wechatClonePackages(context)) }
     var autoAssetEnabled by remember { mutableStateOf(AutoTrackConfig.isAutoAssetEnabled(context)) }
     var dedupEnabled by remember { mutableStateOf(AutoTrackConfig.isDedupEnabled(context)) }
     var dedupWindowMin by remember { mutableIntStateOf(AutoTrackConfig.dedupWindowMinutes(context)) }
@@ -164,6 +174,7 @@ internal fun AutoAccountingPage(
     var showDraftsSheet by remember { mutableStateOf(false) }
     var showMemoriesSheet by remember { mutableStateOf(false) }
     var showAutoSavedSheet by remember { mutableStateOf(false) }
+    var showWeChatCloneSheet by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -171,6 +182,7 @@ internal fun AutoAccountingPage(
             if (event == Lifecycle.Event.ON_RESUME) {
                 a11yRunning = AutoTrackConfig.isAccessibilityServiceEnabled(context)
                 overlayGranted = AutoTrackConfig.isOverlayPermissionGranted(context)
+                batteryIgnored = isIgnoringBatteryOptimizations(context)
                 vecReady = VectorConfig.isModelReady(context)
                 drafts = AutoDraftManager.loadAll(context)
                 memories = AutoMemoryStore.loadAll(context)
@@ -233,6 +245,67 @@ internal fun AutoAccountingPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    item(key = "sec_health") {
+                        CardSection(tr("auto.health.section")) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    AutoHealthPill(
+                                        label = tr("auto.health.a11y"),
+                                        ok = a11yRunning,
+                                        okColor = statusGreen,
+                                        onClick = ::openAccessibilitySettings,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AutoHealthPill(
+                                        label = tr("auto.health.overlay"),
+                                        ok = overlayGranted,
+                                        okColor = statusGreen,
+                                        onClick = {
+                                            if (!AutoTrackConfig.openOverlayPermissionSettings(context)) {
+                                                onShowNotice(tr("auto.open_overlay_failed"))
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AutoHealthPill(
+                                        label = tr("auto.health.battery"),
+                                        ok = batteryIgnored,
+                                        okColor = statusGreen,
+                                        onClick = { openBatteryOptimizationSettings(context) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AutoHealthPill(
+                                        label = tr("auto.health.notif"),
+                                        ok = keepAliveNotif,
+                                        okColor = statusGreen,
+                                        onClick = {
+                                            val next = !keepAliveNotif
+                                            AutoTrackConfig.setKeepAliveNotificationEnabled(context, next)
+                                            keepAliveNotif = next
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (onOpenKeepAliveGuide != null) {
+                                    ArrowPreference(
+                                        title = tr("auto.guide.entry_title"),
+                                        summary = tr("auto.guide.entry_summary"),
+                                        onClick = onOpenKeepAliveGuide,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item(key = "sec_a11y") {
                         CardSection(tr("auto.section_a11y")) {
                             Card(
@@ -291,6 +364,24 @@ internal fun AutoAccountingPage(
                                     onCheckedChange = {
                                         AutoTrackConfig.setSilentSaveDefault(context, it)
                                         silentDefault = it
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("auto.startup_check_pref"),
+                                    summary = tr("auto.startup_check_pref_summary"),
+                                    checked = startupCheck,
+                                    onCheckedChange = {
+                                        AutoTrackConfig.setStartupA11yCheckEnabled(context, it)
+                                        startupCheck = it
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("auto.show_common_category"),
+                                    summary = tr("auto.show_common_category_summary"),
+                                    checked = showCommonCategory,
+                                    onCheckedChange = {
+                                        AutoTrackConfig.setShowCommonCategoryEnabled(context, it)
+                                        showCommonCategory = it
                                     },
                                 )
                                 val unreadDrafts = drafts.count { !it.isRead }
@@ -433,6 +524,15 @@ internal fun AutoAccountingPage(
                                         showRulesSheet = true
                                     },
                                 )
+                                ArrowPreference(
+                                    title = tr("auto.wechat_clones_title"),
+                                    summary = if (wechatClones.isEmpty()) {
+                                        tr("auto.wechat_clones_empty")
+                                    } else {
+                                        tr("auto.wechat_clones_count", wechatClones.size)
+                                    },
+                                    onClick = { showWeChatCloneSheet = true },
+                                )
                                 SwitchPreference(
                                     title = tr("auto.asset_match"),
                                     summary = tr("auto.asset_match_summary"),
@@ -480,6 +580,15 @@ internal fun AutoAccountingPage(
                                         onCheckedChange = {
                                             AutoTrackConfig.setRepeatShowEditEnabled(context, it)
                                             repeatShowEdit = it
+                                        },
+                                    )
+                                    SwitchPreference(
+                                        title = tr("auto.small_discount_tolerance"),
+                                        summary = tr("auto.small_discount_tolerance_summary"),
+                                        checked = smallDiscountTolerance,
+                                        onCheckedChange = {
+                                            AutoTrackConfig.setSmallDiscountToleranceEnabled(context, it)
+                                            smallDiscountTolerance = it
                                         },
                                     )
                                 }
@@ -646,6 +755,11 @@ internal fun AutoAccountingPage(
         onToggleRule = { rule, enabled ->
             rules = A11yRuleRepository.upsertRule(context, rule.copy(enabled = enabled))
         },
+        onTogglePackage = { pkg, enabled ->
+            val updated = rules.map { r -> if (r.packageName == pkg) r.copy(enabled = enabled) else r }
+            A11yRuleRepository.saveRules(context, updated)
+            rules = updated
+        },
         onDeleteRule = { rule ->
             rules = A11yRuleRepository.deleteRule(context, rule.id)
         },
@@ -655,6 +769,18 @@ internal fun AutoAccountingPage(
         },
         onAddCustom = { showAddRuleSheet = true },
         onDismiss = { showRulesSheet = false },
+    )
+
+    WeChatClonePackagesSheet(
+        show = showWeChatCloneSheet,
+        initialPackages = wechatClones,
+        onSave = { next ->
+            AutoTrackConfig.setWeChatClonePackages(context, next)
+            wechatClones = next
+            showWeChatCloneSheet = false
+            onShowNotice(tr("common.saved"))
+        },
+        onDismiss = { showWeChatCloneSheet = false },
     )
 
     // 0. Auto-Accounting Draft Box BottomSheet
@@ -819,13 +945,144 @@ internal fun AutoAccountingPage(
         onDismiss = { showMemoriesSheet = false },
     )
 
-    // 6. Auto-saved details quick sheet (source == 1)
+    // 6. Auto-saved details quick sheet (source == 1, tap any item to edit in DetailCreatePage)
     AutoSavedDetailsSheet(
         show = showAutoSavedSheet,
         details = autoSavedDetails,
         accounts = activeAccounts,
+        onEditDetail = onEditDetail,
         onDismiss = { showAutoSavedSheet = false },
     )
+}
+
+@Composable
+private fun AutoHealthPill(
+    label: String,
+    ok: Boolean,
+    okColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (ok) okColor else SettingsAccents.Orange),
+        )
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun WeChatClonePackagesSheet(
+    show: Boolean,
+    initialPackages: Set<String>,
+    onSave: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val inputState = rememberTextFieldState()
+    val detectedClones = remember(show) {
+        if (!show) emptyList()
+        else runCatching {
+            val pm = context.packageManager
+            pm.getInstalledApplications(0)
+                .mapNotNull { app ->
+                    val pkg = app.packageName ?: return@mapNotNull null
+                    if (pkg == AutoPackageBridge.WECHAT_PACKAGE) return@mapNotNull null
+                    val label = runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault("")
+                    val looksLikeWeChat = label.contains("微信") ||
+                        pkg.contains("tencent.mm", ignoreCase = true) ||
+                        pkg.contains("wechat", ignoreCase = true)
+                    if (looksLikeWeChat) pkg to label else null
+                }
+                .distinctBy { it.first }
+                .take(10)
+        }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(show, initialPackages) {
+        if (show) {
+            inputState.setTextAndPlaceCursorAtEnd(initialPackages.joinToString("\n"))
+        }
+    }
+
+    AppBottomSheet(
+        show = show,
+        title = tr("auto.wechat_clones_title"),
+        onDismissRequest = onDismiss,
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.66f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 20.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = tr("auto.wechat_clones_hint"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            SheetTextField(
+                state = inputState,
+                label = tr("auto.wechat_clones_input_label"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (detectedClones.isNotEmpty()) {
+                Text(
+                    text = tr("auto.wechat_clones_detected"),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    detectedClones.forEach { (pkg, label) ->
+                        val currentSet = AutoPackageBridge.parsePackageList(inputState.text.toString())
+                        val added = pkg in currentSet
+                        ActionCapsule(
+                            label = if (label.isNotBlank()) "$label ($pkg)" else pkg,
+                            selected = added,
+                            onClick = {
+                                val next = currentSet.toMutableSet()
+                                if (added) next.remove(pkg) else next.add(pkg)
+                                inputState.setTextAndPlaceCursorAtEnd(next.joinToString("\n"))
+                            },
+                        )
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    onSave(AutoPackageBridge.parsePackageList(inputState.text.toString()))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
 }
 
 @Composable
@@ -833,19 +1090,27 @@ private fun A11yRulesSheet(
     show: Boolean,
     rules: List<A11yRule>,
     onToggleRule: (A11yRule, Boolean) -> Unit,
+    onTogglePackage: (String, Boolean) -> Unit,
     onDeleteRule: (A11yRule) -> Unit,
     onResetBuiltIn: () -> Unit,
     onAddCustom: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val searchState = rememberTextFieldState()
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = grouped by App, 1 = all rules
     val query = searchState.text.toString().trim().lowercase()
     val filtered = remember(rules, query) {
         if (query.isEmpty()) rules
         else rules.filter {
             it.name.lowercase().contains(query) ||
                 it.packageName.lowercase().contains(query) ||
+                AutoPackageBridge.appDisplayName(it.packageName).lowercase().contains(query) ||
                 it.mustContainTexts.any { t -> t.lowercase().contains(query) }
+        }
+    }
+    val groupedApps = remember(filtered) {
+        filtered.groupBy { it.packageName }.entries.map { (pkg, list) ->
+            Triple(pkg, AutoPackageBridge.appDisplayName(pkg), list)
         }
     }
 
@@ -860,7 +1125,7 @@ private fun A11yRulesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .sheetMaxHeight(0.68f)
+                .sheetMaxHeight(0.72f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -869,6 +1134,12 @@ private fun A11yRulesSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            SegmentedTypeRow(
+                tabs = listOf(tr("auto.rules_tab_apps"), tr("auto.rules_tab_all")),
+                selectedIndex = viewMode,
+                onSelect = { viewMode = it },
+                insideCard = true,
+            )
             SheetTextField(
                 state = searchState,
                 label = tr("auto.rules_search"),
@@ -881,27 +1152,45 @@ private fun A11yRulesSheet(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false).overScrollVertical(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(filtered, key = { it.id }) { rule ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = AppCardRadius,
-                        insideMargin = PaddingValues(0.dp),
-                    ) {
-                        SwitchPreference(
-                            title = rule.name,
-                            summary = "${rule.packageName}${if (rule.isBuiltIn) " · 内置" else " · 自定义"}",
-                            checked = rule.enabled,
-                            onCheckedChange = { onToggleRule(rule, it) },
-                        )
-                        if (!rule.isBuiltIn) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                TextButton(
-                                    text = tr("common.delete"),
-                                    onClick = { onDeleteRule(rule) },
-                                )
+                if (viewMode == 0) {
+                    items(groupedApps, key = { it.first }) { (pkg, appLabel, appRules) ->
+                        val enabledCount = appRules.count { it.enabled }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            SwitchPreference(
+                                title = appLabel,
+                                summary = tr("auto.rules_app_group_summary", enabledCount, appRules.size, pkg),
+                                checked = enabledCount > 0,
+                                onCheckedChange = { checked -> onTogglePackage(pkg, checked) },
+                            )
+                        }
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { rule ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            SwitchPreference(
+                                title = rule.name,
+                                summary = "${rule.packageName}${if (rule.isBuiltIn) " · 内置" else " · 自定义"}",
+                                checked = rule.enabled,
+                                onCheckedChange = { onToggleRule(rule, it) },
+                            )
+                            if (!rule.isBuiltIn) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    TextButton(
+                                        text = tr("common.delete"),
+                                        onClick = { onDeleteRule(rule) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -1024,14 +1313,7 @@ private fun AutoAssetRulesSheet(
     var editingRule by remember { mutableStateOf<AutoAssetRule?>(null) }
     val accNames = rememberAccountNames(accounts)
     val appPresets = remember {
-        listOf(
-            "" to "全部应用",
-            "com.tencent.mm" to "微信",
-            "com.eg.android.AlipayGphone" to "支付宝",
-            "com.unionpay" to "云闪付",
-            "com.sankuai.meituan" to "美团",
-            "com.jingdong.app.mall" to "京东",
-        )
+        listOf("" to "全部应用") + AutoPackageBridge.knownAppPackages()
     }
 
     LaunchedEffect(accounts, show) {
@@ -1548,11 +1830,21 @@ private fun launchAutoDraftConfirm(context: android.content.Context, d: AutoDraf
             putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, d.smallId)
             putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, d.accountId)
             putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, d.account2Id)
-            putExtra(AutoConfirmActivity.EXTRA_TAG_ID, d.tagId)
+            val effTags = d.effectiveTagIds
+            putExtra(AutoConfirmActivity.EXTRA_TAG_ID, effTags.firstOrNull() ?: 0L)
+            putExtra(AutoConfirmActivity.EXTRA_TAG_IDS, effTags.toLongArray())
             putExtra(AutoConfirmActivity.EXTRA_SHOP_ID, d.shopId)
             putExtra(AutoConfirmActivity.EXTRA_MEMBER_ID, d.memberId)
             putExtra(AutoConfirmActivity.EXTRA_BX, d.bx)
             putExtra(AutoConfirmActivity.EXTRA_IS_NOT_INCLUDE, d.isNotInclude)
+            putExtra(AutoConfirmActivity.EXTRA_IS_REIMBURSEMENT, d.isReimbursement)
+            putExtra(AutoConfirmActivity.EXTRA_IS_PRE, d.isPre)
+            putExtra(AutoConfirmActivity.EXTRA_CURRENCY_ID, d.currencyId)
+            putExtra(AutoConfirmActivity.EXTRA_PREFERENTIAL_CENTS, d.preferentialCents)
+            putExtra(AutoConfirmActivity.EXTRA_HANDLING_FEE_CENTS, d.handlingFeeCents)
+            putExtra(AutoConfirmActivity.EXTRA_OUT_INCLUDE_FEE, d.outIncludeHandlingFee)
+            putExtra(AutoConfirmActivity.EXTRA_INTEREST_CENTS, d.interestCents)
+            putExtra(AutoConfirmActivity.EXTRA_BORROW_DATE_MS, d.borrowDateMs)
             putExtra(AutoConfirmActivity.EXTRA_REMARK, d.remark)
             putExtra(AutoConfirmActivity.EXTRA_IMG, d.img)
             putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, d.ruleName)
@@ -1737,6 +2029,7 @@ private fun AutoSavedDetailsSheet(
     show: Boolean,
     details: List<com.kelsuita.starroad.data.db.DetailEntity>,
     accounts: List<AccountEntity>,
+    onEditDetail: ((Long) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val accountNames = rememberAccountNames(accounts)
@@ -1787,7 +2080,10 @@ private fun AutoSavedDetailsSheet(
                                     currencyCode = "CNY",
                                     amountsHidden = false,
                                     showDateInRow = true,
-                                    onClick = {},
+                                    onClick = {
+                                        onDismiss()
+                                        onEditDetail?.invoke(d.id)
+                                    },
                                 )
                             }
                         }

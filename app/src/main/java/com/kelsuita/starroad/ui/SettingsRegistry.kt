@@ -423,6 +423,8 @@ internal fun SettingsDetailContent(
             smallCategories = deps.smallCategories,
             shops = deps.shops,
             onOpenDraftBox = { onNavigate(StarroadRoute.DraftBox) },
+            onOpenKeepAliveGuide = { onNavigate(StarroadRoute.AutoKeepAliveGuide) },
+            onEditDetail = { id -> onNavigate(StarroadRoute.DetailCreate(editDetailId = id)) },
             onBack = onBack,
             onShowNotice = deps.onShowNotice,
         )
