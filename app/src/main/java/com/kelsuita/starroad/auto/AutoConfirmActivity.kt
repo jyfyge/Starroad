@@ -188,7 +188,7 @@ class AutoConfirmActivity : ComponentActivity() {
         val initIsNotInclude = intent.getBooleanExtra(EXTRA_IS_NOT_INCLUDE, false)
         val initIsReimbursement = intent.getBooleanExtra(EXTRA_IS_REIMBURSEMENT, false)
         val initIsPre = intent.getBooleanExtra(EXTRA_IS_PRE, false)
-        val initCurrencyId = intent.getIntExtra(EXTRA_CURRENCY_ID, 0)
+        val initCurrencyId = intent.getIntExtra(EXTRA_CURRENCY_ID, -1)
         val initPreferentialCents = intent.getLongExtra(EXTRA_PREFERENTIAL_CENTS, 0L)
         val initHandlingFeeCents = intent.getLongExtra(EXTRA_HANDLING_FEE_CENTS, 0L)
         val initOutIncludeHandlingFee = intent.getBooleanExtra(EXTRA_OUT_INCLUDE_FEE, true)
@@ -258,7 +258,7 @@ class AutoConfirmActivity : ComponentActivity() {
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                     putExtra(ReminderNotifications.EXTRA_OPEN_ROUTE, "detail_edit:$detailId")
                                 }
-                                runCatching { startActivity(intent) }
+                                runCatching { startActivity(intent) }.getOrNull()
                                 finish()
                             },
                             onClose = { finish() },
@@ -338,7 +338,7 @@ internal fun AutoConfirmSheetHost(
     initIsNotInclude: Boolean = false,
     initIsReimbursement: Boolean = false,
     initIsPre: Boolean = false,
-    initCurrencyId: Int = 0,
+    initCurrencyId: Int = -1,
     initPreferentialCents: Long = 0L,
     initHandlingFeeCents: Long = 0L,
     initOutIncludeHandlingFee: Boolean = true,
@@ -424,6 +424,7 @@ internal fun AutoConfirmSheetHost(
     var isReimbursement by remember { mutableStateOf(initIsReimbursement) }
     var isPre by remember { mutableStateOf(initIsPre) }
     var selectedCurrencyId by remember { mutableIntStateOf(initCurrencyId) }
+    var activeChannelTagId by remember { mutableLongStateOf(channelTagId) }
     var overrideBookAmt by remember { mutableStateOf<Long?>(null) }
     var overrideAcc1Amt by remember { mutableStateOf<Long?>(null) }
     var overrideAcc2Amt by remember { mutableStateOf<Long?>(null) }
@@ -454,7 +455,7 @@ internal fun AutoConfirmSheetHost(
 
     // Re-apply per-book merchant memory after switching books
     var pendingBookMemorySyncId by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(pendingBookMemorySyncId, selectedBookId, smallCategories, tags, shops, members) {
+    LaunchedEffect(pendingBookMemorySyncId, selectedBookId, smallCategories, tags, shops, members, accounts) {
         val targetBook = pendingBookMemorySyncId ?: return@LaunchedEffect
         if (selectedBookId != targetBook) return@LaunchedEffect
         if (smallCategories.isNotEmpty() && smallCategories.any { it.bookId != targetBook }) return@LaunchedEffect
@@ -468,14 +469,26 @@ internal fun AutoConfirmSheetHost(
         selectedBigId = fallbackSmall?.bigTypeId ?: 0L
         val activeTagIds = tags.mapTo(HashSet()) { it.id }
         selectedTagIds = mem?.effectiveTagIds.orEmpty().filter { it in activeTagIds }
+        activeChannelTagId = 0L
         selectedShopId = mem?.shopId?.takeIf { sid -> shops.any { it.id == sid } } ?: 0L
         selectedMemberId = mem?.memberId?.takeIf { mid -> members.any { it.id == mid } }
             ?: members.firstOrNull { it.isDefault != 0 }?.id
             ?: members.firstOrNull()?.id
             ?: 0L
         memberSplits = emptyList()
-        val bookCur = books.firstOrNull { it.id == targetBook }?.currencyId ?: 0
-        if (initCurrencyId == 0) selectedCurrencyId = bookCur
+        multiAccounts = emptyList()
+        overrideBookAmt = null
+        overrideAcc1Amt = null
+        overrideAcc2Amt = null
+        if (accounts.none { it.id == selectedAccountId }) {
+            selectedAccountId = mem?.accountId?.takeIf { aid -> accounts.any { it.id == aid } }
+                ?: accounts.firstOrNull()?.id
+                ?: 0L
+        }
+        if (selectedAccount2Id > 0L && accounts.none { it.id == selectedAccount2Id }) {
+            selectedAccount2Id = 0L
+        }
+        if (initCurrencyId < 0) selectedCurrencyId = -1
         pendingBookMemorySyncId = null
     }
 
@@ -582,7 +595,10 @@ internal fun AutoConfirmSheetHost(
                         attachedImg = rel
                         Toast.makeText(context, tr("auto.photo_attached"), Toast.LENGTH_SHORT).show()
                     }
-                    requestExpand()
+                    dismissAction = SheetDismissAction.CLOSE
+                    collapsed = false
+                    withFrameNanos { }
+                    showSheet = true
                 }
             }
         } else {
@@ -644,7 +660,7 @@ internal fun AutoConfirmSheetHost(
         selectedTagIds.mapNotNull { map[it]?.name }
     }
 
-    val effectiveCurrencyId = if (selectedCurrencyId > 0) selectedCurrencyId else (currentBook?.currencyId ?: 0)
+    val effectiveCurrencyId = if (selectedCurrencyId >= 0) selectedCurrencyId else (currentBook?.currencyId ?: 0)
     val activeCurrencyCode = currencies[effectiveCurrencyId]?.code ?: "CNY"
     val activeCurrencySymbol = Money.currencySymbol(activeCurrencyCode)
 
@@ -759,7 +775,7 @@ internal fun AutoConfirmSheetHost(
                             shopId = selectedShopId,
                             memberId = selectedMemberId,
                             tagIds = cleanTagIds,
-                            excludedChannelTagId = channelTagId,
+                            excludedChannelTagId = activeChannelTagId,
                             merchantKeyText = initRemark.ifBlank { form.remark },
                             userChangedCategory = userChangedCategory,
                             detailId = res.primaryId,
@@ -1305,8 +1321,9 @@ internal fun AutoConfirmSheetHost(
                                     Spacer(Modifier.width(4.dp))
                                     IconButton(
                                         onClick = {
-                                            val old1 = selectedAccountId
-                                            selectedAccountId = selectedAccount2Id
+                                            val old1 = currentAcc?.id ?: selectedAccountId
+                                            val old2 = currentAcc2?.id ?: selectedAccount2Id
+                                            selectedAccountId = old2
                                             selectedAccount2Id = old1
                                         },
                                     ) {
@@ -1324,9 +1341,10 @@ internal fun AutoConfirmSheetHost(
                                 showAccountPicker = true
                             },
                         )
-                        if (showInsufficientBalance && currentAcc != null) {
-                            val accCode = currencies[currentAcc.currencyId]?.code ?: "CNY"
-                            val balStr = Money.format(accountBalances[currentAcc.id] ?: 0L, accCode)
+                        if (showInsufficientBalance) {
+                            val acc = currentAcc!!
+                            val accCode = currencies[acc.currencyId]?.code ?: "CNY"
+                            val balStr = Money.format(accountBalances[acc.id] ?: 0L, accCode)
                             Text(
                                 text = tr("auto.balance_insufficient", balStr),
                                 style = MiuixTheme.textStyles.footnote2,
