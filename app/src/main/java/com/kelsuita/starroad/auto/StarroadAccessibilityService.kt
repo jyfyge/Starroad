@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
@@ -60,6 +61,9 @@ class StarroadAccessibilityService : AccessibilityService() {
 
     @Volatile
     private var currentActivityPackage: String = ""
+
+    @Volatile
+    private var lastEventPackage: String = ""
 
     @Volatile
     private var pendingScanFirstEventMs: Long = 0L
@@ -223,11 +227,11 @@ class StarroadAccessibilityService : AccessibilityService() {
         }
 
         val normalizedPkg = AutoPackageBridge.normalizePackage(this, pkg)
-        val isSupportedTarget = A11yRuleRepository.hasEnabledRuleForPackage(this, normalizedPkg) ||
-            normalizedPkg in SUPPORTED_FALLBACK_PACKAGES
+        val isSupportedTarget = isPackageMonitored(normalizedPkg)
         if (!logEnabled && !isSupportedTarget) {
             return
         }
+        lastEventPackage = pkg
 
         if (::overlayHost.isInitialized && overlayHost.isShowing) return
 
@@ -243,27 +247,69 @@ class StarroadAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun isIgnoredSystemPackage(pkg: String): Boolean =
+        pkg.isEmpty() ||
+            pkg == packageName ||
+            pkg == "com.android.systemui" ||
+            pkg == "android" ||
+            pkg.contains("inputmethod", ignoreCase = true) ||
+            pkg.contains("keyboard", ignoreCase = true)
+
+    private fun isPackageMonitored(normalizedPkg: String): Boolean {
+        val ruleEngineOn = A11yRuleRepository.isRuleEngineEnabled(this)
+        val fallbackOn = A11yRuleRepository.isLegacyFallbackEnabled(this)
+        if (ruleEngineOn) {
+            val allForPkg = A11yRuleRepository.loadRules(this).filter { it.packageName == normalizedPkg }
+            if (allForPkg.isNotEmpty()) {
+                return allForPkg.any { it.enabled }
+            }
+        }
+        return fallbackOn && normalizedPkg in SUPPORTED_FALLBACK_PACKAGES
+    }
+
+    private fun resolveTargetRoot(): AccessibilityNodeInfo? {
+        val active = rootInActiveWindow
+        if (active != null) {
+            val activePkg = active.packageName?.toString().orEmpty()
+            val hasContent = active.childCount > 0 ||
+                !active.text.isNullOrBlank() ||
+                !active.contentDescription.isNullOrBlank()
+            if (!isIgnoredSystemPackage(activePkg) && hasContent) {
+                return active
+            }
+        }
+        val preferredPkg = lastEventPackage
+        val candidateWindows = windows.orEmpty()
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .sortedWith(
+                compareBy<AccessibilityWindowInfo> { w ->
+                    val p = w.root?.packageName?.toString().orEmpty()
+                    if (preferredPkg.isNotEmpty() && p == preferredPkg) 0 else 1
+                }.thenByDescending { it.layer },
+            )
+        for (w in candidateWindows) {
+            val r = w.root ?: continue
+            val p = r.packageName?.toString().orEmpty()
+            if (!isIgnoredSystemPackage(p) && (r.childCount > 0 || !r.text.isNullOrBlank() || !r.contentDescription.isNullOrBlank())) {
+                return r
+            }
+        }
+        return active?.takeIf { !isIgnoredSystemPackage(it.packageName?.toString().orEmpty()) }
+    }
+
     private fun runScanOnMain() {
         val assistantEnabled = AutoTrackConfig.isEnabled(this) && !isAutoPaused
         val logEnabled = AutoTrackConfig.isLogEnabled(this)
         if (!assistantEnabled && !logEnabled) return
         if (::overlayHost.isInitialized && overlayHost.isShowing) return
 
-        val root: AccessibilityNodeInfo = rootInActiveWindow
-            ?: windows?.firstOrNull { w ->
-                val p = w.root?.packageName?.toString().orEmpty()
-                p.isNotEmpty() && p != packageName
-            }?.root
-            ?: return
+        val root: AccessibilityNodeInfo = resolveTargetRoot() ?: return
 
         val rawPkg = root.packageName?.toString().orEmpty()
-        if (rawPkg.isEmpty() || rawPkg == packageName) return
+        if (isIgnoredSystemPackage(rawPkg)) return
         val pkg = AutoPackageBridge.normalizePackage(this, rawPkg)
 
-        val hasRule = assistantEnabled && (
-            A11yRuleRepository.hasEnabledRuleForPackage(this, pkg) ||
-                pkg in SUPPORTED_FALLBACK_PACKAGES
-            )
+        val hasRule = assistantEnabled && isPackageMonitored(pkg)
         if (!logEnabled && !hasRule) return
 
         val appName = runCatching {
@@ -299,6 +345,9 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         val rawScreenTexts = snapshot.nodes.map { it.displayText }
         if (AutoPackageBridge.isIgnoredNonPaymentScreen(pkg, activeActivity, rawScreenTexts)) {
+            if (logEnabled) {
+                AutoTrackLogManager.log(this, "Guard", "非支付页守卫跳过 [$appName] ($activeActivity)")
+            }
             return
         }
 
@@ -329,22 +378,20 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         val ruleEngineOn = A11yRuleRepository.isRuleEngineEnabled(this)
         val fallbackOn = A11yRuleRepository.isLegacyFallbackEnabled(this)
-        val rules = if (ruleEngineOn) {
-            A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
+        val allPkgRules = if (ruleEngineOn) {
+            A11yRuleRepository.loadRules(this).filter { it.packageName == pkg }
         } else {
             emptyList()
         }
-        val fallbackMatch = {
-            if (fallbackOn) {
-                AlipayFallbackParser.parse(snapshot)
-                    ?: WeChatFallbackParser.parse(snapshot)
-                    ?: OtherAppsFallbackParser.parse(snapshot)
-            } else {
-                null
-            }
-        }
-        val match = (if (rules.isNotEmpty()) {
-            A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
+        val enabledRules = allPkgRules.filter { it.enabled }
+        // Respect user disabling every rule for an app in the grouped app toggle.
+        val allowFallback = fallbackOn && (allPkgRules.isEmpty() || enabledRules.isNotEmpty())
+        val customRules = enabledRules.filter { !it.isBuiltIn }
+        val builtInRules = enabledRules.filter { it.isBuiltIn }
+
+        fun matchRules(candidateRules: List<A11yRule>): A11yRuleEngine.MatchResult? {
+            if (candidateRules.isEmpty()) return null
+            return A11yRuleEngine.matchAndExtract(snapshot, candidateRules) { rule, amount ->
                 val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
                 val last = ruleCooldownMap[key]
                 val blocked = last != null && (now - last) < (rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
@@ -353,14 +400,36 @@ class StarroadAccessibilityService : AccessibilityService() {
                 }
                 blocked
             }
-        } else null) ?: fallbackMatch()?.takeIf { fb ->
-            val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
-            val last = ruleCooldownMap[key]
-            val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
-            if (blocked) {
-                AutoTrackLogManager.log(this, "Cooldown", "兜底冷却跳过「${fb.rule.name}」 ¥${"%.2f".format(fb.amount)}")
+        }
+
+        val fallbackMatch = {
+            if (allowFallback) {
+                (
+                    AlipayFallbackParser.parse(snapshot)
+                        ?: WeChatFallbackParser.parse(snapshot)
+                        ?: OtherAppsFallbackParser.parse(snapshot)
+                    )?.takeIf { fb ->
+                    val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
+                    val last = ruleCooldownMap[key]
+                    val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+                    if (blocked) {
+                        AutoTrackLogManager.log(this, "Cooldown", "兜底冷却跳过「${fb.rule.name}」 ¥${"%.2f".format(fb.amount)}")
+                    }
+                    !blocked
+                }
+            } else {
+                null
             }
-            !blocked
+        }
+
+        // Align with Tally: custom rules always run first; for packages with dedicated parsers
+        // (WeChat/Alipay/etc., excluding Douyin whose pay-success is built-in), run dedicated
+        // parser before generic built-in templates so WeChat bill/confirm/desc pages are parsed accurately.
+        val preferDedicatedParser = allowFallback && pkg in SUPPORTED_FALLBACK_PACKAGES && pkg != "com.ss.android.ugc.aweme"
+        val match = if (preferDedicatedParser) {
+            matchRules(customRules) ?: fallbackMatch() ?: matchRules(builtInRules)
+        } else {
+            matchRules(enabledRules) ?: fallbackMatch()
         }
         if (match == null) {
             return
@@ -413,7 +482,16 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         val screenTexts = snapshot.nodes.map { it.displayText }
         serviceScope.launch {
-            handleMatchedTransaction(match, detailType, amountCents, txTime, hasParsedTime, pkg, screenTexts)
+            try {
+                handleMatchedTransaction(match, detailType, amountCents, txTime, hasParsedTime, pkg, screenTexts)
+            } catch (t: Throwable) {
+                AutoTrackLogManager.log(
+                    applicationContext,
+                    "Error",
+                    "自动记账处理异常 (${match.rule.name}): ${t.message}",
+                    "ERROR",
+                )
+            }
         }
     }
 

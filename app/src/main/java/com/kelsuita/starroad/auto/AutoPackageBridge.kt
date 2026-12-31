@@ -41,17 +41,26 @@ object AutoPackageBridge {
     )
 
     private val PAYMENT_CUE_KEYWORDS = listOf(
-        "支付成功", "付款成功", "购买成功", "交易成功", "立即支付", "确认付款",
+        "支付成功", "付款成功", "购买成功", "交易成功", "立即支付", "确认付款", "确认支付",
         "账单详情", "转钱成功", "存银行成功", "充钱包成功", "收款", "已收款", "已存入",
-        "红包", "转账", "付款方式", "支付方式", "实付", "向商家付款",
+        "红包", "微信红包", "转账", "付款方式", "支付方式", "扣费方式", "实付", "向商家付款",
+        "交易单号", "商户单号", "转账单号", "付款单号", "商家单号", "当前状态", "支付时间",
+        "使用密码", "使用指纹", "微信支付", "付款备注",
     )
 
     private val IGNORED_ACTIVITY_SUFFIXES: Map<String, Set<String>> = mapOf(
+        // Align with Tally: never block WeChat LauncherUI because payment sheets, mini-program
+        // pay overlays, and Dialog/Kinda windows may keep LauncherUI as the last recorded Activity.
         "com.tencent.mm" to setOf(
-            "com.tencent.mm.ui.LauncherUI",
             "com.tencent.mm.plugin.sns.ui.SnsTimeLineUI",
             "com.tencent.mm.plugin.sns.ui.improve.ImproveSnsTimelineUI",
+            "com.tencent.mm.plugin.sns.ui.SnsBrowseUI",
+            "com.tencent.mm.plugin.sns.ui.SnsUploadUI",
             "com.tencent.mm.plugin.finder.ui.FinderHomeAffinityUI",
+            "com.tencent.mm.plugin.finder.ui.FinderHomeUI",
+            "com.tencent.mm.plugin.finder.ui.FinderFeedUI",
+            "com.tencent.mm.ui.chatting.gallery.ImageGalleryUI",
+            "com.tencent.mm.plugin.voip.ui.VideoActivity",
             "com.tencent.mm.plugin.setting.ui.setting.SettingsUI",
         ),
         "com.eg.android.AlipayGphone" to setOf(

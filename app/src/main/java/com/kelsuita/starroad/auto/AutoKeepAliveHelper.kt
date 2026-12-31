@@ -337,36 +337,18 @@ object AutoKeepAliveHelper {
     }
 
     /**
-     * Dynamically updates `serviceInfo.packageNames` from enabled rules + fallback packages.
-     * When log capture is ON, keeps `packageNames = null` so node capture works for any app.
+     * Aligns with Tally's `SelectToSpeakService`: keeps `serviceInfo.packageNames = null` (from XML)
+     * and relies on O(1) package filtering in [StarroadAccessibilityService.onAccessibilityEvent].
+     * Mutating `service.serviceInfo` dynamically at runtime can drop events on ColorOS when toggling
+     * log capture or updating rules.
      */
     fun updateDynamicPackageNames(
         service: AccessibilityService,
-        fallbackPackages: Set<String>,
+        @Suppress("UNUSED_PARAMETER") fallbackPackages: Set<String>,
     ) {
         val info: AccessibilityServiceInfo = service.serviceInfo ?: return
-        val logEnabled = AutoTrackConfig.isLogEnabled(service)
-        val nextPackages: Array<String>? = if (logEnabled) {
-            null
-        } else {
-            val pkgs = LinkedHashSet<String>()
-            if (A11yRuleRepository.isRuleEngineEnabled(service)) {
-                A11yRuleRepository.loadRules(service)
-                    .filter { it.enabled && it.packageName.isNotBlank() }
-                    .forEach { pkgs.add(it.packageName) }
-            }
-            if (A11yRuleRepository.isLegacyFallbackEnabled(service)) {
-                pkgs.addAll(fallbackPackages)
-            }
-            AutoPackageBridge.expandMonitoredPackages(service, pkgs)
-            // Keep SystemUI so pulling down notification shade / control center still dismisses overlay.
-            pkgs.add("com.android.systemui")
-            pkgs.toTypedArray()
-        }
-        val same = (info.packageNames == null && nextPackages == null) ||
-            (info.packageNames != null && nextPackages != null && info.packageNames.toSet() == nextPackages.toSet())
-        if (!same) {
-            info.packageNames = nextPackages
+        if (info.packageNames != null) {
+            info.packageNames = null
             runCatching { service.serviceInfo = info }
         }
     }

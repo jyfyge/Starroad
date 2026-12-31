@@ -43,20 +43,20 @@ class AutoPackageBridgeAndRulesTest {
         val parsed = AutoPackageBridge.parsePackageList("com.tencent.mm, com.tencent.mm.clone\ncom.lbe.parallel.intl.arm64 invalid")
         assertEquals(setOf("com.tencent.mm.clone", "com.lbe.parallel.intl.arm64"), parsed)
 
-        // WeChat home launcher with only chat messages -> ignored
+        // WeChat Moments / Finder feeds with no payment cues -> ignored
         assertTrue(
             AutoPackageBridge.isIgnoredNonPaymentScreen(
                 normalizedPkg = "com.tencent.mm",
-                activityClassName = "com.tencent.mm.ui.LauncherUI",
-                screenTexts = listOf("微信", "通讯录", "发现", "我"),
+                activityClassName = "com.tencent.mm.plugin.sns.ui.SnsTimeLineUI",
+                screenTexts = listOf("朋友圈", "点赞", "评论"),
             ),
         )
-        // WeChat launcher showing a red packet / payment cue -> NOT ignored
+        // WeChat LauncherUI is never blocked so dialogs/overlays above LauncherUI still parse
         assertFalse(
             AutoPackageBridge.isIgnoredNonPaymentScreen(
                 normalizedPkg = "com.tencent.mm",
                 activityClassName = "com.tencent.mm.ui.LauncherUI",
-                screenTexts = listOf("微信", "支付成功", "¥12.50"),
+                screenTexts = listOf("当前状态", "支付时间", "2026年12月22日 09:15:00"),
             ),
         )
     }
