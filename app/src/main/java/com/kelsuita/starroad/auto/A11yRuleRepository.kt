@@ -13,6 +13,7 @@ object A11yRuleRepository {
     private const val KEY_RULE_ENGINE_ENABLED = "a11y_rule_engine_enabled"
     private const val KEY_LEGACY_FALLBACK_ENABLED = "a11y_legacy_fallback_enabled"
     private const val KEY_RULES_SCHEMA_VER = "a11y_rules_builtin_ver"
+    private const val KEY_EXTRA_RULES_VER = "starroad_extra_rules_ver"
     private const val CURRENT_BUILTIN_VER = 3
     private const val RULES_FILE_NAME = "a11y_rules_v1.json"
 
@@ -449,7 +450,7 @@ object A11yRuleRepository {
             assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
             cooldownSeconds = 5
         )
-    )
+    ) + StarroadExtraRules.getExtraBuiltInRules()
 
     @JvmStatic
     fun hasEnabledRuleForPackage(context: Context, packageName: String?): Boolean {
@@ -470,7 +471,10 @@ object A11yRuleRepository {
         if (!file.exists()) {
             val defaults = getDefaultBuiltInRules()
             saveRulesInternal(appCtx, defaults)
-            prefs.edit().putInt(KEY_RULES_SCHEMA_VER, CURRENT_BUILTIN_VER).apply()
+            prefs.edit()
+                .putInt(KEY_RULES_SCHEMA_VER, CURRENT_BUILTIN_VER)
+                .putInt(KEY_EXTRA_RULES_VER, StarroadExtraRules.EXTRA_BUILTIN_VER)
+                .apply()
             return defaults
         }
         return try {
@@ -478,7 +482,8 @@ object A11yRuleRepository {
             val parsed = A11yRuleSet.fromJsonString(raw)?.rules
             if (parsed != null) {
                 val savedVer = prefs.getInt(KEY_RULES_SCHEMA_VER, 1)
-                if (savedVer < CURRENT_BUILTIN_VER) {
+                val savedExtraVer = prefs.getInt(KEY_EXTRA_RULES_VER, 0)
+                if (savedVer < CURRENT_BUILTIN_VER || savedExtraVer < StarroadExtraRules.EXTRA_BUILTIN_VER) {
                     // 增量补全新增的内置默认规则，不覆盖用户自定义规则
                     val existingIds = parsed.map { it.id }.toSet()
                     val merged = parsed.toMutableList()
@@ -488,7 +493,10 @@ object A11yRuleRepository {
                         }
                     }
                     saveRulesInternal(appCtx, merged)
-                    prefs.edit().putInt(KEY_RULES_SCHEMA_VER, CURRENT_BUILTIN_VER).apply()
+                    prefs.edit()
+                        .putInt(KEY_RULES_SCHEMA_VER, CURRENT_BUILTIN_VER)
+                        .putInt(KEY_EXTRA_RULES_VER, StarroadExtraRules.EXTRA_BUILTIN_VER)
+                        .apply()
                     merged
                 } else {
                     updateCache(parsed)

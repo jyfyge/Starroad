@@ -65,6 +65,11 @@ object AutoTrackConfig {
     private const val KEY_DEFAULT_ACCOUNT_ID = "auto_default_account_id"
     private const val KEY_DEFAULT_EXPENSE_SMALL_ID = "auto_default_expense_small_id"
     private const val KEY_DEFAULT_INCOME_SMALL_ID = "auto_default_income_small_id"
+    private const val KEY_WECHAT_CLONE_PACKAGES = "auto_wechat_clone_packages"
+    private const val KEY_STARTUP_A11Y_CHECK = "auto_startup_a11y_check"
+    private const val KEY_SHOW_COMMON_CATEGORY = "auto_show_common_category"
+    private const val KEY_SMALL_DISCOUNT_TOLERANCE = "auto_small_discount_tolerance"
+    private const val KEY_COLLAPSE_TIP_DISMISSED = "auto_collapse_tip_dismissed"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -84,9 +89,40 @@ object AutoTrackConfig {
     fun dedupWindowMinutes(ctx: Context): Int = prefs(ctx).getInt(KEY_DEDUP_WINDOW, 1).coerceIn(1, 30)
     fun setDedupWindowMinutes(ctx: Context, min: Int) = prefs(ctx).edit { putInt(KEY_DEDUP_WINDOW, min.coerceIn(1, 30)) }
 
-    /** Layer 5: when a DB duplicate is hit, false = Toast only (default), true = open edit sheet. */
-    fun isRepeatShowEditEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_REPEAT_SHOW_EDIT, false)
+    /** Layer 5: when a DB duplicate is hit, true = open 3-way duplicate sheet (default), false = Toast only. */
+    fun isRepeatShowEditEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_REPEAT_SHOW_EDIT, true)
     fun setRepeatShowEditEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_REPEAT_SHOW_EDIT, v) }
+
+    fun wechatClonePackages(ctx: Context): Set<String> {
+        val raw = prefs(ctx).getString(KEY_WECHAT_CLONE_PACKAGES, "").orEmpty()
+        return AutoPackageBridge.parsePackageList(raw)
+    }
+
+    fun wechatClonePackagesRaw(ctx: Context): String =
+        prefs(ctx).getString(KEY_WECHAT_CLONE_PACKAGES, "").orEmpty()
+
+    fun setWeChatClonePackages(ctx: Context, packages: Set<String>) {
+        val normalized = packages.map { it.trim() }
+            .filter { it.isNotEmpty() && it.contains('.') && it != AutoPackageBridge.WECHAT_PACKAGE }
+            .distinct()
+            .joinToString("\n")
+        prefs(ctx).edit { putString(KEY_WECHAT_CLONE_PACKAGES, normalized) }
+        StarroadAccessibilityService.refreshRunningInstance()
+    }
+
+    fun isStartupA11yCheckEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_STARTUP_A11Y_CHECK, true)
+    fun setStartupA11yCheckEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_STARTUP_A11Y_CHECK, v) }
+
+    fun isShowCommonCategoryEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SHOW_COMMON_CATEGORY, true)
+    fun setShowCommonCategoryEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_SHOW_COMMON_CATEGORY, v) }
+
+    fun isSmallDiscountToleranceEnabled(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_SMALL_DISCOUNT_TOLERANCE, true)
+    fun setSmallDiscountToleranceEnabled(ctx: Context, v: Boolean) =
+        prefs(ctx).edit { putBoolean(KEY_SMALL_DISCOUNT_TOLERANCE, v) }
+
+    fun isCollapseTipDismissed(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_COLLAPSE_TIP_DISMISSED, false)
+    fun setCollapseTipDismissed(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_COLLAPSE_TIP_DISMISSED, v) }
 
     fun isLogEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_LOG_ENABLED, false)
     fun setLogEnabled(ctx: Context, v: Boolean) {

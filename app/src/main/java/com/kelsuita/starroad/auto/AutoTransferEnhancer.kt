@@ -99,10 +99,23 @@ object AutoTransferEnhancer {
         "com.eg.android.AlipayGphone" -> "支付宝"
         "com.unionpay" -> "云闪付"
         "com.xunmeng.pinduoduo" -> "拼多多"
+        "com.taobao.taobao" -> "淘宝"
+        "com.tmall.wireless" -> "天猫"
         "com.jingdong.app.mall" -> "京东"
+        "com.jd.jrapp" -> "京东金融"
+        "com.jd.waimai" -> "京东外卖"
         "com.sankuai.meituan" -> "美团"
-        "com.ss.android.ugc.aweme" -> "抖音"
+        "com.sankuai.meituan.takeoutnew" -> "美团外卖"
+        "com.sankuai.youxuan" -> "美团优选"
+        "com.dianping.v1" -> "大众点评"
+        "com.ss.android.ugc.aweme",
+        "com.ss.android.ugc.aweme.lite",
+        "com.ss.android.ugc.live",
+        "com.ss.android.ugc.livelite",
+        -> "抖音"
         "com.ss.android.ugc.lifeservices" -> "抖省省"
+        "cn.gov.pbc.dcep" -> "数字人民币"
+        "com.mybank.android.phone" -> "网商银行"
         "com.aliyun.tongyi" -> "通义千问"
         else -> null
     }

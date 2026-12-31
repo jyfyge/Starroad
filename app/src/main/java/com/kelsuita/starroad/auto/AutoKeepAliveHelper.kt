@@ -359,6 +359,7 @@ object AutoKeepAliveHelper {
             if (A11yRuleRepository.isLegacyFallbackEnabled(service)) {
                 pkgs.addAll(fallbackPackages)
             }
+            AutoPackageBridge.expandMonitoredPackages(service, pkgs)
             // Keep SystemUI so pulling down notification shade / control center still dismisses overlay.
             pkgs.add("com.android.systemui")
             pkgs.toTypedArray()

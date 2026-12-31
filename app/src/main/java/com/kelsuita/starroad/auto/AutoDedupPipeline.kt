@@ -22,9 +22,19 @@ object AutoDedupPipeline {
 
     val SHORT_CIRCUIT_PACKAGES: Set<String> = setOf(
         "com.ss.android.ugc.aweme",
+        "com.ss.android.ugc.aweme.lite",
+        "com.ss.android.ugc.live",
+        "com.ss.android.ugc.livelite",
         "com.ss.android.ugc.lifeservices",
         "com.jingdong.app.mall",
+        "com.jd.jrapp",
+        "com.jd.waimai",
         "com.sankuai.meituan",
+        "com.sankuai.meituan.takeoutnew",
+        "com.sankuai.youxuan",
+        "com.dianping.v1",
+        "com.taobao.taobao",
+        "com.tmall.wireless",
     )
 
     /**
