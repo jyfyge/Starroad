@@ -108,6 +108,7 @@ import com.kelsuita.starroad.ui.AccountTypeSelectPage
 import com.kelsuita.starroad.ui.AccountSortPage
 import com.kelsuita.starroad.ui.AccountsPage
 import com.kelsuita.starroad.ui.AssetReportPage
+import com.kelsuita.starroad.ui.AutoDraftBoxPage
 import com.kelsuita.starroad.ui.BookPickerSheet
 import com.kelsuita.starroad.ui.BudgetEditPage
 import com.kelsuita.starroad.ui.BudgetListPage
@@ -311,6 +312,7 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object LocalBackup : StarroadRoute
     @Serializable data object WebDavBackup : StarroadRoute
     @Serializable data object AutoAccounting : StarroadRoute
+    @Serializable data object DraftBox : StarroadRoute
 }
 
 @Composable
@@ -1129,7 +1131,7 @@ internal fun StarroadApp(
                                         onOpenDetailList = { pushRoute(StarroadRoute.DetailList()) },
                                         onOpenReimbursement = { pushRoute(StarroadRoute.Reimbursement) },
                                         onOpenReceivablePayable = { pushRoute(StarroadRoute.ReceivablePayable()) },
-                                        onOpenDrafts = { pushRoute(StarroadRoute.AutoAccounting) },
+                                        onOpenDrafts = { pushRoute(StarroadRoute.DraftBox) },
                                         onOpenShops = { pushRoute(StarroadRoute.ShopManage) },
                                         onOpenBudgetList = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
@@ -1844,6 +1846,13 @@ internal fun StarroadApp(
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onShowNotice = ::showNotice,
                             onCreateForDate = { ms -> pushRoute(StarroadRoute.DetailCreate(initialDateMs = ms)) },
+                        )
+                    }
+
+                    entry<StarroadRoute.DraftBox>(swipeDismiss = swipeDismissDir) {
+                        AutoDraftBoxPage(
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
                         )
                     }
 

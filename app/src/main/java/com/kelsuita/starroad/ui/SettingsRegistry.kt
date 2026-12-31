@@ -422,6 +422,7 @@ internal fun SettingsDetailContent(
             accounts = remember(deps.database) { deps.database.accountDao().observeActiveAccounts() },
             smallCategories = deps.smallCategories,
             shops = deps.shops,
+            onOpenDraftBox = { onNavigate(StarroadRoute.DraftBox) },
             onBack = onBack,
             onShowNotice = deps.onShowNotice,
         )

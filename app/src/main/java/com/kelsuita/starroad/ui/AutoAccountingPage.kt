@@ -102,6 +102,7 @@ internal fun AutoAccountingPage(
     accounts: Flow<List<AccountEntity>>,
     smallCategories: List<CategorySmallEntity>,
     shops: List<ShopEntity>,
+    onOpenDraftBox: (() -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -301,8 +302,12 @@ internal fun AutoAccountingPage(
                                         tr("auto.draft_box_summary", drafts.size)
                                     },
                                     onClick = {
-                                        drafts = AutoDraftManager.loadAll(context)
-                                        showDraftsSheet = true
+                                        if (onOpenDraftBox != null) {
+                                            onOpenDraftBox()
+                                        } else {
+                                            drafts = AutoDraftManager.loadAll(context)
+                                            showDraftsSheet = true
+                                        }
                                     },
                                 )
                                 ArrowPreference(
@@ -658,27 +663,9 @@ internal fun AutoAccountingPage(
         drafts = drafts,
         onOpenDraft = { d ->
             showDraftsSheet = false
-            context.startActivity(
-                Intent(context, AutoConfirmActivity::class.java).apply {
-                    putExtra(AutoConfirmActivity.EXTRA_BOOK_ID, d.bookId)
-                    putExtra(AutoConfirmActivity.EXTRA_DETAIL_TYPE, d.detailType)
-                    putExtra(AutoConfirmActivity.EXTRA_AMOUNT_CENTS, d.amountCents)
-                    putExtra(AutoConfirmActivity.EXTRA_TIME_MS, d.timeMs)
-                    putExtra(AutoConfirmActivity.EXTRA_BIG_ID, d.bigId)
-                    putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, d.smallId)
-                    putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, d.accountId)
-                    putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, d.account2Id)
-                    putExtra(AutoConfirmActivity.EXTRA_TAG_ID, d.tagId)
-                    putExtra(AutoConfirmActivity.EXTRA_SHOP_ID, d.shopId)
-                    putExtra(AutoConfirmActivity.EXTRA_MEMBER_ID, d.memberId)
-                    putExtra(AutoConfirmActivity.EXTRA_BX, d.bx)
-                    putExtra(AutoConfirmActivity.EXTRA_IS_NOT_INCLUDE, d.isNotInclude)
-                    putExtra(AutoConfirmActivity.EXTRA_REMARK, d.remark)
-                    putExtra(AutoConfirmActivity.EXTRA_IMG, d.img)
-                    putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, d.ruleName)
-                    putExtra(AutoConfirmActivity.EXTRA_DRAFT_ID, d.id)
-                },
-            )
+            AutoDraftManager.markRead(context, d.id)
+            drafts = AutoDraftManager.loadAll(context)
+            launchAutoDraftConfirm(context, d)
         },
         onMarkAllRead = {
             AutoDraftManager.markAllRead(context)
@@ -1379,6 +1366,199 @@ private fun VectorLearningSheet(
             )
         }
     }
+}
+
+@Composable
+internal fun AutoDraftBoxPage(
+    onBack: () -> Unit,
+    onShowNotice: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val pageBackground = MiuixTheme.colorScheme.surface
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
+    val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA) }
+    var drafts by remember { mutableStateOf(AutoDraftManager.loadAll(context)) }
+    val hasUnread = drafts.any { !it.isRead }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                drafts = AutoDraftManager.loadAll(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("auto.draft_box"),
+                expandable = true,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
+                navigationIcon = {
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                },
+                actions = {
+                    if (hasUnread) {
+                        TopBarIconButton(
+                            onClick = {
+                                AutoDraftManager.markAllRead(context)
+                                drafts = AutoDraftManager.loadAll(context)
+                            },
+                            icon = iconOk,
+                            contentDescription = tr("auto.draft_mark_read"),
+                        )
+                    }
+                    if (drafts.isNotEmpty()) {
+                        TopBarIconButton(
+                            onClick = {
+                                AutoDraftManager.clear(context)
+                                drafts = emptyList()
+                                onShowNotice(tr("auto.draft_cleared"))
+                            },
+                            icon = iconDelete,
+                            contentDescription = tr("auto.draft_clear"),
+                            tint = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    state = scrollController.listState,
+                    overscrollEffect = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 24.dp + navBarBottomPadding(),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (drafts.isEmpty()) {
+                        item(key = "draft_empty") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(vertical = 32.dp, horizontal = 20.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    ColoredSymbolBadge(
+                                        icon = iconNotes,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
+                                        sizeDp = 44,
+                                        iconSizeDp = 24,
+                                        cornerDp = 12,
+                                    )
+                                    Text(
+                                        text = tr("auto.draft_empty"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "draft_list_card") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                                showDividers = LocalDividerConfig.current.showOtherOption,
+                            ) {
+                                drafts.forEach { d ->
+                                    val typeLabel = when (d.detailType) {
+                                        1 -> tr("detail.type.income")
+                                        2 -> tr("detail.type.transfer")
+                                        3 -> tr("detail.type.borrow")
+                                        else -> tr("detail.type.expense")
+                                    }
+                                    BasicComponent(
+                                        title = (if (!d.isRead) "● " else "") + "$typeLabel ¥${"%.2f".format(d.amountCents / 100.0)}",
+                                        summary = listOf(
+                                            d.remark.ifBlank { d.ruleName },
+                                            dateFmt.format(java.util.Date(d.timeMs)),
+                                        ).filter { it.isNotBlank() }.joinToString(" · "),
+                                        endActions = {
+                                            IconButton(
+                                                onClick = {
+                                                    AutoDraftManager.remove(context, d.id)
+                                                    drafts = AutoDraftManager.loadAll(context)
+                                                },
+                                            ) {
+                                                Icon(
+                                                    imageVector = iconDelete,
+                                                    contentDescription = tr("common.delete"),
+                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            AutoDraftManager.markRead(context, d.id)
+                                            drafts = AutoDraftManager.loadAll(context)
+                                            launchAutoDraftConfirm(context, d)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun launchAutoDraftConfirm(context: android.content.Context, d: AutoDraftEntry) {
+    context.startActivity(
+        Intent(context, AutoConfirmActivity::class.java).apply {
+            putExtra(AutoConfirmActivity.EXTRA_BOOK_ID, d.bookId)
+            putExtra(AutoConfirmActivity.EXTRA_DETAIL_TYPE, d.detailType)
+            putExtra(AutoConfirmActivity.EXTRA_AMOUNT_CENTS, d.amountCents)
+            putExtra(AutoConfirmActivity.EXTRA_TIME_MS, d.timeMs)
+            putExtra(AutoConfirmActivity.EXTRA_BIG_ID, d.bigId)
+            putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, d.smallId)
+            putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, d.accountId)
+            putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, d.account2Id)
+            putExtra(AutoConfirmActivity.EXTRA_TAG_ID, d.tagId)
+            putExtra(AutoConfirmActivity.EXTRA_SHOP_ID, d.shopId)
+            putExtra(AutoConfirmActivity.EXTRA_MEMBER_ID, d.memberId)
+            putExtra(AutoConfirmActivity.EXTRA_BX, d.bx)
+            putExtra(AutoConfirmActivity.EXTRA_IS_NOT_INCLUDE, d.isNotInclude)
+            putExtra(AutoConfirmActivity.EXTRA_REMARK, d.remark)
+            putExtra(AutoConfirmActivity.EXTRA_IMG, d.img)
+            putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, d.ruleName)
+            putExtra(AutoConfirmActivity.EXTRA_DRAFT_ID, d.id)
+        },
+    )
 }
 
 @Composable
