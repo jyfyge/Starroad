@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.kelsuita.starroad.BuildConfig
 import com.kelsuita.starroad.StarroadRoute
@@ -316,21 +318,36 @@ internal fun SettingsDetailContent(
             onBack = onBack,
         )
 
-        StarroadRoute.ThemeSettings -> ThemeSettingsPage(
-            appearance = deps.appearance,
-            displaySettings = deps.displaySettings,
-            dark = deps.dark,
-            monetAvailable = deps.monetAvailable,
-            wideLayout = deps.wideLayout,
-            onUpdateAppearance = deps.onUpdateAppearance,
-            onUpdateDisplay = deps.onUpdateDisplaySettings,
-            onBack = onBack,
-            onOpenCustomFont = { onNavigate(StarroadRoute.CustomFont) },
-            onOpenNavBar = { onNavigate(StarroadRoute.NavBarSettings) },
-            onOpenCustomHome = { onNavigate(StarroadRoute.CustomHome) },
-            onOpenDetailStyle = { onNavigate(StarroadRoute.DetailListStyle) },
-            onOpenDividerSettings = { onNavigate(StarroadRoute.DividerSettings) },
-        )
+        StarroadRoute.ThemeSettings -> {
+            val themeScope = rememberCoroutineScope()
+            ThemeSettingsPage(
+                appearance = deps.appearance,
+                displaySettings = deps.displaySettings,
+                dark = deps.dark,
+                monetAvailable = deps.monetAvailable,
+                wideLayout = deps.wideLayout,
+                bookThemeIndex = deps.currentBook?.theme ?: 0,
+                onClearBookTheme = {
+                    val book = deps.currentBook
+                    if (book != null && book.theme != 0) {
+                        themeScope.launch {
+                            deps.masterDataRepository.updateBook(
+                                book = book.copy(theme = 0),
+                                convertDetailsIfCurrencyChanged = false,
+                            )
+                        }
+                    }
+                },
+                onUpdateAppearance = deps.onUpdateAppearance,
+                onUpdateDisplay = deps.onUpdateDisplaySettings,
+                onBack = onBack,
+                onOpenCustomFont = { onNavigate(StarroadRoute.CustomFont) },
+                onOpenNavBar = { onNavigate(StarroadRoute.NavBarSettings) },
+                onOpenCustomHome = { onNavigate(StarroadRoute.CustomHome) },
+                onOpenDetailStyle = { onNavigate(StarroadRoute.DetailListStyle) },
+                onOpenDividerSettings = { onNavigate(StarroadRoute.DividerSettings) },
+            )
+        }
 
         StarroadRoute.CustomFont -> CustomFontSettingsPage(
             appearance = deps.appearance,

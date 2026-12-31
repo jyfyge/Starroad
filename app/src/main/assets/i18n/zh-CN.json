@@ -695,6 +695,7 @@
   "theme.monet_switch_summary": "按壁纸或指定的关键色推导 Miuix 调色板",
   "theme.custom_seed_only": "按指定的关键色推导 Miuix 调色板（提取系统壁纸取色需 Android 12 及以上）",
   "theme.key_color": "关键色",
+  "theme.key_color_book_override_summary": "当前账本已单独指定主题色，在此修改将切回跟随全局",
   "theme.palette_default": "默认",
   "theme.color_blue": "蓝色",
   "theme.color_green": "绿色",

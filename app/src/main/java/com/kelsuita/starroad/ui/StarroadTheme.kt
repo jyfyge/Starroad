@@ -72,19 +72,25 @@ internal fun StarroadThemeHost(
     val monetSeed = remember(context, monetSeedTick) { monetSeedColor(context) }
     val monetAvailable = monetSeed != null
     val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
-    val bookKeyColorIndex = bookThemeIndex.takeIf { it in 1..KEY_COLOR_VALUES.size } ?: 0
-    val resolvedKeyColorIndex = if (bookKeyColorIndex > 0) bookKeyColorIndex else effectiveKeyColor
+    val bookKeyColorIndex = if (appearance.monetEnabled) {
+        bookThemeIndex.takeIf { it in 1..KEY_COLOR_VALUES.size } ?: 0
+    } else {
+        0
+    }
+    val resolvedKeyColorIndex = if (appearance.monetEnabled) {
+        if (bookKeyColorIndex > 0) bookKeyColorIndex else effectiveKeyColor
+    } else {
+        0
+    }
     val keyColor: Color? = if (resolvedKeyColorIndex in 1..KEY_COLOR_VALUES.size) {
         Color(KEY_COLOR_VALUES[resolvedKeyColorIndex - 1])
     } else {
         null
     }
-    val stockPalette = !appearance.monetEnabled && bookKeyColorIndex == 0
+    val stockPalette = !appearance.monetEnabled
     val colorSchemeMode = when {
-        keyColor != null && (appearance.monetEnabled || bookKeyColorIndex > 0) -> {
-            if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
-        }
         !appearance.monetEnabled -> if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
+        keyColor != null -> if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
         else -> when (appearance.themeMode) {
             1 -> ColorSchemeMode.MonetDark
             2 -> ColorSchemeMode.MonetLight

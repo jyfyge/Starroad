@@ -54,16 +54,17 @@ internal fun ThemeModePicker(
     dark: Boolean,
     monetAvailable: Boolean,
     wide: Boolean,
+    bookThemeIndex: Int = 0,
     onSelectMode: (Int) -> Unit,
 ) {
     val followSystem = appearance.themeMode == 0
     val lightPreviewColors = if (appearance.monetEnabled) {
-        rememberMonetPreviewColors(appearance, monetAvailable, dark = false)
+        rememberMonetPreviewColors(appearance, monetAvailable, dark = false, bookThemeIndex = bookThemeIndex)
     } else {
         null
     }
     val darkPreviewColors = if (appearance.monetEnabled) {
-        rememberMonetPreviewColors(appearance, monetAvailable, dark = true)
+        rememberMonetPreviewColors(appearance, monetAvailable, dark = true, bookThemeIndex = bookThemeIndex)
     } else {
         null
     }
@@ -225,10 +226,13 @@ private fun rememberMonetPreviewColors(
     appearance: Appearance,
     monetAvailable: Boolean,
     dark: Boolean,
+    bookThemeIndex: Int = 0,
 ): Colors {
     val effectiveKeyColor = appearance.withMonet(enabled = true, wallpaperAvailable = monetAvailable).keyColorIndex
-    val keyColor: Color? = if (effectiveKeyColor in 1..KEY_COLOR_VALUES.size) {
-        Color(KEY_COLOR_VALUES[effectiveKeyColor - 1])
+    val bookKeyColorIndex = bookThemeIndex.takeIf { it in 1..KEY_COLOR_VALUES.size } ?: 0
+    val resolvedKeyColorIndex = if (bookKeyColorIndex > 0) bookKeyColorIndex else effectiveKeyColor
+    val keyColor: Color? = if (resolvedKeyColorIndex in 1..KEY_COLOR_VALUES.size) {
+        Color(KEY_COLOR_VALUES[resolvedKeyColorIndex - 1])
     } else {
         null
     }

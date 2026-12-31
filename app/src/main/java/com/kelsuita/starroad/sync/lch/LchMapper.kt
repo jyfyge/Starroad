@@ -526,7 +526,9 @@ object LchMapper {
                 currencyId = remapCurrencyId(r.int("currency")),
                 monthStart = r.int("monthStart"),
                 useCount = r.long("useCount"),
-                theme = r.int("theme"),
+                // Xiaoxing initializes default AccountBookEntity.theme = 1 (legacy Xiaoxing theme ID),
+                // which is incompatible with Starroad's per-book Monet key color index (0 = follow global).
+                theme = 0,
                 sortOrder = r.long("order"),
                 isDeleted = r.boolInt("isDelete"),
                 isHidden = r.boolInt("isHide"),

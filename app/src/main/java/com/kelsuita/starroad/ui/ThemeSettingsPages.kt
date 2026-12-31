@@ -55,6 +55,7 @@ import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.KEY_COLOR_LABELS
+import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.Spec2025SupportedPaletteStyles
 import com.kelsuita.starroad.data.db.BookEntity
@@ -97,6 +98,8 @@ internal fun ThemeSettingsPage(
     dark: Boolean,
     monetAvailable: Boolean,
     wideLayout: Boolean,
+    bookThemeIndex: Int = 0,
+    onClearBookTheme: () -> Unit = {},
     onUpdateAppearance: (Appearance) -> Unit,
     onUpdateDisplay: (DisplaySettings) -> Unit,
     onBack: () -> Unit,
@@ -152,6 +155,7 @@ internal fun ThemeSettingsPage(
                         dark = dark,
                         monetAvailable = monetAvailable,
                         wide = wideLayout,
+                        bookThemeIndex = bookThemeIndex,
                         onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
                     )
 
@@ -173,14 +177,18 @@ internal fun ThemeSettingsPage(
                             ) {
                                 OptionDividerColumn {
                                     val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
+                                    val hasBookThemeOverride = bookThemeIndex in 1..KEY_COLOR_VALUES.size
+                                    val displayedKeyColor = if (hasBookThemeOverride) bookThemeIndex else effectiveKeyColor
                                     AppDropdownPreference(
                                         title = tr("theme.key_color"),
+                                        summary = if (hasBookThemeOverride) tr("theme.key_color_book_override_summary") else null,
                                         modifier = Modifier.preferenceFlashTarget("theme.key_color"),
                                         items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
                                             KEY_COLOR_LABELS.map { tr(it) },
-                                        selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
+                                        selectedIndex = (displayedKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
                                         onSelectedIndexChange = { idx ->
                                             val mapped = if (monetAvailable) idx else idx + 1
+                                            if (hasBookThemeOverride) onClearBookTheme()
                                             onUpdateAppearance(appearance.copy(keyColorIndex = mapped))
                                         },
                                     )
@@ -192,7 +200,7 @@ internal fun ThemeSettingsPage(
                                         onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
                                     )
                                     AnimatedVisibility(
-                                        visible = effectiveKeyColor != 0,
+                                        visible = displayedKeyColor != 0,
                                         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                                         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                                     ) {
