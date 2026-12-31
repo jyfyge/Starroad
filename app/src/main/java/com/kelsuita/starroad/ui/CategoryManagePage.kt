@@ -321,6 +321,11 @@ internal fun CategoryManagePage(
         },
     ) { innerPadding ->
         val navBottom = navBarBottomPadding()
+        val topPad = innerPadding.calculateTopPadding()
+        val migSrc = migrateSource
+        val hasTopBanner = showSearch || migSrc != null
+        val listBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
+        val listTopPad = if (hasTopBanner) 12.dp else topPad + 12.dp
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -331,7 +336,7 @@ internal fun CategoryManagePage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding()),
+                        .then(if (hasTopBanner) Modifier.padding(top = topPad) else Modifier),
                 ) {
                     if (showSearch) {
                         SearchBar(
@@ -350,7 +355,6 @@ internal fun CategoryManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         ) {}
                     }
-                    val migSrc = migrateSource
                     if (migSrc != null) {
                         MasterMigrateBanner(
                             sourceName = migSrc.name,
@@ -358,15 +362,10 @@ internal fun CategoryManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         )
                     }
-                    val listBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(
-                                start = 12.dp,
-                                end = 12.dp,
-                                top = 12.dp,
-                            ),
+                            .padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (showBigPane && searchQuery.isBlank()) {
@@ -376,6 +375,7 @@ internal fun CategoryManagePage(
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
+                                    .padding(top = listTopPad)
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
                                     .squircleClip(14.dp)
                                     .overScrollVertical(),
@@ -472,7 +472,7 @@ internal fun CategoryManagePage(
                                 .fillMaxHeight()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(bottom = listBottomPad),
+                            contentPadding = PaddingValues(top = listTopPad, bottom = listBottomPad),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             val listToDisplay = if (searchQuery.isNotBlank()) searchSmalls else activeSmalls

@@ -257,6 +257,11 @@ internal fun TagManagePage(
         },
     ) { innerPadding ->
         val navBottom = navBarBottomPadding()
+        val topPad = innerPadding.calculateTopPadding()
+        val migSrc = migrateSource
+        val hasTopBanner = showSearch || migSrc != null
+        val tagListBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
+        val listTopPad = if (hasTopBanner) 12.dp else topPad + 12.dp
         Box(
             Modifier
                 .fillMaxSize()
@@ -267,7 +272,7 @@ internal fun TagManagePage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding()),
+                        .then(if (hasTopBanner) Modifier.padding(top = topPad) else Modifier),
                 ) {
                     if (showSearch) {
                         SearchBar(
@@ -286,7 +291,6 @@ internal fun TagManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         ) {}
                     }
-                    val migSrc = migrateSource
                     if (migSrc != null) {
                         MasterMigrateBanner(
                             sourceName = migSrc.name,
@@ -294,15 +298,10 @@ internal fun TagManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         )
                     }
-                    val tagListBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(
-                                start = 12.dp,
-                                end = 12.dp,
-                                top = 12.dp,
-                            ),
+                            .padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (searchQuery.isBlank()) {
@@ -312,6 +311,7 @@ internal fun TagManagePage(
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
+                                    .padding(top = listTopPad)
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
                                     .squircleClip(14.dp)
                                     .overScrollVertical(),
@@ -413,7 +413,7 @@ internal fun TagManagePage(
                                 .fillMaxHeight()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(bottom = tagListBottomPad),
+                            contentPadding = PaddingValues(top = listTopPad, bottom = tagListBottomPad),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             val listToDisplay = if (searchQuery.isNotBlank()) searchTags else activeTags
@@ -1129,6 +1129,11 @@ internal fun ShopManagePage(
         },
     ) { innerPadding ->
         val navBottom = navBarBottomPadding()
+        val topPad = innerPadding.calculateTopPadding()
+        val migSrc = migrateSource
+        val hasTopBanner = showSearch || migSrc != null
+        val shopListBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
+        val listTopPad = if (hasTopBanner) 12.dp else topPad + 12.dp
         Box(
             Modifier
                 .fillMaxSize()
@@ -1139,7 +1144,7 @@ internal fun ShopManagePage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding()),
+                        .then(if (hasTopBanner) Modifier.padding(top = topPad) else Modifier),
                 ) {
                     if (showSearch) {
                         SearchBar(
@@ -1158,7 +1163,6 @@ internal fun ShopManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         ) {}
                     }
-                    val migSrc = migrateSource
                     if (migSrc != null) {
                         MasterMigrateBanner(
                             sourceName = migSrc.name,
@@ -1166,15 +1170,10 @@ internal fun ShopManagePage(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         )
                     }
-                    val shopListBottomPad = (if (batchMode) 112.dp else 16.dp) + if (imeVisible()) 0.dp else navBottom
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(
-                                start = 12.dp,
-                                end = 12.dp,
-                                top = 12.dp,
-                            ),
+                            .padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (searchQuery.isBlank()) {
@@ -1184,6 +1183,7 @@ internal fun ShopManagePage(
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
+                                    .padding(top = listTopPad)
                                     .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
                                     .squircleClip(14.dp)
                                     .overScrollVertical(),
@@ -1285,7 +1285,7 @@ internal fun ShopManagePage(
                                 .fillMaxHeight()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(bottom = shopListBottomPad),
+                            contentPadding = PaddingValues(top = listTopPad, bottom = shopListBottomPad),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             val listToDisplay = if (searchQuery.isNotBlank()) searchShops else activeShops
