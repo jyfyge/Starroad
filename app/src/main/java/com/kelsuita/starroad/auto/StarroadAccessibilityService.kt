@@ -59,6 +59,9 @@ class StarroadAccessibilityService : AccessibilityService() {
     private var currentActivityName: String = ""
 
     @Volatile
+    private var currentActivityPackage: String = ""
+
+    @Volatile
     private var pendingScanFirstEventMs: Long = 0L
 
     @Volatile
@@ -215,6 +218,7 @@ class StarroadAccessibilityService : AccessibilityService() {
                 !cls.startsWith("com.android.internal.")
             ) {
                 currentActivityName = cls
+                currentActivityPackage = pkg
             }
         }
 
@@ -267,14 +271,15 @@ class StarroadAccessibilityService : AccessibilityService() {
             packageManager.getApplicationLabel(info).toString()
         }.getOrDefault(rawPkg)
 
-        val snapshot = A11yRuleEngine.captureSnapshot(root, pkg, appName, currentActivityName)
+        val activeActivity = if (rawPkg == currentActivityPackage) currentActivityName else ""
+        val snapshot = A11yRuleEngine.captureSnapshot(root, pkg, appName, activeActivity)
         if (snapshot.nodes.isEmpty()) return
 
         AutoTrackLogManager.lastSnapshot = snapshot
 
         val now = System.currentTimeMillis()
         if (logEnabled) {
-            val windowKey = "$rawPkg|$currentActivityName"
+            val windowKey = "$rawPkg|$activeActivity"
             val lastLog = windowLogCooldownMap[windowKey] ?: 0L
             if (now - lastLog >= 2_500L) {
                 windowLogCooldownMap[windowKey] = now
@@ -293,7 +298,7 @@ class StarroadAccessibilityService : AccessibilityService() {
         if (!assistantEnabled || !hasRule) return
 
         val rawScreenTexts = snapshot.nodes.map { it.displayText }
-        if (AutoPackageBridge.isIgnoredNonPaymentScreen(pkg, currentActivityName, rawScreenTexts)) {
+        if (AutoPackageBridge.isIgnoredNonPaymentScreen(pkg, activeActivity, rawScreenTexts)) {
             return
         }
 
