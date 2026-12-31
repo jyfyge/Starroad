@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -81,8 +82,6 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.CycleEngine
-import com.kelsuita.starroad.domain.DatePeriods
-import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -295,19 +294,32 @@ internal fun AccountDetailPage(
         }
         return delta
     }
-    val monthRange = remember(monthStart) { DatePeriods.monthRange(System.currentTimeMillis(), monthStart) }
-    val (monthIncomeAccCents, monthExpenseAccCents) = remember(relatedDetails, monthRange, account.id) {
-        var inc = 0L
-        var exp = 0L
-        for (d in relatedDetails) {
-            if (!monthRange.contains(d.timeMs) || d.isPre != 0 || d.isNotInclude != 0) continue
-            if (d.detailType == 4 && d.source != 5) continue
-            val delta = accountDeltaCents(d)
-            if (delta > 0L) inc += delta else if (delta < 0L) exp += -delta
+    val bookNames = remember(books) { books.associate { it.id to it.name } }
+    val runningBalanceByDetailId = remember(relatedDetails, account.id) {
+        val map = HashMap<Long, Long>(relatedDetails.size * 2)
+        var running = 0L
+        for (i in relatedDetails.lastIndex downTo 0) {
+            val d = relatedDetails[i]
+            if (d.isPre == 0) {
+                running += accountDeltaCents(d)
+            }
+            map[d.id] = running
         }
-        inc to exp
+        map
     }
-    val yearMonthGroups = remember(relatedDetails) { DetailFilterEngine.groupByMonth(relatedDetails) }
+    val periodGroups = remember(
+        relatedDetails,
+        account.id,
+        account.type,
+        account.billingDate,
+        account.isInclude,
+        Languages.current,
+    ) {
+        buildAccountPeriodGroups(
+            account = account,
+            relatedDetails = relatedDetails,
+        )
+    }
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val accountNames = rememberAccountNames(allAccounts)
     val selectedSummary = remember(relatedDetails, selectedIds, account.id) {
@@ -1157,35 +1169,7 @@ internal fun AccountDetailPage(
                         }
                     }
 
-                    item(key = "month_sum") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(tr("account.detail.month_summary"), style = MiuixTheme.textStyles.body2)
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text(
-                                        text = "+${Money.format(monthIncomeAccCents, accCode, showSymbol = false, hidden = amountsHidden)}",
-                                        color = incomeColor(),
-                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                    )
-                                    Text(
-                                        text = "-${Money.format(monthExpenseAccCents, accCode, showSymbol = false, hidden = amountsHidden)}",
-                                        color = expenseColor(),
-                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (yearMonthGroups.isEmpty()) {
+                    if (periodGroups.isEmpty()) {
                         item(key = "empty") {
                             Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -1197,62 +1181,222 @@ internal fun AccountDetailPage(
                             }
                         }
                     } else {
-                        items(yearMonthGroups.size, key = { yearMonthGroups[it].key }) { idx ->
-                            val group = yearMonthGroups[idx]
+                        items(periodGroups.size, key = { periodGroups[it].key }) { idx ->
+                            val group = periodGroups[idx]
                             val expanded = expandedGroups[group.key] ?: (idx == 0)
                             val showDetailDividers = LocalDividerConfig.current.showDetail
+                            val useGrouping = dataDisplay.detailStyle.useThousandSeparator
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
                                 showDividers = showDetailDividers,
                             ) {
-                                val (groupAccInc, groupAccExp) = remember(group.items, account.id) {
-                                    var inc = 0L
-                                    var exp = 0L
-                                    for (d in group.items) {
-                                        if (d.isPre != 0 || d.isNotInclude != 0) continue
-                                        if (d.detailType == 4 && d.source != 5) continue
-                                        val delta = accountDeltaCents(d)
-                                        if (delta > 0L) inc += delta else if (delta < 0L) exp += -delta
-                                    }
-                                    inc to exp
-                                }
-                                BasicComponent(
-                                    modifier = Modifier.semantics {
-                                        if (expanded) collapse { expandedGroups[group.key] = false; true }
-                                        else expand { expandedGroups[group.key] = true; true }
-                                    },
-                                    title = tr("detail.list.group_month_label", group.year, group.month ?: 1),
-                                    summary = tr(
-                                        "detail.list.day_summary",
-                                        Money.format(groupAccInc, accCode, showSymbol = false, hidden = amountsHidden),
-                                        Money.format(groupAccExp, accCode, showSymbol = false, hidden = amountsHidden),
-                                    ),
-                                    onClick = { expandedGroups[group.key] = !expanded },
-                                    endActions = {
-                                        MiuixExpandArrow(
-                                            expanded = expanded,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                // Xiaoxing-aligned month/billing-cycle group header (detail_list_group_year)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics {
+                                            if (expanded) collapse { expandedGroups[group.key] = false; true }
+                                            else expand { expandedGroups[group.key] = true; true }
+                                        }
+                                        .clickable { expandedGroups[group.key] = !expanded }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(
+                                        modifier = if (group.secondaryLabel != null) Modifier.widthIn(min = 52.dp) else Modifier,
+                                        horizontalAlignment = if (group.secondaryLabel != null) {
+                                            Alignment.CenterHorizontally
+                                        } else {
+                                            Alignment.Start
+                                        },
+                                    ) {
+                                        Text(
+                                            text = group.primaryLabel,
+                                            style = if (group.secondaryLabel != null) {
+                                                MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.SemiBold)
+                                            } else {
+                                                MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold)
+                                            },
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            maxLines = 1,
                                         )
-                                    },
-                                )
+                                        if (group.secondaryLabel != null) {
+                                            Text(
+                                                text = group.secondaryLabel,
+                                                style = MiuixTheme.textStyles.footnote2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.width(12.dp))
+
+                                    if (account.type != 2) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = tr("account.detail.inflow"),
+                                                    style = MiuixTheme.textStyles.footnote2,
+                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                )
+                                                Text(
+                                                    text = Money.format(
+                                                        group.inflowCents,
+                                                        accCode,
+                                                        showSymbol = false,
+                                                        grouping = useGrouping,
+                                                        hidden = amountsHidden,
+                                                    ),
+                                                    style = MiuixTheme.textStyles.footnote1,
+                                                    color = MiuixTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = tr("account.detail.outflow"),
+                                                    style = MiuixTheme.textStyles.footnote2,
+                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                )
+                                                Text(
+                                                    text = Money.format(
+                                                        group.outflowCents,
+                                                        accCode,
+                                                        showSymbol = false,
+                                                        grouping = useGrouping,
+                                                        hidden = amountsHidden,
+                                                    ),
+                                                    style = MiuixTheme.textStyles.footnote1,
+                                                    color = MiuixTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = Money.format(
+                                                group.netCents,
+                                                accCode,
+                                                showSymbol = false,
+                                                grouping = useGrouping,
+                                                hidden = amountsHidden,
+                                            ),
+                                            style = MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (expanded) {
+                                                MiuixTheme.colorScheme.primary
+                                            } else {
+                                                MiuixTheme.colorScheme.onSurface
+                                            },
+                                            maxLines = 1,
+                                        )
+                                        if (account.type == 2) {
+                                            Text(
+                                                text = tr("account.detail.bill_label"),
+                                                style = MiuixTheme.textStyles.footnote2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    MiuixExpandArrow(
+                                        expanded = expanded,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+
                                 MiuixExpandableContent(expanded = expanded, showDividers = showDetailDividers) {
                                     group.items.forEachIndexed { _, d ->
                                         val isLinked = d.linkId > 0L && d.linkId in validLinkIds
+                                        val delta = accountDeltaCents(d)
+                                        val accountAmtText = if (amountsHidden) {
+                                            Money.MASKED
+                                        } else {
+                                            val prefix = when (d.detailType) {
+                                                0 -> "-"
+                                                1 -> "+"
+                                                2, 3, 4 -> when {
+                                                    delta < 0L -> "-"
+                                                    delta > 0L -> "+"
+                                                    else -> ""
+                                                }
+                                                else -> ""
+                                            }
+                                            val absCents = when (d.detailType) {
+                                                2, 3 -> kotlin.math.abs(delta)
+                                                else -> kotlin.math.abs(d.accountAmountCents)
+                                            }
+                                            prefix + Money.format(
+                                                absCents,
+                                                currencyCode = accCode,
+                                                grouping = useGrouping,
+                                            )
+                                        }
+                                        val runningBal = runningBalanceByDetailId[d.id] ?: 0L
+                                        val balFormatted = Money.format(
+                                            runningBal,
+                                            accCode,
+                                            showSymbol = false,
+                                            grouping = useGrouping,
+                                            hidden = amountsHidden,
+                                        )
+                                        val itemBalanceText = tr("account.detail.item_balance", balFormatted)
+                                        val rightLabel = if (reconcileMode) {
+                                            if (d.id in reconciledIds) {
+                                                tr("account.detail.reconciled_item", itemBalanceText)
+                                            } else {
+                                                tr("account.detail.unreconciled_item", itemBalanceText)
+                                            }
+                                        } else {
+                                            itemBalanceText
+                                        }
+                                        val inlineFlow = if (d.detailType in 2..3) {
+                                            val a1 = accountNames[d.accountId] ?: account.name
+                                            val a2 = accountNames[d.account2Id]
+                                            if (!a2.isNullOrBlank()) "$a1 → $a2" else a1
+                                        } else {
+                                            null
+                                        }
+                                        val bookPrefix = if (d.bookId != currentBookId) {
+                                            bookNames[d.bookId]?.let { name ->
+                                                if (name.length > 5) "${name.take(5)}…" else name
+                                            }
+                                        } else {
+                                            null
+                                        }
                                         DetailListRow(
                                             detail = d,
                                             accountName = accountNames[d.accountId] ?: account.name,
                                             account2Name = accountNames[d.account2Id],
-                                            accountRightText = if (reconcileMode) {
-                                                if (d.id in reconciledIds) {
-                                                    tr("account.detail.reconciled_item", account.name)
-                                                } else {
-                                                    tr("account.detail.unreconciled_item", account.name)
-                                                }
-                                            } else {
-                                                null
-                                            },
+                                            accountRightText = rightLabel,
+                                            inlineAccountFlow = inlineFlow,
+                                            alwaysShowRightAccount = true,
+                                            amountOverrideText = accountAmtText,
+                                            hideRawStrikethrough = d.currencyId != account.currencyId ||
+                                                (d.refundAmountCents > 0L && d.preferentialAmountCents <= 0L),
+                                            bookPrefix = bookPrefix,
                                             memberNames = memberNames,
                                             currencyCode = currencies[d.currencyId]?.code ?: accCode,
                                             amountsHidden = amountsHidden,
@@ -1882,4 +2026,146 @@ internal fun BalanceTrendLineChart(
             chart.invalidate()
         },
     )
+}
+
+private data class AccountPeriodGroup(
+    val key: String,
+    val primaryLabel: String,
+    val secondaryLabel: String?,
+    val items: List<DetailEntity>,
+    val inflowCents: Long,
+    val outflowCents: Long,
+    val netCents: Long,
+)
+
+private fun buildAccountPeriodGroups(
+    account: AccountEntity,
+    relatedDetails: List<DetailEntity>,
+): List<AccountPeriodGroup> {
+    if (relatedDetails.isEmpty()) return emptyList()
+    val zone = ZoneId.systemDefault()
+    val currentYear = LocalDate.now(zone).year
+    val useCreditCycle = account.type == 2 && account.billingDate in 1..31
+    val detailById = relatedDetails.associateBy { it.id }
+
+    fun formatCycleBound(date: LocalDate): String {
+        val mm = date.monthValue.toString().padStart(2, '0')
+        val dd = date.dayOfMonth.toString().padStart(2, '0')
+        return if (date.year == currentYear) {
+            "$mm.$dd"
+        } else {
+            val yy = (date.year % 100).toString().padStart(2, '0')
+            "$yy.$mm.$dd"
+        }
+    }
+
+    data class PeriodMeta(
+        val key: String,
+        val primaryLabel: String,
+        val secondaryLabel: String?,
+        val startMs: Long,
+    )
+
+    fun periodFor(detail: DetailEntity): PeriodMeta {
+        val localDate = Instant.ofEpochMilli(detail.timeMs).atZone(zone).toLocalDate()
+        if (useCreditCycle) {
+            val billDay = account.billingDate
+            val (startDate, endDate) = if (account.isInclude != 0) {
+                val startYm = if (localDate.dayOfMonth < billDay) {
+                    YearMonth.from(localDate).minusMonths(1)
+                } else {
+                    YearMonth.from(localDate)
+                }
+                val s = startYm.atDay(minOf(billDay, startYm.lengthOfMonth()))
+                val nextYm = startYm.plusMonths(1)
+                val e = nextYm.atDay(minOf(billDay, nextYm.lengthOfMonth())).minusDays(1)
+                s to e
+            } else {
+                val endYm = if (localDate.dayOfMonth > billDay) {
+                    YearMonth.from(localDate).plusMonths(1)
+                } else {
+                    YearMonth.from(localDate)
+                }
+                val e = endYm.atDay(minOf(billDay, endYm.lengthOfMonth()))
+                val prevYm = endYm.minusMonths(1)
+                val s = prevYm.atDay(minOf(billDay, prevYm.lengthOfMonth())).plusDays(1)
+                s to e
+            }
+            val startMs = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
+            return PeriodMeta(
+                key = "${startDate}_${endDate}",
+                primaryLabel = "${formatCycleBound(startDate)} - ${formatCycleBound(endDate)}",
+                secondaryLabel = null,
+                startMs = startMs,
+            )
+        } else {
+            val ym = YearMonth.from(localDate)
+            return PeriodMeta(
+                key = "${ym.year}-${ym.monthValue.toString().padStart(2, '0')}",
+                primaryLabel = tr("account.detail.month_short", ym.monthValue),
+                secondaryLabel = tr("account.detail.year_short", ym.year),
+                startMs = ym.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+            )
+        }
+    }
+
+    val grouped = LinkedHashMap<String, Pair<PeriodMeta, MutableList<DetailEntity>>>()
+    for (d in relatedDetails) {
+        val meta = periodFor(d)
+        val bucket = grouped.getOrPut(meta.key) { meta to ArrayList() }
+        bucket.second.add(d)
+    }
+
+    return grouped.values.map { (meta, items) ->
+        var inflow = 0L
+        var outflow = 0L
+        var sysAdjust = 0L
+        var sameCycleRefund = 0L
+        for (d in items) {
+            if (d.isPre != 0) continue
+            when (d.detailType) {
+                1 -> if (d.accountId == account.id) inflow += d.accountAmountCents
+                0 -> if (d.accountId == account.id) outflow += d.accountAmountCents
+                2, 3 -> {
+                    if (d.accountId == account.id) outflow += d.accountAmountCents
+                    if (d.account2Id == account.id) inflow += d.accountAmount2Cents
+                }
+                4 -> if (d.accountId == account.id) {
+                    val amt = d.accountAmountCents
+                    val isRefund = d.source == 5 || d.smallTypeName == "退款"
+                    if (isRefund) {
+                        if (amt > 0L) {
+                            inflow += amt
+                            if (account.type == 2 && d.cycleId > 0L) {
+                                val orig = detailById[d.cycleId]
+                                if (orig != null && orig.accountId == d.accountId && orig.timeMs >= meta.startMs) {
+                                    sameCycleRefund += amt
+                                }
+                            }
+                        } else if (amt < 0L) {
+                            outflow += -amt
+                        }
+                    } else if (d.smallTypeName == "账单分期" && amt < 0L) {
+                        outflow += -amt
+                    } else {
+                        sysAdjust += amt
+                    }
+                }
+            }
+        }
+        val net = if (account.type == 2) {
+            outflow - sameCycleRefund
+        } else {
+            (inflow - outflow) + sysAdjust
+        }
+        AccountPeriodGroup(
+            key = meta.key,
+            primaryLabel = meta.primaryLabel,
+            secondaryLabel = meta.secondaryLabel,
+            items = items,
+            inflowCents = inflow,
+            outflowCents = outflow,
+            netCents = net,
+        )
+    }
 }

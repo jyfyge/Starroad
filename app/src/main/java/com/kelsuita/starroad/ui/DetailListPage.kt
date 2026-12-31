@@ -886,6 +886,10 @@ internal fun DetailListRow(
     accountName: String?,
     account2Name: String? = null,
     accountRightText: String? = null,
+    inlineAccountFlow: String? = null,
+    alwaysShowRightAccount: Boolean = false,
+    amountOverrideText: String? = null,
+    hideRawStrikethrough: Boolean = false,
     bookPrefix: String? = null,
     memberNames: Map<Long, String> = emptyMap(),
     currencyCode: String,
@@ -959,17 +963,18 @@ internal fun DetailListRow(
         else detail.tagName.split(",", "、").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
 
-    // Line 2 left: time · member · shop [· inline remark when !remarkSingleLine] (Xiaoxing tv_date)
+    // Line 2 left: time · member · shop [· account flow on account detail] [· inline remark when !remarkSingleLine] (Xiaoxing tv_date)
     val leftMeta = buildList {
         if (dataDisplay.showRecordTime && rowTimeText.isNotEmpty()) add(rowTimeText)
         if (resolvedMembers.isNotEmpty()) add(resolvedMembers.joinToString("、"))
         if (style.showShop && !detail.shopName.isNullOrBlank()) add(detail.shopName)
+        if (style.showAccount && !inlineAccountFlow.isNullOrBlank()) add(inlineAccountFlow)
         if (!style.remarkSingleLine && remarkText != null) add(remarkText)
     }.joinToString(" · ")
 
     // Line 2 right: account name / transfer "A → B" / custom right label (Xiaoxing tv_account)
     val rightAccount = when {
-        !style.showAccount -> null
+        !alwaysShowRightAccount && !style.showAccount -> null
         !accountRightText.isNullOrBlank() -> accountRightText
         detail.detailType == 2 && !accountName.isNullOrBlank() && !account2Name.isNullOrBlank() ->
             "$accountName → $account2Name"
@@ -998,8 +1003,8 @@ internal fun DetailListRow(
         abs(detail.amountCents)
     }
     val rawCents = abs(detail.amountCents) + if (hasPreferential) detail.preferentialAmountCents else 0L
-    val showRawStrikethrough = !amountsHidden && (hasPreferential || hasRefund) && rawCents > netCents
-    val amtText = if (amountsHidden) {
+    val showRawStrikethrough = !hideRawStrikethrough && !amountsHidden && (hasPreferential || hasRefund) && rawCents > netCents
+    val amtText = amountOverrideText ?: if (amountsHidden) {
         Money.MASKED
     } else {
         sign + Money.format(
