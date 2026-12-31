@@ -180,11 +180,11 @@ class BgeEmbedder private constructor(private val appContext: Context) {
             if (!tok.isLoaded) return false
             val modelFile = prepareModelFile()
             val e = OrtEnvironment.getEnvironment().also { env = it }
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(maxOf(1, minOf(2, Runtime.getRuntime().availableProcessors() / 2)))
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            session = OrtSession.SessionOptions().use { opts ->
+                opts.setIntraOpNumThreads(maxOf(1, minOf(2, Runtime.getRuntime().availableProcessors() / 2)))
+                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                e.createSession(modelFile.absolutePath, opts)
             }
-            session = e.createSession(modelFile.absolutePath, opts)
             isReady = true
             VectorConfig.setModelReady(appContext, true)
             true
