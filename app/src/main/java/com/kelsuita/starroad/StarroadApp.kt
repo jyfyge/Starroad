@@ -462,9 +462,14 @@ internal fun StarroadApp(
     var unreadDraftCount by remember { mutableIntStateOf(0) }
     var showA11yStoppedDialog by remember { mutableStateOf(false) }
     var lastA11yPromptMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(resumeTick, backStack.size, appLocked) {
+    LaunchedEffect(resumeTick, backStack.size) {
         unreadDraftCount = com.kelsuita.starroad.auto.AutoDraftManager.unreadCount(context)
+    }
+    LaunchedEffect(resumeTick, appLocked) {
+        val currentTop = backStack.lastOrNull() as? StarroadRoute
+        val onAutoSettings = currentTop == StarroadRoute.AutoAccounting || currentTop == StarroadRoute.AutoKeepAliveGuide
         if (!appLocked &&
+            !onAutoSettings &&
             com.kelsuita.starroad.auto.AutoTrackConfig.isEnabled(context) &&
             com.kelsuita.starroad.auto.AutoTrackConfig.isStartupA11yCheckEnabled(context) &&
             !com.kelsuita.starroad.auto.AutoTrackConfig.isAccessibilityServiceEnabled(context)
