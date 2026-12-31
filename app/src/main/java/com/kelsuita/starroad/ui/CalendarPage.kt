@@ -1,8 +1,14 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +31,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,18 +185,40 @@ internal fun CalendarPage(
         List(7) { i -> base[(offset + i) % 7] }
     }
 
+    val goPrevMonth: () -> Unit = {
+        val nextMonth = currentMonth.minusMonths(1)
+        currentMonth = nextMonth
+        selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
+    }
+    val goNextMonth: () -> Unit = {
+        val nextMonth = currentMonth.plusMonths(1)
+        currentMonth = nextMonth
+        selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
+    }
+    val latestPrevMonth by rememberUpdatedState(goPrevMonth)
+    val latestNextMonth by rememberUpdatedState(goNextMonth)
+    val monthSwipeModifier = Modifier.pointerInput(Unit) {
+        var dragTotal = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dragTotal = 0f },
+            onHorizontalDrag = { _, dragAmount -> dragTotal += dragAmount },
+            onDragEnd = {
+                if (dragTotal > 48f) latestPrevMonth()
+                else if (dragTotal < -48f) latestNextMonth()
+            },
+        )
+    }
+
     val gridCard: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(monthSwipeModifier),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = {
-                    val nextMonth = currentMonth.minusMonths(1)
-                    currentMonth = nextMonth
-                    selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
-                }) {
+                IconButton(onClick = goPrevMonth) {
                     Icon(iconBack, tr("detail.calendar.prev_month"), tint = MiuixTheme.colorScheme.onSurface)
                 }
                 Row(
@@ -207,11 +239,7 @@ internal fun CalendarPage(
                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                     )
                 }
-                IconButton(onClick = {
-                    val nextMonth = currentMonth.plusMonths(1)
-                    currentMonth = nextMonth
-                    selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
-                }) {
+                IconButton(onClick = goNextMonth) {
                     Icon(iconChevronForward, tr("detail.calendar.next_month"), tint = MiuixTheme.colorScheme.onSurface)
                 }
             }
@@ -244,7 +272,9 @@ internal fun CalendarPage(
                 }
             }
             Card(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    .then(monthSwipeModifier),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
             ) {
@@ -436,16 +466,6 @@ internal fun CalendarPage(
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
-                actions = {
-                    TopBarIconButton(
-                        onClick = {
-                            currentMonth = YearMonth.from(today)
-                            selectedDate = today
-                        },
-                        icon = iconDate,
-                        contentDescription = tr("common.today"),
-                    )
-                },
                 showAlternateButtons = batchState.selectionMode,
                 alternateNavigationIcon = {
                     TopBarIconButton(
@@ -464,14 +484,41 @@ internal fun CalendarPage(
             )
         },
         floatingActionButton = {
+            val showJumpToday = selectedDate != today || currentMonth != YearMonth.from(today)
             DetailBatchFabReveal(visible = !batchState.selectionMode) {
-                FloatingActionButton(
-                    onClick = {
-                        onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
-                    },
+                Row(
                     modifier = Modifier.fabSafePadding(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
+                    AnimatedVisibility(
+                        visible = showJumpToday,
+                        enter = scaleIn() + fadeIn(),
+                        exit = scaleOut() + fadeOut(),
+                    ) {
+                        val todayDesc = tr("common.today")
+                        FloatingActionButton(
+                            onClick = {
+                                currentMonth = YearMonth.from(today)
+                                selectedDate = today
+                            },
+                            containerColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.semantics { contentDescription = todayDesc },
+                        ) {
+                            Text(
+                                text = tr("detail.calendar.today_short"),
+                                style = MiuixTheme.textStyles.headline1.copy(fontWeight = FontWeight.Bold),
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    FloatingActionButton(
+                        onClick = {
+                            onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
+                        },
+                    ) {
+                        Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
+                    }
                 }
             }
         },

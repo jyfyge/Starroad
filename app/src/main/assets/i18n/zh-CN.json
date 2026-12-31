@@ -2326,5 +2326,6 @@
   "picker.tag.confirm_count": "确定（%1$d）",
   "picker.tag.empty": "暂无标签",
   "picker.tag.search_empty": "没有匹配的标签",
-  "detail.search.filter_count": "筛选 (%1$d)"
+  "detail.search.filter_count": "筛选 (%1$d)",
+  "detail.calendar.today_short": "今"
 }
