@@ -329,6 +329,7 @@ class MainActivity : ComponentActivity() {
             if (settings.enabled && settings.persistUnlocked && !appLocked) {
                 prefs.setAppLockBackgroundAt(now)
             }
+            com.kelsuita.starroad.auto.vector.BgeEmbedder.releaseIfLoadedAsync(120_000L)
         }
         super.onPause()
     }

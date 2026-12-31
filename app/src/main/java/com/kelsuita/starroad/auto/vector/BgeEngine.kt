@@ -134,6 +134,9 @@ class BgeEmbedder private constructor(private val appContext: Context) {
     var isReady: Boolean = false
         private set
 
+    @Volatile
+    private var lastUsedAt: Long = 0L
+
     private val exec = Executors.newSingleThreadExecutor { r ->
         Thread(r, "bge-embed").apply { isDaemon = true }
     }
@@ -213,6 +216,7 @@ class BgeEmbedder private constructor(private val appContext: Context) {
 
     @Synchronized
     fun embedSync(text: String): FloatArray? {
+        lastUsedAt = System.currentTimeMillis()
         if (!isReady && !ensureLoaded()) return null
         val tok = tokenizer ?: return null
         val e = env ?: return null
@@ -254,6 +258,28 @@ class BgeEmbedder private constructor(private val appContext: Context) {
         }
     }
 
+    /**
+     * Ported from upstream Tally (`83f56b3`): releases idle OrtSession on the inference thread
+     * to reclaim ~40-70MB native memory; reloaded lazily on next embed call.
+     */
+    fun releaseSessionAsync(minIdleMs: Long) {
+        if (!isReady) return
+        try {
+            exec.execute { releaseSessionIfIdle(minIdleMs) }
+        } catch (_: Throwable) {
+        }
+    }
+
+    @Synchronized
+    private fun releaseSessionIfIdle(minIdleMs: Long) {
+        if (!isReady || session == null) return
+        val idle = System.currentTimeMillis() - lastUsedAt
+        if (minIdleMs > 0L && lastUsedAt > 0L && idle < minIdleMs) return
+        runCatching { session?.close() }
+        session = null
+        isReady = false
+    }
+
     companion object {
         @Volatile
         private var instance: BgeEmbedder? = null
@@ -262,5 +288,11 @@ class BgeEmbedder private constructor(private val appContext: Context) {
             instance ?: synchronized(this) {
                 instance ?: BgeEmbedder(context.applicationContext).also { instance = it }
             }
+
+        fun releaseIfLoadedAsync(minIdleMs: Long = 120_000L) {
+            val inst = instance ?: return
+            if (!inst.isReady) return
+            inst.releaseSessionAsync(minIdleMs)
+        }
     }
 }
