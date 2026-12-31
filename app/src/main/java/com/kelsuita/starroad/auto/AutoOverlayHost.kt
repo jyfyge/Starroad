@@ -37,8 +37,11 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import android.content.Intent
+import com.kelsuita.starroad.MainActivity
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.sync.ReminderNotifications
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.LocalOverlaySheetNoDim
 import com.kelsuita.starroad.ui.StarroadThemeHost
@@ -55,6 +58,8 @@ internal data class AutoConfirmPayload(
     val accountId: Long,
     val account2Id: Long,
     val tagId: Long = 0L,
+    val tagIds: List<Long> = emptyList(),
+    val channelTagId: Long = 0L,
     val shopId: Long = 0L,
     val memberId: Long = 0L,
     val bx: Int = 0,
@@ -62,7 +67,13 @@ internal data class AutoConfirmPayload(
     val remark: String,
     val ruleName: String,
     val existingDetailId: Long = 0L,
-)
+    val duplicateReason: String = "",
+) {
+    val effectiveTagIds: List<Long>
+        get() = tagIds.filter { it > 0L }.distinct().ifEmpty {
+            if (tagId > 0L) listOf(tagId) else emptyList()
+        }
+}
 
 /**
  * Displays Starroad's Miuix [AutoConfirmSheetHost] inside a native Android [Dialog] with
@@ -196,6 +207,8 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                 initAccountId = payload.accountId,
                                                 initAccount2Id = payload.account2Id,
                                                 initTagId = payload.tagId,
+                                                initTagIds = payload.effectiveTagIds,
+                                                channelTagId = payload.channelTagId,
                                                 initShopId = payload.shopId,
                                                 initMemberId = payload.memberId,
                                                 initBx = payload.bx,
@@ -203,6 +216,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                 initRemark = payload.remark,
                                                 ruleName = payload.ruleName,
                                                 existingDetailId = payload.existingDetailId,
+                                                duplicateReason = payload.duplicateReason,
                                                 enableCollapseBar = true,
                                                 outsideTouchSignal = outsideTouchSignal.intValue,
                                                 externalCloseSignal = backCloseSignal.intValue,
@@ -212,6 +226,14 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                             applyWindowMode(collapsed)
                                                         }
                                                     }
+                                                },
+                                                onOpenDetailInApp = { detailId ->
+                                                    dismiss(onDismissed)
+                                                    val intent = Intent(serviceContext, MainActivity::class.java).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                                        putExtra(ReminderNotifications.EXTRA_OPEN_ROUTE, "detail_edit:$detailId")
+                                                    }
+                                                    runCatching { serviceContext.startActivity(intent) }
                                                 },
                                                 onClose = { dismiss(onDismissed) },
                                                 onSaved = { msg ->

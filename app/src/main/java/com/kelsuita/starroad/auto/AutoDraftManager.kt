@@ -16,17 +16,31 @@ data class AutoDraftEntry(
     val smallId: Long,
     val accountId: Long,
     val account2Id: Long,
-    val tagId: Long,
+    val tagId: Long = 0L,
+    val tagIds: List<Long> = emptyList(),
     val shopId: Long,
     val memberId: Long,
     val bx: Int,
     val isNotInclude: Boolean,
+    val isReimbursement: Boolean = false,
+    val isPre: Boolean = false,
+    val currencyId: Int = 0,
+    val preferentialCents: Long = 0L,
+    val handlingFeeCents: Long = 0L,
+    val outIncludeHandlingFee: Boolean = true,
+    val interestCents: Long = 0L,
+    val borrowDateMs: Long = 0L,
     val remark: String,
     val ruleName: String,
     val img: String = "",
     val isRead: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-)
+) {
+    val effectiveTagIds: List<Long>
+        get() = tagIds.filter { it > 0L }.distinct().ifEmpty {
+            if (tagId > 0L) listOf(tagId) else emptyList()
+        }
+}
 
 /**
  * Lightweight persistent draft box for auto-accounting overlay ("记为草稿").
@@ -43,6 +57,17 @@ object AutoDraftManager {
         buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
+                val legacyTagId = o.optLong("tagId", 0L)
+                val parsedTagIds = buildList {
+                    val tArr = o.optJSONArray("tagIds")
+                    if (tArr != null) {
+                        for (j in 0 until tArr.length()) {
+                            val tid = tArr.optLong(j, 0L)
+                            if (tid > 0L) add(tid)
+                        }
+                    }
+                    if (isEmpty() && legacyTagId > 0L) add(legacyTagId)
+                }.distinct()
                 add(
                     AutoDraftEntry(
                         id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
@@ -54,11 +79,20 @@ object AutoDraftManager {
                         smallId = o.optLong("smallId", 0L),
                         accountId = o.optLong("accountId", 0L),
                         account2Id = o.optLong("account2Id", 0L),
-                        tagId = o.optLong("tagId", 0L),
+                        tagId = parsedTagIds.firstOrNull() ?: legacyTagId,
+                        tagIds = parsedTagIds,
                         shopId = o.optLong("shopId", 0L),
                         memberId = o.optLong("memberId", 0L),
                         bx = o.optInt("bx", 0),
                         isNotInclude = o.optBoolean("isNotInclude", false),
+                        isReimbursement = o.optBoolean("isReimbursement", false),
+                        isPre = o.optBoolean("isPre", false),
+                        currencyId = o.optInt("currencyId", 0),
+                        preferentialCents = o.optLong("preferentialCents", 0L),
+                        handlingFeeCents = o.optLong("handlingFeeCents", 0L),
+                        outIncludeHandlingFee = o.optBoolean("outIncludeHandlingFee", true),
+                        interestCents = o.optLong("interestCents", 0L),
+                        borrowDateMs = o.optLong("borrowDateMs", 0L),
                         remark = o.optString("remark"),
                         ruleName = o.optString("ruleName"),
                         img = o.optString("img"),
@@ -114,11 +148,21 @@ object AutoDraftManager {
                     put("smallId", d.smallId)
                     put("accountId", d.accountId)
                     put("account2Id", d.account2Id)
-                    put("tagId", d.tagId)
+                    val effTags = d.effectiveTagIds
+                    put("tagId", effTags.firstOrNull() ?: 0L)
+                    put("tagIds", JSONArray().apply { effTags.forEach { put(it) } })
                     put("shopId", d.shopId)
                     put("memberId", d.memberId)
                     put("bx", d.bx)
                     put("isNotInclude", d.isNotInclude)
+                    put("isReimbursement", d.isReimbursement)
+                    put("isPre", d.isPre)
+                    put("currencyId", d.currencyId)
+                    put("preferentialCents", d.preferentialCents)
+                    put("handlingFeeCents", d.handlingFeeCents)
+                    put("outIncludeHandlingFee", d.outIncludeHandlingFee)
+                    put("interestCents", d.interestCents)
+                    put("borrowDateMs", d.borrowDateMs)
                     put("remark", d.remark)
                     put("ruleName", d.ruleName)
                     put("img", d.img)

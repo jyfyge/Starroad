@@ -23,8 +23,15 @@ data class AutoMemoryRecord(
     val shopId: Long = 0L,
     val memberId: Long = 0L,
     val tagId: Long = 0L,
+    val tagIds: List<Long> = emptyList(),
+    val remarks: List<String> = emptyList(),
     val updatedAt: Long = System.currentTimeMillis(),
-)
+) {
+    val effectiveTagIds: List<Long>
+        get() = tagIds.filter { it > 0L }.distinct().ifEmpty {
+            if (tagId > 0L) listOf(tagId) else emptyList()
+        }
+}
 
 /**
  * Persistent Xiaoxing-style merchant/text memory mapping for auto-accounting
@@ -56,6 +63,26 @@ object AutoMemoryStore {
                 val o = arr.optJSONObject(i) ?: continue
                 val key = o.optString("key").trim()
                 if (key.isEmpty()) continue
+                val legacyTagId = o.optLong("tagId", 0L)
+                val parsedTagIds = buildList {
+                    val tArr = o.optJSONArray("tagIds")
+                    if (tArr != null) {
+                        for (j in 0 until tArr.length()) {
+                            val tid = tArr.optLong(j, 0L)
+                            if (tid > 0L) add(tid)
+                        }
+                    }
+                    if (isEmpty() && legacyTagId > 0L) add(legacyTagId)
+                }.distinct()
+                val parsedRemarks = buildList {
+                    val rArr = o.optJSONArray("remarks")
+                    if (rArr != null) {
+                        for (j in 0 until rArr.length()) {
+                            val r = rArr.optString(j).trim()
+                            if (r.isNotEmpty()) add(r)
+                        }
+                    }
+                }.distinct().take(5)
                 add(
                     AutoMemoryRecord(
                         key = key,
@@ -69,7 +96,9 @@ object AutoMemoryStore {
                         accountId = o.optLong("accountId", 0L),
                         shopId = o.optLong("shopId", 0L),
                         memberId = o.optLong("memberId", 0L),
-                        tagId = o.optLong("tagId", 0L),
+                        tagId = parsedTagIds.firstOrNull() ?: legacyTagId,
+                        tagIds = parsedTagIds,
+                        remarks = parsedRemarks,
                         updatedAt = o.optLong("updatedAt", 0L),
                     ),
                 )
@@ -77,10 +106,29 @@ object AutoMemoryStore {
         }
     }
 
-    fun find(ctx: Context, rawText: String, detailType: Int): AutoMemoryRecord? {
+    fun find(ctx: Context, rawText: String, detailType: Int, bookId: Long? = null): AutoMemoryRecord? {
         val key = normalizeKey(rawText)
         if (key.length < 2) return null
-        return loadAll(ctx).firstOrNull { it.key == key && it.detailType == detailType }
+        val all = loadAll(ctx)
+        if (bookId != null && bookId > 0L) {
+            all.firstOrNull { it.key == key && it.detailType == detailType && it.bookId == bookId }?.let { return it }
+        }
+        return all.firstOrNull { it.key == key && it.detailType == detailType }
+    }
+
+    /** Returns up to 5 recent remarks previously entered for this merchant, followed by global remarks. */
+    fun loadMerchantRemarks(ctx: Context, merchantText: String): List<String> {
+        val key = normalizeKey(merchantText)
+        val merchantHistory = if (key.length >= 2) {
+            loadAll(ctx)
+                .filter { it.key == key }
+                .flatMap { it.remarks }
+                .distinct()
+                .take(5)
+        } else {
+            emptyList()
+        }
+        return (merchantHistory + loadHistoryRemarks(ctx)).distinct().take(12)
     }
 
     /**
@@ -101,21 +149,35 @@ object AutoMemoryStore {
         accountId: Long,
         shopId: Long,
         memberId: Long,
-        tagId: Long,
+        tagId: Long = 0L,
+        tagIds: List<Long> = emptyList(),
+        excludedChannelTagId: Long = 0L,
+        merchantKeyText: String = rawText,
         userChangedCategory: Boolean,
         detailId: Long = 0L,
     ) {
-        val key = normalizeKey(rawText)
+        val cleanTagIds = tagIds.ifEmpty { if (tagId > 0L) listOf(tagId) else emptyList() }
+            .filter { it > 0L && it != excludedChannelTagId }
+            .distinct()
+        val key = normalizeKey(merchantKeyText.ifBlank { rawText })
+        val trimmedRemark = rawText.trim().take(64)
         if (key.length >= 2) {
             synchronized(lock) {
-                val list = loadAll(ctx)
-                    .filterNot { it.key == key && it.detailType == detailType }
+                val all = loadAll(ctx)
+                val prev = all.firstOrNull { it.key == key && it.detailType == detailType && it.bookId == bookId }
+                    ?: all.firstOrNull { it.key == key && it.detailType == detailType }
+                val nextRemarks = buildList {
+                    if (trimmedRemark.length >= 2) add(trimmedRemark)
+                    prev?.remarks?.forEach { if (it != trimmedRemark) add(it) }
+                }.take(5)
+                val list = all
+                    .filterNot { it.key == key && it.detailType == detailType && (it.bookId == bookId || it.bookId == 0L) }
                     .toMutableList()
                 list.add(
                     0,
                     AutoMemoryRecord(
                         key = key,
-                        rawText = rawText.trim().take(128),
+                        rawText = merchantKeyText.ifBlank { rawText }.trim().take(128),
                         detailType = detailType,
                         bookId = bookId,
                         bigId = bigId,
@@ -125,7 +187,9 @@ object AutoMemoryStore {
                         accountId = accountId,
                         shopId = shopId,
                         memberId = memberId,
-                        tagId = tagId,
+                        tagId = cleanTagIds.firstOrNull() ?: 0L,
+                        tagIds = cleanTagIds,
+                        remarks = nextRemarks,
                         updatedAt = System.currentTimeMillis(),
                     ),
                 )
@@ -222,7 +286,10 @@ object AutoMemoryStore {
                     put("accountId", r.accountId)
                     put("shopId", r.shopId)
                     put("memberId", r.memberId)
-                    put("tagId", r.tagId)
+                    val effTags = r.effectiveTagIds
+                    put("tagId", effTags.firstOrNull() ?: 0L)
+                    put("tagIds", JSONArray().apply { effTags.forEach { put(it) } })
+                    put("remarks", JSONArray().apply { r.remarks.forEach { put(it) } })
                     put("updatedAt", r.updatedAt)
                 },
             )

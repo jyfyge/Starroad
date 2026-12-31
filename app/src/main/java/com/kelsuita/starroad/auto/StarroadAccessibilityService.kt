@@ -18,6 +18,7 @@ import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.domain.DetailForm
@@ -217,8 +218,9 @@ class StarroadAccessibilityService : AccessibilityService() {
             }
         }
 
-        val isSupportedTarget = A11yRuleRepository.hasEnabledRuleForPackage(this, pkg) ||
-            pkg in SUPPORTED_FALLBACK_PACKAGES
+        val normalizedPkg = AutoPackageBridge.normalizePackage(this, pkg)
+        val isSupportedTarget = A11yRuleRepository.hasEnabledRuleForPackage(this, normalizedPkg) ||
+            normalizedPkg in SUPPORTED_FALLBACK_PACKAGES
         if (!logEnabled && !isSupportedTarget) {
             return
         }
@@ -250,8 +252,9 @@ class StarroadAccessibilityService : AccessibilityService() {
             }?.root
             ?: return
 
-        val pkg = root.packageName?.toString().orEmpty()
-        if (pkg.isEmpty() || pkg == packageName) return
+        val rawPkg = root.packageName?.toString().orEmpty()
+        if (rawPkg.isEmpty() || rawPkg == packageName) return
+        val pkg = AutoPackageBridge.normalizePackage(this, rawPkg)
 
         val hasRule = assistantEnabled && (
             A11yRuleRepository.hasEnabledRuleForPackage(this, pkg) ||
@@ -260,9 +263,9 @@ class StarroadAccessibilityService : AccessibilityService() {
         if (!logEnabled && !hasRule) return
 
         val appName = runCatching {
-            val info = packageManager.getApplicationInfo(pkg, 0)
+            val info = packageManager.getApplicationInfo(rawPkg, 0)
             packageManager.getApplicationLabel(info).toString()
-        }.getOrDefault(pkg)
+        }.getOrDefault(rawPkg)
 
         val snapshot = A11yRuleEngine.captureSnapshot(root, pkg, appName, currentActivityName)
         if (snapshot.nodes.isEmpty()) return
@@ -271,26 +274,32 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         val now = System.currentTimeMillis()
         if (logEnabled) {
-            val windowKey = "$pkg|$currentActivityName"
+            val windowKey = "$rawPkg|$currentActivityName"
             val lastLog = windowLogCooldownMap[windowKey] ?: 0L
             if (now - lastLog >= 2_500L) {
                 windowLogCooldownMap[windowKey] = now
                 val preview = snapshot.nodes.mapNotNull { it.displayText.takeIf(String::isNotBlank) }
                     .take(5)
                     .joinToString(" / ")
+                val cloneNote = if (rawPkg != pkg) " [分身->$pkg]" else ""
                 AutoTrackLogManager.log(
                     this,
                     "Scan",
-                    "捕获 [$appName] (${snapshot.nodes.size} 节点): $preview",
+                    "捕获 [$appName$cloneNote] (${snapshot.nodes.size} 节点): $preview",
                 )
             }
         }
 
         if (!assistantEnabled || !hasRule) return
 
+        val rawScreenTexts = snapshot.nodes.map { it.displayText }
+        if (AutoPackageBridge.isIgnoredNonPaymentScreen(pkg, currentActivityName, rawScreenTexts)) {
+            return
+        }
+
         // Layer 1: Reset screen fingerprint & result signature ONLY when the active foreground app changes.
-        if (pkg != lastPackageName) {
-            lastPackageName = pkg
+        if (rawPkg != lastPackageName) {
+            lastPackageName = rawPkg
             lastScreenFingerprint = ""
             lastResultSignature = ""
         }
@@ -429,6 +438,8 @@ class StarroadAccessibilityService : AccessibilityService() {
         )
         val detailType = transferEnhanced.detailType
 
+        var duplicateExistingId = 0L
+        var duplicateReason = ""
         when (val dedup = AutoDedupEngine.check(applicationContext, db, pkg, detailType, amountCents, txTime, hasParsedTime)) {
             is AutoDedupResult.ShortCircuit -> {
                 AutoTrackLogManager.log(
@@ -457,37 +468,8 @@ class StarroadAccessibilityService : AccessibilityService() {
                     }
                     return
                 }
-                val existing = db.detailDao().getById(dedup.existingId)
-                val existingMemberId = existing?.memberAmount?.let { raw ->
-                    Regex("\"memberId\"\\s*:\\s*(\\d+)").find(raw)?.groupValues?.getOrNull(1)?.toLongOrNull()
-                } ?: 0L
-                if (!::overlayHost.isInitialized) {
-                    overlayHost = AutoOverlayHost(this)
-                }
-                overlayHost.show(
-                    AutoConfirmPayload(
-                        bookId = existing?.bookId ?: 1L,
-                        detailType = existing?.detailType ?: detailType,
-                        amountCents = existing?.amountCents ?: amountCents,
-                        timeMs = existing?.timeMs ?: txTime,
-                        bigId = existing?.bigTypeId ?: 0L,
-                        smallId = existing?.smallTypeId ?: 0L,
-                        accountId = existing?.accountId ?: 0L,
-                        account2Id = existing?.account2Id ?: 0L,
-                        tagId = existing?.tagId ?: 0L,
-                        shopId = existing?.shopId ?: 0L,
-                        memberId = existingMemberId,
-                        bx = existing?.bx ?: 0,
-                        isNotInclude = (existing?.isNotInclude ?: 0) != 0,
-                        remark = existing?.remark ?: match.remark,
-                        ruleName = match.rule.name,
-                        existingDetailId = dedup.existingId,
-                    ),
-                    onDismissed = {
-                        lastWindowDismissTime = System.currentTimeMillis()
-                    },
-                )
-                return
+                duplicateExistingId = dedup.existingId
+                duplicateReason = dedup.reason
             }
 
             AutoDedupResult.None -> Unit
@@ -607,16 +589,43 @@ class StarroadAccessibilityService : AccessibilityService() {
             ?: members.firstOrNull { it.isDefault != 0 }?.id
             ?: 0L
         val resolvedShopId = memory?.shopId?.takeIf { id -> id > 0L && shops.any { it.id == id } } ?: 0L
-        var resolvedTagId = memory?.tagId?.takeIf { id -> id > 0L && tags.any { it.id == id } } ?: 0L
-        if (resolvedTagId == 0L && AutoTrackConfig.isAutoChannelTagEnabled(applicationContext)) {
+        val activeTagIds = tags.mapTo(HashSet()) { it.id }
+        val resolvedTagIds = (memory?.effectiveTagIds.orEmpty().filter { it in activeTagIds }).toMutableList()
+        var channelTagId = 0L
+        if (AutoTrackConfig.isAutoChannelTagEnabled(applicationContext)) {
             val channelName = AutoTransferEnhancer.channelNameForPackage(pkg)
             if (!channelName.isNullOrBlank()) {
-                resolvedTagId = tags.firstOrNull { it.name == channelName }?.id
-                    ?: db.tagDao().insertTag(TagEntity(bookId = bookId, name = channelName))
+                val existingTag = tags.firstOrNull { it.name == channelName }
+                channelTagId = if (existingTag != null) {
+                    existingTag.id
+                } else {
+                    val channelGroupName = tr("auto.channel_tag_group")
+                    val groups = db.tagDao().getActiveGroups(bookId)
+                    val groupId = groups.firstOrNull { it.name == channelGroupName }?.id
+                        ?: db.tagDao().insertGroup(
+                            TagGroupEntity(
+                                bookId = bookId,
+                                name = channelGroupName,
+                                sortOrder = db.tagDao().maxGroupSortOrder(bookId) + 1L,
+                            ),
+                        )
+                    db.tagDao().insertTag(
+                        TagEntity(
+                            bookId = bookId,
+                            groupId = groupId,
+                            name = channelName,
+                            sortOrder = db.tagDao().maxSortOrder(bookId) + 1L,
+                        ),
+                    )
+                }
+                if (channelTagId > 0L && channelTagId !in resolvedTagIds) {
+                    resolvedTagIds.add(channelTagId)
+                }
             }
         }
+        val resolvedTagId = resolvedTagIds.firstOrNull() ?: 0L
 
-        val silentSave = when (match.rule.triggerMode) {
+        val silentSave = duplicateExistingId <= 0L && when (match.rule.triggerMode) {
             2 -> true
             1 -> false
             else -> AutoTrackConfig.isSilentSaveDefault(applicationContext)
@@ -637,6 +646,7 @@ class StarroadAccessibilityService : AccessibilityService() {
                 accountId = matchedAccountId,
                 account2Id = matchedTargetAccountId,
                 tagId = resolvedTagId,
+                tagIds = resolvedTagIds,
                 shopId = resolvedShopId,
                 memberId = resolvedMemberId,
                 remark = match.remark,
@@ -677,10 +687,14 @@ class StarroadAccessibilityService : AccessibilityService() {
                     accountId = matchedAccountId,
                     account2Id = matchedTargetAccountId,
                     tagId = resolvedTagId,
+                    tagIds = resolvedTagIds,
+                    channelTagId = channelTagId,
                     shopId = resolvedShopId,
                     memberId = resolvedMemberId,
                     remark = match.remark,
                     ruleName = match.rule.name,
+                    existingDetailId = duplicateExistingId,
+                    duplicateReason = duplicateReason,
                 ),
                 onDismissed = {
                     lastWindowDismissTime = System.currentTimeMillis()

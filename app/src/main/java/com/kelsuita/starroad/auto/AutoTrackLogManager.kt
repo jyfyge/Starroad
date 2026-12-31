@@ -102,7 +102,7 @@ object AutoDedupEngine {
         val dao = database.detailDao()
         val now = System.currentTimeMillis()
 
-        // Layer 3: Douyin / JD / Meituan 60s auto-source same-amount short-circuit
+        // Layer 3: Douyin / JD / Meituan / Taobao 60s auto-source short-circuit (with optional <=¥2.00 discount tolerance)
         if (pkg in AutoDedupPipeline.SHORT_CIRCUIT_PACKAGES) {
             val recent = dao.findAutoSourceDuplicates(
                 detailType = detailType,
@@ -112,6 +112,17 @@ object AutoDedupEngine {
             )
             if (recent.isNotEmpty()) {
                 return AutoDedupResult.ShortCircuit(recent.first().id)
+            }
+            if (AutoTrackConfig.isSmallDiscountToleranceEnabled(ctx)) {
+                val nearHit = dao.findActiveInTimeRange(now - 60_000L, now + 60_000L)
+                    .firstOrNull { d ->
+                        d.source == 1 &&
+                            d.detailType == detailType &&
+                            kotlin.math.abs(d.amountCents - amountCents) in 1L..200L
+                    }
+                if (nearHit != null) {
+                    return AutoDedupResult.ShortCircuit(nearHit.id)
+                }
             }
         }
 
