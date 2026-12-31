@@ -148,7 +148,7 @@ internal fun resolvePrivateImageFile(context: Context, dirName: String, raw: Str
     val clean = raw?.trim().orEmpty()
     if (clean.isEmpty()) return null
     val lower = clean.lowercase()
-    if (!(lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp"))) {
+    if (!(lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif") || lower.endsWith(".bmp"))) {
         return null
     }
     val direct = File(clean)
@@ -161,6 +161,10 @@ internal fun resolvePrivateImageFile(context: Context, dirName: String, raw: Str
 }
 
 private val privateImageLru = LruCache<String, ImageBitmap>(64)
+
+internal fun clearPrivateImageCache() {
+    privateImageLru.evictAll()
+}
 
 @Composable
 internal fun rememberPrivateImageBitmap(

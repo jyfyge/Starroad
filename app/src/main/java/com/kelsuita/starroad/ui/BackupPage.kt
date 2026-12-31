@@ -103,6 +103,7 @@ internal fun BackupPage(
     var resultTitle by remember { mutableStateOf("") }
     var resultBody by remember { mutableStateOf("") }
     var showResult by remember { mutableStateOf(false) }
+    var resultOfferImageImport by remember { mutableStateOf(false) }
 
     // External CSV bill import (WeChat / Alipay / CSV) with Xiaoxing-style account linking
     var parsedBill by remember { mutableStateOf<ParsedExternalBill?>(null) }
@@ -193,6 +194,7 @@ internal fun BackupPage(
             }
             importing = false
             if (res != null) {
+                clearPrivateImageCache()
                 onImported()
                 onShowNotice(tr("backup.import_images_done", res.copiedFiles, res.updatedDetails, res.updatedIcons))
             } else {
@@ -215,6 +217,7 @@ internal fun BackupPage(
             }
             importing = false
             if (res != null) {
+                clearPrivateImageCache()
                 onImported()
                 onShowNotice(tr("backup.import_images_done", res.copiedFiles, res.updatedDetails, res.updatedIcons))
             } else {
@@ -231,6 +234,7 @@ internal fun BackupPage(
         if (!displayName.lowercase(Locale.ROOT).endsWith(".lch")) {
             resultTitle = tr("backup.import_failed_title")
             resultBody = tr("backup.import_failed_body", tr("backup.error.stage.read"), tr("backup.error.not_lch"))
+            resultOfferImageImport = false
             showResult = true
             return@rememberLauncherForActivityResult
         }
@@ -271,9 +275,13 @@ internal fun BackupPage(
                 if (mapped.autoAccountMaps.isNotEmpty()) {
                     AutoAssetManager.importFromXiaoxing(context, mapped.autoAccountMaps)
                 }
+                clearPrivateImageCache()
+                val missingImages = database?.let {
+                    runCatching { LchImageImporter.countMissingImages(context, it) }.getOrDefault(0)
+                } ?: 0
                 onImported()
                 resultTitle = tr("backup.import_success_title")
-                resultBody = tr(
+                val baseBody = tr(
                     "backup.import_success_body",
                     mapped.importLog.sourceVersion ?: "4.0.8",
                     name,
@@ -289,6 +297,12 @@ internal fun BackupPage(
                     mapped.autoRuleRecords,
                     mapped.warningCount,
                 )
+                resultBody = if (missingImages > 0) {
+                    baseBody + tr("backup.import_missing_images_note", missingImages)
+                } else {
+                    baseBody
+                }
+                resultOfferImageImport = missingImages > 0
                 showResult = true
                 if (mapped.legacyLockDiscarded) {
                     onShowNotice(tr("backup.import_legacy_lock_discarded"))
@@ -299,10 +313,12 @@ internal fun BackupPage(
                 } ?: e.detail
                 resultTitle = tr("backup.import_failed_title")
                 resultBody = tr("backup.import_failed_body", tr(e.stage.labelKey), reason)
+                resultOfferImageImport = false
                 showResult = true
             } catch (e: Exception) {
                 resultTitle = tr("backup.import_failed_title")
                 resultBody = tr("backup.import_failed_body", tr("backup.error.stage.read"), e.message ?: "unknown")
+                resultOfferImageImport = false
                 showResult = true
             } finally {
                 tempFile?.delete()
@@ -532,12 +548,30 @@ internal fun BackupPage(
         message = progressText,
     )
 
-    AppMessageDialog(
+    AppDialog(
         show = showResult,
         title = resultTitle,
         summary = resultBody,
-        onDismiss = { showResult = false },
-    )
+        onDismissRequest = { showResult = false },
+    ) {
+        if (resultOfferImageImport && database != null) {
+            DialogActionRow(
+                onDismiss = { showResult = false },
+                onConfirm = {
+                    showResult = false
+                    showImageSourceSheet = true
+                },
+                dismissText = tr("common.confirm"),
+                confirmText = tr("backup.import_missing_images_action"),
+            )
+        } else {
+            DialogTextButton(
+                text = tr("common.confirm"),
+                onClick = { showResult = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 
     // External CSV bill account linking sheet (mirrors Xiaoxing ImportAccountActivity)
     AppBottomSheet(

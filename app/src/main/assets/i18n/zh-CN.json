@@ -2327,5 +2327,7 @@
   "picker.tag.empty": "暂无标签",
   "picker.tag.search_empty": "没有匹配的标签",
   "detail.search.filter_count": "筛选 (%1$d)",
-  "detail.calendar.today_short": "今"
+  "detail.calendar.today_short": "今",
+  "backup.import_missing_images_note": "\n\n提示：检测到 %1$d 项自定义图片/商家 Logo 尚未恢复。.lch 备份仅包含数据库，请点击下方按钮或通过「导入小星自定义图片」选择小星的 images 目录或压缩包补齐。",
+  "backup.import_missing_images_action": "导入小星图片"
 }

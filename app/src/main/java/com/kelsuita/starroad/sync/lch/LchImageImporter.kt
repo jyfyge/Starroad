@@ -32,6 +32,39 @@ object LchImageImporter {
     private const val MAX_FILE_BYTES = 30 * 1024 * 1024
     private const val MAX_ZIP_ENTRIES = 10_000
 
+    /**
+     * Counts referenced custom image files (bill photos, shop logos, member avatars,
+     * account icons, category custom icons) that are not yet present in app-private storage.
+     */
+    suspend fun countMissingImages(
+        context: Context,
+        database: StarroadDatabase,
+    ): Int = withContext(Dispatchers.IO) {
+        val checked = HashSet<String>()
+        var missing = 0
+        fun checkOne(dirName: String, raw: String?) {
+            val clean = raw?.trim().orEmpty()
+            if (!isImageName(clean)) return
+            val base = sanitizeFileName(basename(clean))
+            if (base.isEmpty()) return
+            val key = "$dirName/${base.lowercase()}"
+            if (!checked.add(key)) return
+            val inDir = File(File(context.filesDir, dirName), base)
+            val inFiles = File(context.filesDir, clean)
+            val present = (inDir.isFile && inDir.length() > 0L) || (inFiles.isFile && inFiles.length() > 0L)
+            if (!present) missing++
+        }
+        for (d in database.detailDao().getAllActive()) {
+            DetailImageCodec.parse(d.img).forEach { checkOne("bill_images", it) }
+        }
+        for (acc in database.accountDao().getAllAccounts()) checkOne("account_icons", acc.icon)
+        for (m in database.memberDao().getAll()) checkOne("member_avatars", m.icon)
+        for (shop in database.shopDao().getAll()) checkOne("shop_icons", shop.icon)
+        for (big in database.categoryDao().getAllBig()) checkOne("category_icons", big.icon)
+        for (small in database.categoryDao().getAllSmall()) checkOne("category_icons", small.icon)
+        missing
+    }
+
     suspend fun importFromZip(
         context: Context,
         database: StarroadDatabase,
